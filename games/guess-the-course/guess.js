@@ -38,13 +38,12 @@
   }
 
   function quip(mi) {
-    if (mi < 15) return "🏆 ACE!!! Were you THERE?";
-    if (mi < 75) return "Parked it! Tap-in birdie.";
-    if (mi < 250) return "Circle 2. Solid par.";
-    if (mi < 600) return "Scramble par. Your caddie is sighing.";
-    if (mi < 1500) return "Bogey. Wrong region, right continent.";
-    if (mi < 3000) return "OB. Re-tee from the drop zone.";
-    return "You threw it into the ocean. Like, an actual ocean.";
+    if (mi < 15) return "🎯 Ace!";
+    if (mi < 75) return "Parked it.";
+    if (mi < 250) return "Circle 2.";
+    if (mi < 600) return "Close.";
+    if (mi < 1500) return "Right continent, wrong region.";
+    return "Way off.";
   }
 
   function start(m) {
@@ -92,8 +91,8 @@
     layers.push(L.marker([c[5], c[6]], { icon: basketIcon }).addTo(map));
     map.setView([c[5], c[6]], 5);
     $("clock").textContent = "⏱ TIME!";
-    $("result").innerHTML = `<b style="font-size:15px">⏰ 30-SECOND RULE VIOLATION!</b><br>
-      You stood on the tee too long. <b>${c[0]}</b> is in ${c[1]}, ${c[2]}. 0 points.`;
+    $("result").innerHTML = `<b style="font-size:15px">⏰ Time's up (30-second rule).</b><br>
+      <b>${c[0]}</b> is in ${c[1]}, ${c[2]}. 0 points.`;
     $("next").disabled = false;
   }
 
@@ -117,7 +116,7 @@
     $("result").innerHTML = `<b style="font-size:15px;color:var(--yellow)">${quip(mi)}</b><br>
       <b>${c[0]}</b> is in ${c[1]}, ${c[2]}. Home of the <i>${c[3]}</i> (${c[4]}).<br>
       You were <b>${Math.round(mi).toLocaleString()} miles</b> off in <b>${secs.toFixed(1)}s</b>.
-      ${base} distance pts × ${Math.round(mult * 100)}% speed${tabbed ? " × 50% 🕵️ <b>caught Googling</b> (you left the page)" : ""} = <b>+${pts}</b>`;
+      ${base} distance pts × ${Math.round(mult * 100)}% speed${tabbed ? " × 50% 🕵️ (left the page)" : ""} = <b>+${pts}</b>`;
     if (mi < 15) window.Frolf && Frolf.discRain(30);
     $("next").disabled = false;
   });
@@ -137,11 +136,11 @@
 
   function endGame() {
     finished = true; locked = true; clearInterval(clockTimer); $("clock").textContent = "";
-    // 10,000 simulated frolfers: they average ~450 pts a course, and some of them think Vermont is in Canada.
+    // 10,000 simulated players for the percentile and histogram.
     const mu = 3800, sd = 1400;
     const better = Math.max(0, Math.min(100, Math.round(100 * normCdf((score - mu) / sd))));
-    const title = score > 8500 ? "Certified Tour Nerd" : score > 6500 ? "Touring Pro (in your mind)" :
-      score > 4500 ? "Weekend Warrior" : score > 2500 ? "Lost in the Rough" : "Has Never Seen a Map";
+    const title = score > 8500 ? "Tour Expert" : score > 6500 ? "Tour Regular" :
+      score > 4500 ? "Casual Fan" : score > 2500 ? "Rookie" : "Beginner";
     const key = mode === "daily" ? "fc_guess_daily_" + todayKey() : "fc_guess_best_random";
     let best = null, newBest = false;
     try { best = +localStorage.getItem(key) || null; if (!best || score > best) { localStorage.setItem(key, score); best = score; newBest = true; } } catch (e) {}
@@ -156,10 +155,9 @@
       <p><b>${score.toLocaleString()}</b> / ${(ROUNDS * 1000).toLocaleString()} points · ${mode === "daily" ? "Daily Course Check · " + todayKey() : "Random 10"} · ${icons}</p>
       <table class="grid"><tr><th>#</th><th>Course</th><th>Actually in</th><th>Miles off</th><th>Time</th><th>Pts</th></tr>
         ${results.map((r, i) => `<tr><td>${icon(r.mi)} ${i + 1}</td><td>${r.name}</td><td>${r.where}</td><td>${r.mi === null ? "—" : Math.round(r.mi).toLocaleString()}</td><td>${r.secs.toFixed(1)}s${r.tabbed ? " 🕵️" : ""}</td><td>${r.pts}</td></tr>`).join("")}
-        <tr><th colspan="5" style="text-align:right">TOTAL · avg ${avgSecs.toFixed(1)}s per course${googled ? ` · caught Googling ${googled}x` : ""}</th><th>${score.toLocaleString()}</th></tr></table>
+        <tr><th colspan="5" style="text-align:right">TOTAL · avg ${avgSecs.toFixed(1)}s per course${googled ? ` · left the page ${googled}x` : ""}</th><th>${score.toLocaleString()}</th></tr></table>
       <canvas id="dist" style="width:100%;height:100px;margin-top:10px"></canvas>
-      ${googled >= 3 ? '<p><b>🕵️ The Frolf Council has reviewed your round and has concerns.</b></p>' : ""}
-      <p>You beat <b>${better}%</b> of 10,000 simulated frolfers.<br><small>(We made them up. Most of them think Maple Hill is in Maine.)</small></p>
+            <p>You beat <b>${better}%</b> of 10,000 simulated frolfers.<br><small>(Simulated players, not real scores.)</small></p>
       ${newBest ? '<p class="stamp">PERSONAL BEST!</p>' : `<p><small>Your best ${mode === "daily" ? "today" : "in Random 10"}: ${(+best).toLocaleString()}</small></p>`}
       <p style="text-align:center">
         <button class="btn" id="again">Run it back</button>
@@ -169,7 +167,7 @@
     $("again").onclick = () => start(mode);
     if ($("toDaily")) $("toDaily").onclick = () => start("daily");
     if ($("share")) $("share").onclick = () => {
-      const txt = `FrolfClub Guess the Course ${todayKey()}\n${score.toLocaleString()}/${ROUNDS * 1000} · ${avgSecs.toFixed(1)}s avg · beat ${better}% of fake frolfers\n${icons}\nfrolfclub.com/games/guess-the-course/`;
+      const txt = `FrolfClub Guess the Course ${todayKey()}\n${score.toLocaleString()}/${ROUNDS * 1000} · ${avgSecs.toFixed(1)}s avg · beat ${better}% of simulated players\n${icons}\nfrolfclub.com/games/guess-the-course/`;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => ($("share").textContent = "Copied!")).catch(() => prompt("Copy this:", txt));
     };
     $("next").style.display = "none";

@@ -31,13 +31,9 @@
     ],
   };
   const TICKER = [
-    "*** WELCOME TO FROLFCLUB.COM *** THE #1 DISC GOLF SITE ON THE INFORMATION SUPERHIGHWAY",
-    "BREAKING: local man throws putter 400 ft, insists it was 'all wrist'",
-    "NEW GAME: Guess the Course! Can you find Maple Hill on a map? (it's in Massachusetts, you're welcome)",
-    "TREE UPDATE: the tree in the corner has now eaten 4,818 discs",
-    "REMINDER: do NOT call it 'frisbee golf' near the guy with the 40 lb bag",
-    "THIS SITE IS Y2K COMPLIANT",
-    "Sign up for our newsletter! (there is no newsletter)",
+    "NEW: Guess the Course · Daily Course Check",
+    "Chain Gang Putting",
+    "More games and tools coming soon",
   ].join("   ✦   ");
 
   const section = document.body.dataset.section || "home";
@@ -54,27 +50,7 @@
       ${items.map(([href, label, badge]) => `<li><a href="${href}">${label}</a>${badge ? `<span class="${badge}">${badge.toUpperCase()}!</span>` : ""}</li>`).join("")}
     </ul></div></div>`;
 
-  // Hit counter: real local visits + a very believable base number
-  const visits = (+localStorage.getItem("fc_hits") || 0) + 1;
-  localStorage.setItem("fc_hits", visits);
-  const hits = String(1983000 + Math.floor(Date.now() / 86400000) % 9000 * 7 + visits).padStart(8, "0");
 
-  const DISCS_OF_DAY = [
-    ["The Wet Sock", "Speed 13 | Glide 1 | Smell 11"],
-    ["Pond Seeker", "Overstable toward water"],
-    ["The Tree Magnet", "Finds bark from 300 ft"],
-    ["Grandpa's Frisbee", "Speed 2 | Glide 9 | Nostalgia 10"],
-    ["The Ankle Biter", "Rolls. Always rolls."],
-    ["Hyzer Bomb 3000", "Fades into next week"],
-  ];
-  const dod = DISCS_OF_DAY[Math.floor(Date.now() / 86400000) % DISCS_OF_DAY.length];
-
-  const ADS = [
-    ["linear-gradient(#ffe14d,#ff8c1a)", "🏆 CONGRATULATIONS!!<br>You are the 1,000,000th thrower!<br><u>CLICK HERE</u> to claim your FREE Walkman*", "*not a real Walkman"],
-    ["linear-gradient(#19f0d8,#1e7a3c)", "HIT THE BASKET<br>🥏 → 🧺<br>WIN A FREE iPOD!!", "iPod is a drawing of an iPod"],
-    ["linear-gradient(#ff9de2,#ff2e88)", "HOT SINGLES<br>(discs)<br>IN YOUR AREA", "they're in the pond"],
-  ];
-  const ad = ADS[Math.floor(Math.random() * ADS.length)];
 
   const banner80 = `
   <div id="banner">
@@ -118,8 +94,7 @@
       </g>
     </svg>
     <a class="title" href="/" id="logo">FROLFCLUB.COM</a>
-    <div class="sub">★ Disc Golf Games · Tools · Quizzes · Nonsense ★</div>
-    <div class="est">Est. 1983 · Serving the frolf community since the dawn of the Walkman</div>
+    <div class="sub">Disc golf games, tools &amp; quizzes</div>
   </div>`;
 
   const banner70 = `
@@ -137,8 +112,7 @@
       <text x="850" y="40" text-anchor="middle" font-family="Georgia" font-weight="bold" font-size="11" fill="#3b2414">POLE HOLE</text>
     </svg>
     <a class="title" href="/" id="logo">frolfclub.com</a>
-    <div class="sub" style="color:#3b2414;text-shadow:none">✌ Far-out disc golf games, tools & good vibes ✌</div>
-    <div class="est" style="color:#3b2414;text-shadow:none">Est. 1975 · Keep on throwin'</div>
+    <div class="sub" style="color:#3b2414;text-shadow:none">Disc golf games, tools &amp; quizzes</div>
   </div>`;
 
   const banner90 = `
@@ -160,11 +134,9 @@
         <path d="M-30 48 L30 48 L22 68 L-22 68Z" fill="#fff"/>
         <rect x="-22" y="20" width="18" height="9" fill="#000"/><rect x="4" y="20" width="18" height="9" fill="#000"/><line x1="-4" y1="24" x2="4" y2="24"/>
       </g>
-      <text x="905" y="70" font-family="Arial Black" font-size="16" fill="#ffde00" stroke="#000" stroke-width="1" transform="rotate(8 905 70)">RAD!</text>
     </svg>
     <a class="title" href="/" id="logo">FROLFCLUB.COM</a>
-    <div class="sub">★ Totally rad disc golf games, tools & stuff ★</div>
-    <div class="est">Est. 1995 · Now on the World Wide Web!! · Add us to your Favorites</div>
+    <div class="sub">Disc golf games, tools &amp; quizzes</div>
   </div>`;
   const bannerPark = `
   <div id="banner" style="border-bottom:4px solid #5e3a1c">
@@ -190,20 +162,15 @@
       <g><ellipse rx="7" ry="3.5" fill="#e2453c" stroke="#3d2412" stroke-width="1.5">
         <animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.55;1" calcMode="linear" path="M471 136 C 520 60, 640 30, 760 40 S 900 90, 958 52"/>
         <animate attributeName="ry" values="3.5;1.5;3.5" dur=".35s" repeatCount="indefinite"/></ellipse></g>
-      <!-- spray-painted on the map, obviously -->
-      <text x="780" y="128" font-family="Permanent Marker, cursive" font-size="17" fill="#c0392b" opacity=".75" transform="rotate(-6 780 128)">FREE · NO TEE TIMES</text>
-      <text x="520" y="30" font-family="Permanent Marker, cursive" font-size="12" fill="#222" opacity=".55" transform="rotate(4 520 30)">dave was here</text>
       <path d="M440 100 L 520 70 L 540 10" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 5"/>
-      <rect width="1000" height="150" filter="url(#dirt)" opacity=".55"/>
+      <rect width="1000" height="150" filter="url(#dirt)" opacity=".3"/>
       <rect x="0" y="0" width="455" height="150" fill="url(#pw)"/>
-      <rect x="0" y="0" width="455" height="150" filter="url(#dirt)" opacity=".7"/>
+      <rect x="0" y="0" width="455" height="150" filter="url(#dirt)" opacity=".45"/>
       <rect x="12" y="12" width="431" height="126" fill="none" stroke="#3d2412" stroke-width="3" rx="4"/>
       <circle cx="26" cy="26" r="4" fill="#3d2412"/><circle cx="429" cy="26" r="4" fill="#3d2412"/><circle cx="26" cy="124" r="4" fill="#3d2412"/><circle cx="429" cy="124" r="4" fill="#3d2412"/>
     </svg>
     <a class="title" href="/" id="logo" style="font:42px 'Permanent Marker',cursive;letter-spacing:1px;background:none;color:#efe4c8;-webkit-text-stroke:0;filter:url(#rough);transform:rotate(-2deg);opacity:.92;left:34px;top:30px">FROLFCLUB.COM</a>
-    <div class="sub" style="color:#efe4c8;font-family:'Special Elite',monospace;left:36px;top:92px;text-shadow:1px 1px 0 #3d2412">Games · Tools · Quizzes · Nonsense</div>
-    <div class="est" style="color:#efe4c8;font-family:'Special Elite',monospace;left:36px;top:112px;letter-spacing:2px">EST. 1983 · PAR 21 · NO GLASS BOTTLES</div>
-    <div class="sticker">$0<br><small>GREENS FEE</small></div>
+    <div class="sub" style="color:#efe4c8;font-family:'Special Elite',monospace;left:36px;top:92px;text-shadow:1px 1px 0 #3d2412">Disc golf games, tools &amp; quizzes</div>
   </div>`;
   const banner = { "70s": banner70, "90s": banner90, park: bannerPark }[theme] || banner80;
 
@@ -213,27 +180,20 @@
 
   const left = `
     ${Object.entries(NAV).map(([t, items]) => sideList(t, items)).join("")}
-    ${sideList("Frolf World", [["/world/", "Links to the Outside"]])}
-    <div class="box"><h3>Webring</h3><div class="in" style="text-align:center">
-      <a href="/world/">« prev</a> | <a href="/world/">random</a> | <a href="/world/">next »</a><br>
-      <small>The Frolf Webring</small></div></div>`;
+    ${sideList("Frolf World", [["/world/", "Links to the Outside"]])}`;
 
   const right = `
-    <div class="box"><h3>Hit Counter</h3><div class="in" style="text-align:center">
-      <span class="counter" title="totally real">${hits}</span><br><small>you've been here ${visits}x</small></div></div>
-    <div class="box"><h3>Disc of the Day</h3><div class="in">
-      <b class="dod">${dod[0]}</b><br><small>${dod[1]}</small></div></div>
-    <a class="ad no-throw" id="fake-ad" href="#" style="background:${ad[0]}">${ad[1]}<br><small style="font-weight:normal">${ad[2]}</small></a>
-    <div class="box" style="margin-top:8px"><h3>Poll</h3><div class="in" id="poll">
-      <b>Best way to lose a disc?</b><br>
-      ${["Pond", "Tall grass", "Tree (stuck forever)", "Left it on hole 7"].map((o, i) => `<label><input type="radio" name="p" value="${i}"> ${o}</label><br>`).join("")}
-      <button class="btn" style="margin-top:4px" id="vote">Vote!</button></div></div>`;
+    <div class="box"><h3>Play Now</h3><div class="in"><ul>
+      <li><a href="/games/guess-the-course/">Guess the Course</a></li>
+      <li><a href="/games/putt/">Chain Gang Putting</a></li>
+    </ul></div></div>
+    <div class="box"><h3>Daily Course Check</h3><div class="in">
+      Same 10 courses for everyone today. <a href="/games/guess-the-course/">Play it</a> and compare scores with friends.</div></div>`;
 
   const footer = `
     <div id="footer">
       <a href="/">Home</a>|<a href="/games/">Games</a>|<a href="/tools/">Tools</a>|<a href="/quizzes/">Quizzes</a>|<a href="/interactive/">Interactive</a>|<a href="/world/">Frolf World</a><br><br>
-      Best viewed in Netscape Navigator 4.0 at 800×600 · © 1983–${new Date().getFullYear()} FrolfClub.com · Not affiliated with anybody serious.<br>
-      No discs were harmed in the making of this website (several were lost).
+      © ${new Date().getFullYear()} FrolfClub.com
     </div>`;
 
   const wrap = document.createElement("div");
@@ -262,18 +222,4 @@
     });
   }
 
-  // Fake ad + poll behavior
-  wrap.querySelector("#fake-ad").addEventListener("click", (e) => {
-    e.preventDefault();
-    const r = e.currentTarget.getBoundingClientRect();
-    window.Frolf && Frolf.discRain(15);
-    window.Frolf && Frolf.toast("LOL. There is no prize. There was never a prize. 🥏");
-  });
-  wrap.querySelector("#vote").addEventListener("click", () => {
-    const pct = [41, 23, 31, 5];
-    wrap.querySelector("#poll").innerHTML = "<b>Results:</b><br>" +
-      ["Pond", "Tall grass", "Tree", "Hole 7"].map((o, i) =>
-        `${o}<div style="background:#000;border:1px solid #555"><div style="width:${pct[i]}%;background:var(--line);height:8px"></div></div>`).join("") +
-      "<small>Total votes: 1,983,412</small>";
-  });
 })();

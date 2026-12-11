@@ -68,7 +68,6 @@
     if (e.target.closest("a, button, input, select, textarea, .no-throw")) return;
     throwDisc(e.clientX, e.clientY);
     throwCount++;
-    if (Math.random() < 0.18) toast(pick(THROW_CALLS), 1200);
     if (throwCount === 25) toast("25 throws. Your arm is fine. Probably.");
     if (throwCount === 100) { toast("💯 100 THROWS. Tennis elbow unlocked."); discRain(60); }
     if (throwCount === 420) toast("Nice. Now go outside and play a real round.");
