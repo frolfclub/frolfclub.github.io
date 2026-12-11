@@ -1,5 +1,13 @@
 (function () {
   const ROUNDS = 10;
+  // Decode the course list into this closure only (not a global), then drop the blob.
+  const COURSES = (() => {
+    const key = "chains-not-frisbee-" + 1983;
+    const bin = atob(window.__FC_CD.split("").reverse().join(""));
+    const bytes = Uint8Array.from(bin, (ch, i) => ch.charCodeAt(0) ^ key.charCodeAt(i % key.length) ^ ((i * 31) & 255));
+    delete window.__FC_CD;
+    return JSON.parse(new TextDecoder().decode(bytes));
+  })();
   // Keyless tile sources. Hard mode: satellite with no labels. Easy mode: OpenStreetMap with labels.
   const noLabels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
     maxZoom: 12, attribution: "Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community" });
@@ -20,7 +28,8 @@
   const $ = (id) => document.getElementById(id);
   let deck, round, score, layers, locked, mode = "random", results = [];
   // Speed + honesty: PDGA-style 30-second rule per course, faster = more points, leaving the tab = "caught Googling"
-  const SHOT_CLOCK = 30, FREE_SECS = 5;
+  // Random 10: 30 s clock, full points inside 5 s. Daily Course Check: 10 s clock, full points inside 3 s.
+  let SHOT_CLOCK = 30, FREE_SECS = 5;
   let roundStart = 0, clockTimer = null, tabbed = false;
   const speedMult = (secs) => (secs <= FREE_SECS ? 1 : Math.max(0.5, 1 - ((secs - FREE_SECS) / (SHOT_CLOCK - FREE_SECS)) * 0.5));
   document.addEventListener("visibilitychange", () => { if (document.hidden && deck && !locked) tabbed = true; });
@@ -49,6 +58,7 @@
 
   function start(m) {
     mode = m || mode;
+    [SHOT_CLOCK, FREE_SECS] = mode === "daily" ? [10, 3] : [30, 5];
     const rnd = mode === "daily" ? mulberry32(hashStr("frolfclub-guess-" + todayKey())) : Math.random;
     const pool = [...COURSES];
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
@@ -92,7 +102,7 @@
     layers.push(L.marker([c[5], c[6]], { icon: basketIcon }).addTo(map));
     map.setView([c[5], c[6]], 5);
     $("clock").textContent = "⏱ TIME!";
-    $("result").innerHTML = `<b style="font-size:15px">⏰ Time's up (30-second rule).</b><br>
+    $("result").innerHTML = `<b style="font-size:15px">⏰ Time's up (${SHOT_CLOCK}-second clock).</b><br>
       <b>${c[0]}</b> is in ${c[1]}, ${c[2]}. 0 points.`;
     $("next").disabled = false;
   }
@@ -138,7 +148,7 @@
   function endGame() {
     finished = true; locked = true; clearInterval(clockTimer); $("clock").textContent = "";
     // 10,000 simulated players for the percentile and histogram.
-    const mu = 3800, sd = 1400;
+    const [mu, sd] = mode === "daily" ? [3300, 1400] : [3800, 1400];
     const better = Math.max(0, Math.min(100, Math.round(100 * normCdf((score - mu) / sd))));
     const title = score > 8500 ? "Certified Tour Nerd" : score > 6500 ? "Touring Pro" :
       score > 4500 ? "Weekend Warrior" : score > 2500 ? "Lost in the Rough" : "Needs a Map";
@@ -148,6 +158,13 @@
     const icons = results.map((r) => icon(r.mi) + (r.tabbed ? "🕵️" : "")).join("");
     const avgSecs = results.reduce((a, r) => a + r.secs, 0) / results.length;
     const googled = results.filter((r) => r.tabbed).length;
+    // Suspected caddie: most guesses near-perfect AND think times suspiciously steady
+    const guessed = results.filter((r) => r.mi !== null);
+    const close = guessed.filter((r) => r.mi < 25).length;
+    const times = guessed.map((r) => r.secs), tMean = times.reduce((a, b) => a + b, 0) / (times.length || 1);
+    const tCv = times.length ? Math.sqrt(times.reduce((a, t) => a + (t - tMean) ** 2, 0) / times.length) / (tMean || 1) : 1;
+    const caddie = close >= 7 && (tCv < 0.35 || close >= 9);
+    const timesLine = results.map((r) => (r.mi === null ? "—" : r.secs.toFixed(1))).join(" ");
     $("q").style.display = "none"; $("mapwrap").style.display = "none";
     $("result").innerHTML = "";
     $("board").style.display = "block";
@@ -157,6 +174,7 @@
       <table class="grid"><tr><th>#</th><th>Course</th><th>Actually in</th><th>Miles off</th><th>Time</th><th>Pts</th></tr>
         ${results.map((r, i) => `<tr><td>${icon(r.mi)} ${i + 1}</td><td>${r.name}</td><td>${r.where}</td><td>${r.mi === null ? "—" : Math.round(r.mi).toLocaleString()}</td><td>${r.secs.toFixed(1)}s${r.tabbed ? " 🕵️" : ""}</td><td>${r.pts}</td></tr>`).join("")}
         <tr><th colspan="5" style="text-align:right">TOTAL · avg ${avgSecs.toFixed(1)}s per course${googled ? ` · left the page ${googled}x` : ""}</th><th>${score.toLocaleString()}</th></tr></table>
+      ${caddie ? '<p class="caddie">🤖 Suspected caddie</p>' : ""}
       <canvas id="dist" style="width:100%;height:100px;margin-top:10px"></canvas>
             <p>You beat <b>${better}%</b> of 10,000 simulated frolfers.<br><small>(Simulated players. They wear jorts.)</small></p>
       ${newBest ? '<p class="stamp">PERSONAL BEST!</p>' : `<p><small>Your best ${mode === "daily" ? "today" : "in Random 10"}: ${(+best).toLocaleString()}</small></p>`}
@@ -168,7 +186,7 @@
     $("again").onclick = () => start(mode);
     if ($("toDaily")) $("toDaily").onclick = () => start("daily");
     if ($("share")) $("share").onclick = () => {
-      const txt = `FrolfClub Guess the Course ${todayKey()}\n${score.toLocaleString()}/${ROUNDS * 1000} · ${avgSecs.toFixed(1)}s avg · beat ${better}% of simulated players\n${icons}\nfrolfclub.com/games/guess-the-course/`;
+      const txt = `FrolfClub Guess the Course ${todayKey()}\n${score.toLocaleString()}/${ROUNDS * 1000} · ${avgSecs.toFixed(1)}s avg · beat ${better}% of simulated players${caddie ? "\n🤖 Suspected caddie" : ""}\n${icons}\n⏱ ${timesLine}\nfrolfclub.com/games/guess-the-course/`;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => ($("share").textContent = "Copied!")).catch(() => prompt("Copy this:", txt));
     };
     $("next").style.display = "none";

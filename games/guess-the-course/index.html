@@ -16,13 +16,14 @@
   .clock { font-family: "Courier New", monospace; font-weight: bold; }
   .clock.hurry { color: #b8241c; animation: blink 1s steps(2) infinite; }
   [data-mode].on { outline: 3px solid currentColor; outline-offset: 2px; }
+  .caddie { display: inline-block; background: #1d1d1d; color: #f0f0f0; font: bold 13px "Courier New", monospace; letter-spacing: 1px; padding: 3px 8px; transform: rotate(-2deg); }
   .stamp { display: inline-block; transform: rotate(-4deg); border: 3px double #b8241c; color: #b8241c; padding: 2px 10px; font-weight: bold; letter-spacing: 2px; }
 </style>
 </head>
 <body data-section="games" data-theme="park">
 <div id="content">
   <h1>GUESS THE COURSE!</h1>
-  <p class="lead">We name a course from the Disc Golf Pro Tour (2021–2025). You click where in the world you think it is. Closer = more points. Faster = more points: full speed bonus inside 5 seconds, and the 30-second rule applies. Leaving the page during a course halves that course's points.</p>
+  <p class="lead">We name a course from the Disc Golf Pro Tour (2021–2025). You click where in the world you think it is. Closer = more points. Faster = more points: a 30-second clock in Random 10, and a 10-second clock in the Daily Course Check. Leaving the page during a course halves that course's points.</p>
   <p class="no-throw" style="text-align:center"><button class="btn" data-mode="random">🎲 Random 10</button> <button class="btn alt" data-mode="daily">📅 Daily Course Check</button><br><small>Daily = the same 10 courses for everyone today. Compare with your buddies.</small></p>
   <div id="hud" class="no-throw"><span id="modeName"></span><span id="clock" class="clock"></span><span id="round">Round 1 / 10</span><span id="score">Score: 0</span></div>
   <div id="q" class="no-throw"><div class="name" id="name">Loading…</div><small>Click the map to drop your disc</small></div>
