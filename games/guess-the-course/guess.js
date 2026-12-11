@@ -28,8 +28,9 @@
   const $ = (id) => document.getElementById(id);
   let deck, round, score, layers, locked, mode = "random", results = [];
   // Speed + honesty: PDGA-style 30-second rule per course, faster = more points, leaving the tab = "caught Googling"
-  // Random 10: 30 s clock, full points inside 5 s. Daily Course Check: 10 s clock, full points inside 3 s.
-  let SHOT_CLOCK = 30, FREE_SECS = 5;
+  const SHOT_CLOCK = 30, FREE_SECS = 5;
+  // Bot check: nobody reads a course name, finds it and clicks in under this many seconds
+  const HUMAN_MIN_SECS = 0.8;
   let roundStart = 0, clockTimer = null, tabbed = false;
   const speedMult = (secs) => (secs <= FREE_SECS ? 1 : Math.max(0.5, 1 - ((secs - FREE_SECS) / (SHOT_CLOCK - FREE_SECS)) * 0.5));
   document.addEventListener("visibilitychange", () => { if (document.hidden && deck && !locked) tabbed = true; });
@@ -58,7 +59,6 @@
 
   function start(m) {
     mode = m || mode;
-    [SHOT_CLOCK, FREE_SECS] = mode === "daily" ? [10, 3] : [30, 5];
     const rnd = mode === "daily" ? mulberry32(hashStr("frolfclub-guess-" + todayKey())) : Math.random;
     const pool = [...COURSES];
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
@@ -85,6 +85,19 @@
     tabbed = false; roundStart = performance.now();
     clearInterval(clockTimer);
     clockTimer = setInterval(tick, 100); tick();
+  }
+
+  function voidRound(secs) {
+    finished = true; locked = true; clearInterval(clockTimer);
+    $("clock").textContent = "";
+    $("q").style.display = "none"; $("mapwrap").style.display = "none"; $("next").style.display = "none";
+    $("result").innerHTML = "";
+    $("board").style.display = "block";
+    $("board").innerHTML = `
+      <h2 style="margin-top:0">🤖 Round voided</h2>
+      <p>That guess came in after ${secs.toFixed(2)} seconds, which is faster than a human can read a course name and click the map. This round doesn't count and no score was saved.</p>
+      <p style="text-align:center"><button class="btn" id="again">Start over</button></p>`;
+    $("again").onclick = () => start(mode);
   }
 
   function tick() {
@@ -115,6 +128,8 @@
     const guess = [e.latlng.lat, ((e.latlng.lng + 540) % 360) - 180];
     const truth = [c[5], c[6]];
     const mi = haversineMi(guess, truth);
+    const scripted = !(e.originalEvent && e.originalEvent.isTrusted);
+    if (scripted || secs < HUMAN_MIN_SECS || (mi < 2 && secs < 1.5)) return voidRound(secs);
     const base = Math.round(1000 * Math.exp(-mi / 400)), mult = speedMult(secs);
     const pts = Math.round(base * mult * (tabbed ? 0.5 : 1));
     score += pts;
@@ -148,7 +163,7 @@
   function endGame() {
     finished = true; locked = true; clearInterval(clockTimer); $("clock").textContent = "";
     // 10,000 simulated players for the percentile and histogram.
-    const [mu, sd] = mode === "daily" ? [3300, 1400] : [3800, 1400];
+    const mu = 3800, sd = 1400;
     const better = Math.max(0, Math.min(100, Math.round(100 * normCdf((score - mu) / sd))));
     const title = score > 8500 ? "Certified Tour Nerd" : score > 6500 ? "Touring Pro" :
       score > 4500 ? "Weekend Warrior" : score > 2500 ? "Lost in the Rough" : "Needs a Map";
