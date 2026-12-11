@@ -87,7 +87,11 @@
     mulligan: () => toast("Mulligans are for golfers with carts."),
     frolf: () => toast("You said the word. Welcome to the club. 🥏"),
     vhs: () => { document.body.classList.add("vhs"); toast("📼 Be kind, rewind."); setTimeout(() => document.body.classList.remove("vhs"), 2000); },
-    "1983": () => toast("1983: the year disc golf was cool and so were short shorts. 🩳"),
+    // Secret decade switcher: type a year
+    "1975": () => { toast("✌ Far out. Taking you back to 1975…"); setTimeout(() => (location.search = "?decade=70s"), 900); },
+    "1983": () => { toast("📼 1983: short shorts and neon. Rewinding…"); setTimeout(() => (location.search = "?decade=80s"), 900); },
+    "1995": () => { toast("💾 Dialing up 1995… *screech*"); setTimeout(() => (location.search = "?decade=90s"), 900); },
+    "2026": () => { toast("Back to the present. It's grimy here."); setTimeout(() => (location.search = "?decade=park"), 900); },
     beer: () => toast("🍺 The tip jar is coming soon. Honest."),
   };
   document.addEventListener("keydown", (e) => {

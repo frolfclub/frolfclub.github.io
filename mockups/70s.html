@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrolfClub.com ★ Disc Golf Games, Tools, Quizzes & Nonsense</title>
+<meta name="description" content="FrolfClub.com: disc golf games, tools, quizzes and nonsense. Est. 1983.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥏</text></svg>">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body data-section="home" data-theme="70s">
+<div id="content">
+
+<h1>WELCOME TO THE FROLF CLUB, MAN</h1>
+<p class="lead">The #1 most serious* disc golf website on the World Wide Web. Click anywhere to throw a disc. (*least serious)</p>
+<div class="construction"><div>🚧 THIS SITE IS ALWAYS UNDER CONSTRUCTION 🚧 · Last updated: today, probably</div></div>
+<h2>🔥 Hot Games</h2><div class="tiles"><a class="tile" href="/games/putt/"><div class="thumb" style="background:linear-gradient(135deg,#ff2e88,#ff8c1a)">🧺</div><b>Chain Gang Putting <span class="hot">HOT</span></b><small>9 holes of putting with wind, spit-outs and a rude announcer.</small></a><a class="tile" href="/games/guess-the-course/"><div class="thumb" style="background:linear-gradient(135deg,#19f0d8,#1e7a3c)">🗺️</div><b>Guess the Course <span class="new">NEW!</span></b><small>We name a pro tour course, you find it on the map.</small></a><a class="tile" href="/games/pin-the-disc/"><div class="thumb" style="background:linear-gradient(135deg,#9b5cff,#ff2e88)">🙈</div><b>Pin the Disc on the Basket <span class="new">NEW!</span></b><small>Blindfolded. Dizzy. Chains?</small></a></div>
+<h2>🛠️ Actually Useful Tools</h2><div class="tiles"><a class="tile" href="/tools/putting-practice/"><div class="thumb" style="background:linear-gradient(135deg,#ff2e88,#ff8c1a)">🎯</div><b>Backyard Putting Drills <span class="new">NEW!</span></b><small>JYLY, Ladder and Circle 1 × 100 scorers with history.</small></a><a class="tile" href="/tools/skins/"><div class="thumb" style="background:linear-gradient(135deg,#19f0d8,#1e7a3c)">💰</div><b>Skins Tracker <span class="new">NEW!</span></b><small>Carryovers, payouts, no arguments.</small></a><a class="tile" href="/tools/spice/"><div class="thumb" style="background:linear-gradient(135deg,#9b5cff,#ff2e88)">🌶️</div><b>Spice Up Your Round </b><small>Random rules to ruin (improve) your league night.</small></a></div>
+<h2>🧠 Quizzes</h2><div class="tiles"><a class="tile" href="/quizzes/which-disc/"><div class="thumb" style="background:linear-gradient(135deg,#ff2e88,#ff8c1a)">🥏</div><b>Which Disc Are You? </b><small>Find your true plastic soulmate.</small></a><a class="tile" href="/quizzes/alter-ego/"><div class="thumb" style="background:linear-gradient(135deg,#19f0d8,#1e7a3c)">🎭</div><b>What's Your Frolf Alter Ego? <span class="new">NEW!</span></b><small>Grinder? Cooler Captain? Eternal Searcher?</small></a></div>
+<h2>🕹️ FrolfClub Interactive</h2><div class="tiles"><a class="tile" href="/interactive/bag-tags/"><div class="thumb" style="background:linear-gradient(135deg,#ff2e88,#ff8c1a)">🏷️</div><b>Get Your Bag Tag <span class="new">NEW!</span></b><small>Claim a tag. Challenge for a lower one.</small></a><a class="tile" href="/interactive/wall/"><div class="thumb" style="background:linear-gradient(135deg,#19f0d8,#1e7a3c)">🖍️</div><b>The Infinite Scorecard Wall </b><small>Doodle forever in every direction.</small></a><a class="tile" href="/interactive/hall-of-fame/"><div class="thumb" style="background:linear-gradient(135deg,#9b5cff,#ff2e88)">🏆</div><b>Hall of Fame </b><small>Pro tour memes, enshrined.</small></a></div>
+<h2>📰 Club News</h2>
+<p><b style="color:var(--yellow)">12/10</b> · FrolfClub.com v2 launches. Now with 400% more blinking.</p>
+<p><b style="color:var(--yellow)">12/09</b> · Local tree announces it is "not sorry."</p>
+<p><b style="color:var(--yellow)">1983</b> · FrolfClub founded in a parking lot, next to a cooler.</p>
+<p style="text-align:center"><button class="btn" id="huck">HUCK 20 DISCS 🥏</button></p>
+
+</div>
+<script src="/js/layout.js"></script>
+<script src="/js/frolf.js"></script>
+<script>document.getElementById("huck").addEventListener("click", () => { Frolf.discRain(20); Frolf.toast(Frolf.pick(["Deploy the bag!", "Field work time.", "That's a lot of plastic."])); });</script>
+</body>
+</html>

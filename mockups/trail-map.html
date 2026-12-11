@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FrolfClub.com · Course Map (mockup)</title>
+<style>
+  body { margin: 0; background: #2f4a2a; font-family: Georgia, serif; color: #2b2116; }
+  #frame { max-width: 1240px; margin: 0 auto; padding: 14px; }
+  svg { width: 100%; height: auto; display: block; filter: drop-shadow(0 8px 14px rgba(0,0,0,.5)); }
+  .hole { cursor: pointer; }
+  .hole:hover .fair { stroke: #b9db8c; }
+  .hole:hover .teesign { transform: translateY(-3px); }
+  .teesign { transition: transform .15s; }
+  #panel { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #f4ead0; border: 6px solid #6b4423;
+    border-radius: 6px; padding: 12px 18px; min-width: 300px; max-width: 90vw; box-shadow: 0 10px 30px rgba(0,0,0,.5); display: none; }
+  #panel h2 { margin: 0 0 6px; font: bold 22px Georgia; color: #6b4423; }
+  #panel ul { margin: 0; padding-left: 18px; } #panel li { margin: 3px 0; }
+  #panel a { color: #2e6b2a; font-weight: bold; }
+  #panel .x { float: right; cursor: pointer; font-size: 20px; }
+  .note { color: #e9dfc3; text-align: center; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div id="frame">
+<svg id="map" viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <pattern id="paper" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#ece0bd"/><circle cx="2" cy="3" r=".6" fill="#d9c99d"/><circle cx="6" cy="6" r=".5" fill="#e3d4ab"/></pattern>
+    <pattern id="wood" width="60" height="12" patternUnits="userSpaceOnUse"><rect width="60" height="12" fill="#7a4d27"/><path d="M0 4 Q 15 2 30 5 T 60 4" stroke="#5e3a1c" fill="none"/><path d="M0 9 Q 20 11 40 8 T 60 9" stroke="#8d5c31" fill="none"/></pattern>
+    <g id="tree"><circle r="14" fill="#3f6b35"/><circle cx="-6" cy="-5" r="8" fill="#558a47"/></g>
+    <g id="pine"><path d="M0 -20 L11 6 L-11 6Z" fill="#2f5a2a"/><path d="M0 -10 L13 14 L-13 14Z" fill="#3c6e34"/></g>
+    <g id="basket"><rect x="-1.5" y="-18" width="3" height="22" fill="#555"/><ellipse cx="0" cy="-17" rx="9" ry="3" fill="#f2c230" stroke="#333"/><path d="M-9 -4 L9 -4 L6 3 L-6 3Z" fill="#bbb" stroke="#333"/><path d="M-6 -15 L-3 -5 M0 -15 L0 -5 M6 -15 L3 -5" stroke="#777"/></g>
+  </defs>
+
+  <!-- wooden frame and paper -->
+  <rect width="1200" height="800" rx="10" fill="url(#wood)"/>
+  <rect x="22" y="22" width="1156" height="756" fill="url(#paper)" stroke="#5e3a1c" stroke-width="3"/>
+
+  <!-- pond, creek -->
+  <path d="M760 470 Q 700 430 760 400 Q 840 360 920 400 Q 990 440 960 500 Q 920 560 840 545 Q 780 535 760 470Z" fill="#8cc4d8" stroke="#5a93a8" stroke-width="3"/>
+  <path d="M960 470 Q 1050 480 1080 560 T 1170 700" fill="none" stroke="#8cc4d8" stroke-width="10"/>
+  <text x="815" y="520" font-style="italic" font-size="15" fill="#3d6f82">Lake Lostadisc</text>
+
+  <!-- woods -->
+  <g id="woods"></g>
+
+  <!-- OB fence -->
+  <path d="M40 300 L 300 260 L 340 120" fill="none" stroke="#c0392b" stroke-width="3" stroke-dasharray="10 6"/>
+  <text x="120" y="268" font-size="12" fill="#c0392b" transform="rotate(-9 120 268)">OB · OB · OB · don't even</text>
+
+  <!-- walking path between holes -->
+  <path id="walk" d="M150 690 C 260 640, 300 560, 250 470 S 380 330, 520 330 S 640 210, 760 170 S 980 230, 1050 330 S 940 620, 640 640 S 400 720, 230 720"
+        fill="none" stroke="#a88b5c" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+
+  <!-- holes get injected here -->
+  <g id="holes"></g>
+
+  <!-- clubhouse -->
+  <g transform="translate(120 650)" class="hole" data-hole="home">
+    <rect x="-10" y="30" width="120" height="50" fill="#bfb6a0" stroke="#7a6f58"/>
+    <text x="50" y="62" font-size="10" text-anchor="middle" fill="#555">P · A · R · K · I · N · G</text>
+    <path d="M0 30 L40 0 L80 30Z" fill="#a0442c" stroke="#5e2a1a" stroke-width="2"/>
+    <rect x="8" y="30" width="64" height="34" fill="#d9b98a" stroke="#5e3a1c" stroke-width="2"/>
+    <rect x="34" y="44" width="12" height="20" fill="#5e3a1c"/>
+    <rect x="90" y="52" width="16" height="11" fill="#2f7fd1" stroke="#1a4b80"/><rect x="90" y="50" width="16" height="4" fill="#fff"/>
+    <text x="40" y="-8" text-anchor="middle" font-weight="bold" font-size="14" fill="#5e3a1c">Clubhouse</text>
+  </g>
+  <g transform="translate(205 610)"><circle r="7" fill="#e74c3c"/><text x="12" y="4" font-size="12" font-weight="bold" fill="#e74c3c">YOU ARE HERE</text></g>
+
+  <!-- title sign -->
+  <g transform="translate(600 62)">
+    <rect x="-300" y="-30" width="600" height="62" rx="6" fill="url(#wood)" stroke="#3d2412" stroke-width="4"/>
+    <text y="4" text-anchor="middle" font-size="34" font-weight="bold" fill="#f6e7b8" stroke="#3d2412" stroke-width="1" letter-spacing="3">FROLFCLUB.COM</text>
+    <text y="24" text-anchor="middle" font-size="12" fill="#f6e7b8" letter-spacing="2">COURSE MAP · 6 HOLES · PAR 21 · NO GLASS BOTTLES</text>
+  </g>
+
+  <!-- legend -->
+  <g transform="translate(1000 640)">
+    <rect width="160" height="118" fill="#f4ead0" stroke="#5e3a1c" stroke-width="2"/>
+    <text x="80" y="18" text-anchor="middle" font-weight="bold" font-size="13">LEGEND</text>
+    <rect x="12" y="30" width="16" height="9" fill="#9a9a9a"/><text x="36" y="39" font-size="11">Tee pad</text>
+    <use href="#basket" x="20" y="64"/><text x="36" y="62" font-size="11">Basket</text>
+    <line x1="10" y1="80" x2="30" y2="80" stroke="#c0392b" stroke-width="3" stroke-dasharray="6 3"/><text x="36" y="84" font-size="11">Out of bounds</text>
+    <line x1="10" y1="100" x2="30" y2="100" stroke="#a88b5c" stroke-width="3" stroke-dasharray="2 5"/><text x="36" y="104" font-size="11">Path to next hole</text>
+  </g>
+  <!-- compass -->
+  <g transform="translate(80 100)"><circle r="30" fill="#f4ead0" stroke="#5e3a1c" stroke-width="2"/><path d="M0 -26 L7 0 L0 26 L-7 0Z" fill="#5e3a1c"/><path d="M0 -26 L7 0 L-7 0Z" fill="#c0392b"/><text y="-34" text-anchor="middle" font-weight="bold" font-size="12">N</text><text y="48" text-anchor="middle" font-size="9">(probably)</text></g>
+
+  <!-- easter eggs -->
+  <g id="squirrel" transform="translate(470 560)" style="cursor:pointer"><text font-size="22">🐿️</text></g>
+  <g id="secret" transform="translate(1110 150)" style="cursor:pointer;opacity:.35"><rect x="-14" y="-10" width="28" height="18" fill="#7a4d27"/><text y="4" text-anchor="middle" font-size="10" fill="#f6e7b8">#7?</text></g>
+  <circle id="flydisc" r="7" fill="#ff2e88" stroke="#000" stroke-width="2" style="display:none"/>
+</svg>
+<p class="note">Mockup: click a hole and the disc flies down the fairway. On the real site it'd open that section. Psst, there's a squirrel, and something way out past hole 5.</p>
+</div>
+<div id="panel"><span class="x" onclick="this.parentNode.style.display='none'">✕</span><h2 id="ptitle"></h2><ul id="plinks"></ul></div>
+<script>
+(function () {
+  const NS = "http://www.w3.org/2000/svg";
+  const HOLES = [
+    { n: 1, name: "Games", par: 3, ft: 285, d: "M250 470 C 230 410, 200 380, 160 350", sign: [300, 500],
+      links: [["Chain Gang Putting", "/games/putt/"], ["Guess the Course", "/games/guess-the-course/"], ["Pin the Disc on the Basket", "/games/pin-the-disc/"]] },
+    { n: 2, name: "Tools", par: 3, ft: 310, d: "M400 330 C 420 270, 470 240, 530 220", sign: [380, 370],
+      links: [["Backyard Putting Drills", "/tools/putting-practice/"], ["Skins Tracker", "/tools/skins/"], ["Spice Up Your Round", "/tools/spice/"]] },
+    { n: 3, name: "Quizzes", par: 4, ft: 455, d: "M640 230 C 700 150, 820 150, 900 190", sign: [640, 270],
+      links: [["Which Disc Are You?", "/quizzes/which-disc/"], ["Your Frolf Alter Ego", "/quizzes/alter-ego/"]] },
+    { n: 4, name: "Interactive", par: 3, ft: 260, d: "M1050 300 C 1080 340, 1080 380, 1060 420", sign: [1100, 280],
+      links: [["Get Your Bag Tag", "/interactive/bag-tags/"], ["The Infinite Scorecard Wall", "/interactive/wall/"]] },
+    { n: 5, name: "Hall of Fame", par: 3, ft: 220, d: "M700 600 C 760 590, 820 520, 850 470", sign: [690, 640], island: true,
+      links: [["Pro tour memes, enshrined", "/interactive/hall-of-fame/"]] },
+    { n: 6, name: "Frolf World", par: 5, ft: 720, d: "M520 690 C 600 740, 820 760, 960 720 S 1120 700, 1150 760", sign: [500, 730],
+      links: [["Links to the outside world", "/world/"], ["(this hole leaves the map)", "#"]] },
+  ];
+
+  // trees everywhere, avoiding the pond roughly
+  const woods = document.getElementById("woods");
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 170; i++) {
+    const x = 40 + rnd() * 1120, y = 120 + rnd() * 640;
+    if (x > 700 && x < 990 && y > 360 && y < 560) continue;
+    if (x > 960 && y > 620) continue;
+    const u = document.createElementNS(NS, "use");
+    u.setAttribute("href", rnd() > .5 ? "#tree" : "#pine");
+    u.setAttribute("x", x); u.setAttribute("y", y);
+    u.setAttribute("opacity", .55 + rnd() * .45);
+    woods.appendChild(u);
+  }
+
+  const holesG = document.getElementById("holes");
+  HOLES.forEach((h) => {
+    const g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "hole"); g.dataset.hole = h.n;
+    const tmp = document.createElementNS(NS, "path"); tmp.setAttribute("d", h.d);
+    holesG.appendChild(tmp);
+    const L = tmp.getTotalLength(), a = tmp.getPointAtLength(0), b = tmp.getPointAtLength(L), a2 = tmp.getPointAtLength(6);
+    tmp.remove();
+    const ang = Math.atan2(a2.y - a.y, a2.x - a.x) * 180 / Math.PI;
+    g.innerHTML = `
+      <path class="fair" d="${h.d}" fill="none" stroke="#a8cf78" stroke-width="34" stroke-linecap="round" opacity=".9"/>
+      <path id="f${h.n}" d="${h.d}" fill="none" stroke="#c7e3a3" stroke-width="12" stroke-linecap="round" stroke-dasharray="1 0"/>
+      ${h.island ? `<circle cx="${b.x}" cy="${b.y}" r="22" fill="#a8cf78" stroke="#6b8f45" stroke-width="2"/>` : ""}
+      <rect x="-12" y="-6" width="24" height="12" fill="#9a9a9a" stroke="#555" transform="translate(${a.x} ${a.y}) rotate(${ang})"/>
+      <use href="#basket" x="${b.x}" y="${b.y + 4}"/>
+      <g class="teesign"><g transform="translate(${h.sign[0]} ${h.sign[1]})">
+        <rect x="-62" y="-24" width="124" height="44" rx="4" fill="url(#wood)" stroke="#3d2412" stroke-width="2"/>
+        <circle cx="-44" cy="-2" r="14" fill="#f6e7b8" stroke="#3d2412"/>
+        <text x="-44" y="4" text-anchor="middle" font-weight="bold" font-size="16" fill="#3d2412">${h.n}</text>
+        <text x="12" y="-6" text-anchor="middle" font-weight="bold" font-size="12" fill="#f6e7b8">${h.name.toUpperCase()}</text>
+        <text x="12" y="12" text-anchor="middle" font-size="10" fill="#f6e7b8">PAR ${h.par} · ${h.ft} FT</text>
+      </g></g>`;
+    g.addEventListener("click", () => fly(h));
+    holesG.appendChild(g);
+  });
+
+  const disc = document.getElementById("flydisc");
+  function fly(h) {
+    const p = document.getElementById("f" + h.n), L = p.getTotalLength(), t0 = performance.now(), dur = 900 + L * 1.2;
+    disc.style.display = "";
+    (function step(now) {
+      const t = Math.min((now - t0) / dur, 1), e = 1 - Math.pow(1 - t, 2.2);
+      const pt = p.getPointAtLength(e * L);
+      disc.setAttribute("cx", pt.x); disc.setAttribute("cy", pt.y - Math.sin(Math.PI * t) * 30);
+      disc.setAttribute("r", 7 + Math.sin(Math.PI * t) * 4);
+      if (t < 1) requestAnimationFrame(step);
+      else { setTimeout(() => (disc.style.display = "none"), 400); show(h); }
+    })(t0);
+  }
+  function show(h) {
+    document.getElementById("ptitle").textContent = `Hole ${h.n}: ${h.name}${h.island ? " (island hole!)" : ""}`;
+    document.getElementById("plinks").innerHTML = h.links.map(([t, u]) => `<li><a href="${u}">${t}</a></li>`).join("");
+    document.getElementById("panel").style.display = "block";
+  }
+  document.querySelector('[data-hole="home"]').addEventListener("click", () =>
+    show({ n: 0, name: "Clubhouse", links: [["Home", "/"], ["(the cooler is empty)", "#"]] }));
+  document.getElementById("squirrel").addEventListener("click", (e) => {
+    const s = e.currentTarget; s.setAttribute("transform", `translate(${100 + Math.random() * 1000} ${150 + Math.random() * 550})`);
+  });
+  document.getElementById("secret").addEventListener("click", () =>
+    show({ n: 7, name: "The Secret Hole", links: [["Par ∞. The basket is a myth. You win.", "#"]] }));
+})();
+</script>
+</body>
+</html>
