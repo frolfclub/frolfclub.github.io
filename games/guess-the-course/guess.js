@@ -19,6 +19,12 @@
 
   const $ = (id) => document.getElementById(id);
   let deck, round, score, layers, locked, mode = "random", results = [];
+  // Speed + honesty: PDGA-style 30-second rule per course, faster = more points, leaving the tab = "caught Googling"
+  const SHOT_CLOCK = 30, FREE_SECS = 5;
+  let roundStart = 0, clockTimer = null, tabbed = false;
+  const speedMult = (secs) => (secs <= FREE_SECS ? 1 : Math.max(0.5, 1 - ((secs - FREE_SECS) / (SHOT_CLOCK - FREE_SECS)) * 0.5));
+  document.addEventListener("visibilitychange", () => { if (document.hidden && deck && !locked) tabbed = true; });
+  window.addEventListener("blur", () => { if (deck && !locked) tabbed = true; });
   // Seeded randomness so the Daily Course Check is the same 10 courses for everyone today
   const todayKey = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   const hashStr = (str) => { let h = 2166136261; for (const ch of str) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; };
@@ -66,18 +72,43 @@
     $("next").disabled = true;
     $("next").textContent = round === ROUNDS - 1 ? "See final score »" : "Next course »";
     map.setView([45, -45], 2);
+    tabbed = false; roundStart = performance.now();
+    clearInterval(clockTimer);
+    clockTimer = setInterval(tick, 100); tick();
+  }
+
+  function tick() {
+    if (locked) return;
+    const secs = (performance.now() - roundStart) / 1000, left = Math.max(0, SHOT_CLOCK - secs);
+    $("clock").textContent = `⏱ ${left.toFixed(1)}s · ${Math.round(speedMult(secs) * 100)}%`;
+    $("clock").className = left < 10 ? "clock hurry" : "clock";
+    if (left <= 0) timeViolation();
+  }
+
+  function timeViolation() {
+    locked = true; clearInterval(clockTimer);
+    const c = deck[round];
+    results.push({ name: c[0], where: `${c[1]}, ${c[2]}`, mi: null, pts: 0, secs: SHOT_CLOCK, tabbed });
+    layers.push(L.marker([c[5], c[6]], { icon: basketIcon }).addTo(map));
+    map.setView([c[5], c[6]], 5);
+    $("clock").textContent = "⏱ TIME!";
+    $("result").innerHTML = `<b style="font-size:15px">⏰ 30-SECOND RULE VIOLATION!</b><br>
+      You stood on the tee too long. <b>${c[0]}</b> is in ${c[1]}, ${c[2]}. 0 points.`;
+    $("next").disabled = false;
   }
 
   map.on("click", (e) => {
     if (locked || !deck) return;
-    locked = true;
+    locked = true; clearInterval(clockTimer);
+    const secs = (performance.now() - roundStart) / 1000;
     const c = deck[round];
     const guess = [e.latlng.lat, ((e.latlng.lng + 540) % 360) - 180];
     const truth = [c[5], c[6]];
     const mi = haversineMi(guess, truth);
-    const pts = Math.round(1000 * Math.exp(-mi / 400));
+    const base = Math.round(1000 * Math.exp(-mi / 400)), mult = speedMult(secs);
+    const pts = Math.round(base * mult * (tabbed ? 0.5 : 1));
     score += pts;
-    results.push({ name: c[0], where: `${c[1]}, ${c[2]}`, mi, pts });
+    results.push({ name: c[0], where: `${c[1]}, ${c[2]}`, mi, pts, secs, tabbed });
     layers.push(L.marker(e.latlng, { icon: discIcon("#ff2e88") }).addTo(map));
     layers.push(L.marker(truth, { icon: basketIcon }).addTo(map));
     layers.push(L.polyline([e.latlng, truth], { color: "#ffe14d", weight: 3, dashArray: "6 6" }).addTo(map));
@@ -85,7 +116,8 @@
     $("score").textContent = `Score: ${score.toLocaleString()}`;
     $("result").innerHTML = `<b style="font-size:15px;color:var(--yellow)">${quip(mi)}</b><br>
       <b>${c[0]}</b> is in ${c[1]}, ${c[2]}. Home of the <i>${c[3]}</i> (${c[4]}).<br>
-      You were <b>${Math.round(mi).toLocaleString()} miles</b> off. +${pts} points.`;
+      You were <b>${Math.round(mi).toLocaleString()} miles</b> off in <b>${secs.toFixed(1)}s</b>.
+      ${base} distance pts × ${Math.round(mult * 100)}% speed${tabbed ? " × 50% 🕵️ <b>caught Googling</b> (you left the page)" : ""} = <b>+${pts}</b>`;
     if (mi < 15) window.Frolf && Frolf.discRain(30);
     $("next").disabled = false;
   });
@@ -101,29 +133,32 @@
   // ---------- End-of-round scoreboard (same idea as the putting game) ----------
   const normCdf = (z) => { const t = 1 / (1 + 0.2316419 * Math.abs(z)), d = 0.3989423 * Math.exp(-z * z / 2);
     const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return z > 0 ? 1 - p : p; };
-  const icon = (mi) => (mi < 15 ? "🎯" : mi < 75 ? "⛓️" : mi < 250 ? "🥏" : mi < 1500 ? "🌳" : "💀");
+  const icon = (mi) => (mi === null ? "⏰" : mi < 15 ? "🎯" : mi < 75 ? "⛓️" : mi < 250 ? "🥏" : mi < 1500 ? "🌳" : "💀");
 
   function endGame() {
-    finished = true; locked = true;
+    finished = true; locked = true; clearInterval(clockTimer); $("clock").textContent = "";
     // 10,000 simulated frolfers: they average ~450 pts a course, and some of them think Vermont is in Canada.
-    const mu = 4500, sd = 1500;
+    const mu = 3800, sd = 1400;
     const better = Math.max(0, Math.min(100, Math.round(100 * normCdf((score - mu) / sd))));
     const title = score > 8500 ? "Certified Tour Nerd" : score > 6500 ? "Touring Pro (in your mind)" :
       score > 4500 ? "Weekend Warrior" : score > 2500 ? "Lost in the Rough" : "Has Never Seen a Map";
     const key = mode === "daily" ? "fc_guess_daily_" + todayKey() : "fc_guess_best_random";
     let best = null, newBest = false;
     try { best = +localStorage.getItem(key) || null; if (!best || score > best) { localStorage.setItem(key, score); best = score; newBest = true; } } catch (e) {}
-    const icons = results.map((r) => icon(r.mi)).join("");
+    const icons = results.map((r) => icon(r.mi) + (r.tabbed ? "🕵️" : "")).join("");
+    const avgSecs = results.reduce((a, r) => a + r.secs, 0) / results.length;
+    const googled = results.filter((r) => r.tabbed).length;
     $("q").style.display = "none"; $("mapwrap").style.display = "none";
     $("result").innerHTML = "";
     $("board").style.display = "block";
     $("board").innerHTML = `
       <h2 style="margin-top:0">${title}</h2>
       <p><b>${score.toLocaleString()}</b> / ${(ROUNDS * 1000).toLocaleString()} points · ${mode === "daily" ? "Daily Course Check · " + todayKey() : "Random 10"} · ${icons}</p>
-      <table class="grid"><tr><th>#</th><th>Course</th><th>Actually in</th><th>Miles off</th><th>Pts</th></tr>
-        ${results.map((r, i) => `<tr><td>${icon(r.mi)} ${i + 1}</td><td>${r.name}</td><td>${r.where}</td><td>${Math.round(r.mi).toLocaleString()}</td><td>${r.pts}</td></tr>`).join("")}
-        <tr><th colspan="4" style="text-align:right">TOTAL</th><th>${score.toLocaleString()}</th></tr></table>
+      <table class="grid"><tr><th>#</th><th>Course</th><th>Actually in</th><th>Miles off</th><th>Time</th><th>Pts</th></tr>
+        ${results.map((r, i) => `<tr><td>${icon(r.mi)} ${i + 1}</td><td>${r.name}</td><td>${r.where}</td><td>${r.mi === null ? "—" : Math.round(r.mi).toLocaleString()}</td><td>${r.secs.toFixed(1)}s${r.tabbed ? " 🕵️" : ""}</td><td>${r.pts}</td></tr>`).join("")}
+        <tr><th colspan="5" style="text-align:right">TOTAL · avg ${avgSecs.toFixed(1)}s per course${googled ? ` · caught Googling ${googled}x` : ""}</th><th>${score.toLocaleString()}</th></tr></table>
       <canvas id="dist" style="width:100%;height:100px;margin-top:10px"></canvas>
+      ${googled >= 3 ? '<p><b>🕵️ The Frolf Council has reviewed your round and has concerns.</b></p>' : ""}
       <p>You beat <b>${better}%</b> of 10,000 simulated frolfers.<br><small>(We made them up. Most of them think Maple Hill is in Maine.)</small></p>
       ${newBest ? '<p class="stamp">PERSONAL BEST!</p>' : `<p><small>Your best ${mode === "daily" ? "today" : "in Random 10"}: ${(+best).toLocaleString()}</small></p>`}
       <p style="text-align:center">
@@ -134,7 +169,7 @@
     $("again").onclick = () => start(mode);
     if ($("toDaily")) $("toDaily").onclick = () => start("daily");
     if ($("share")) $("share").onclick = () => {
-      const txt = `FrolfClub Guess the Course ${todayKey()}\n${score.toLocaleString()}/${ROUNDS * 1000} · beat ${better}% of fake frolfers\n${icons}\nfrolfclub.com/games/guess-the-course/`;
+      const txt = `FrolfClub Guess the Course ${todayKey()}\n${score.toLocaleString()}/${ROUNDS * 1000} · ${avgSecs.toFixed(1)}s avg · beat ${better}% of fake frolfers\n${icons}\nfrolfclub.com/games/guess-the-course/`;
       (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => ($("share").textContent = "Copied!")).catch(() => prompt("Copy this:", txt));
     };
     $("next").style.display = "none";
