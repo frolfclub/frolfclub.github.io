@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spice Up Your Round · FrolfClub.com</title>
+<meta name="description" content="FrolfClub.com: disc golf games, tools, quizzes and nonsense. Est. 1983.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥏</text></svg>">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body data-section="tools">
+<div id="content">
+
+<style>
+#rule-display { font: bold 20px Verdana; text-align: center; min-height: 4em; display: flex; align-items: center; justify-content: center; padding: 10px; background: #000; color: var(--yellow); border: 3px ridge var(--teal); }
+#rule-display.spinning { filter: blur(1px); }
+.rule-list li { margin: 3px 0; }
+.tag { display: inline-block; font-size: 9px; background: var(--pine); color: #fff; padding: 0 4px; margin-left: 4px; }
+</style>
+<h1>SPICE UP YOUR ROUND</h1>
+<p class="lead">Normal disc golf is for normal people. Spin for a rule, or generate a whole cursed scorecard for league night.</p>
+<div class="no-throw">
+  <div id="rule-display">Press the button. Accept your fate.</div>
+  <p style="text-align:center"><button class="btn" id="spin">🎲 GIVE ME A RULE</button> <button class="btn alt" id="spin9">🎰 RULES FOR 9 HOLES</button></p>
+  <ol id="nine" class="rule-list"></ol>
+</div>
+<h2>The Full Rulebook</h2>
+<ul id="all-rules" class="rule-list"></ul>
+</div>
+<script src="/js/layout.js"></script>
+<script src="/js/frolf.js"></script>
+<script src="/tools/spice/rules.js"></script>
+</body>
+</html>

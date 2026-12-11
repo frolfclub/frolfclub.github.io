@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Chain Gang Putting Challenge · Frolf Club</title>
+<style>
+  :root { --ink:#1d2b1f; --cream:#fff8e7; --orange:#ff7a1a; --green:#3b8f3e; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#bfe6ff; font-family: "Trebuchet MS", system-ui, sans-serif; color:var(--ink); overflow:hidden; touch-action:none; user-select:none; }
+  #hud { position:fixed; top:0; left:0; right:0; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; padding:8px; pointer-events:none; z-index:2; }
+  .pill { background:var(--cream); border:3px solid var(--ink); border-radius:999px; padding:4px 14px; font-weight:bold; box-shadow:3px 3px 0 var(--ink); }
+  #quip { position:fixed; left:50%; top:64px; transform:translateX(-50%); background:#fff; border:3px solid var(--ink); border-radius:14px; padding:8px 16px; font-size:18px; font-weight:bold; box-shadow:4px 4px 0 var(--ink); max-width:90vw; text-align:center; opacity:0; transition:opacity .25s; pointer-events:none; z-index:2; }
+  #quip.show { opacity:1; }
+  #help { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); font-size:14px; background:rgba(255,248,231,.85); padding:4px 12px; border-radius:8px; pointer-events:none; z-index:2; }
+  #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(29,43,31,.55); z-index:3; }
+  #overlay.hidden { display:none; }
+  .card { background:var(--cream); border:4px solid var(--ink); border-radius:18px; box-shadow:8px 8px 0 var(--ink); padding:24px 28px; max-width:440px; text-align:center; }
+  .card h1 { margin:0 0 6px; font-size:30px; color:var(--orange); text-shadow:2px 2px 0 var(--ink); }
+  .card p { margin:8px 0; }
+  .card table { margin:10px auto; border-collapse:collapse; font-size:14px; }
+  .card td,.card th { border:2px solid var(--ink); padding:2px 7px; }
+  button { font:inherit; font-weight:bold; font-size:20px; background:var(--orange); color:#fff; border:3px solid var(--ink); border-radius:12px; padding:8px 22px; box-shadow:4px 4px 0 var(--ink); cursor:pointer; margin-top:10px; }
+  button:active { transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink); }
+  canvas { display:block; }
+  #mute { position:fixed; right:10px; bottom:10px; pointer-events:auto; font-size:20px; padding:2px 8px; margin:0; z-index:2; }
+</style>
+</head>
+<body>
+<div id="hud">
+  <span class="pill" id="hHole">Hole 1/9</span>
+  <span class="pill" id="hDist">10 m</span>
+  <span class="pill" id="hWind">Wind 0</span>
+  <span class="pill" id="hScore">Total E</span>
+</div>
+<div id="quip"></div>
+<div id="help">Drag back from anywhere and let go to putt. Farther drag = more oomph.</div>
+<button id="mute" title="Sound">🔊</button>
+<div id="overlay">
+  <div class="card" id="card">
+    <h1>Chain Gang Putting Challenge</h1>
+    <p>9 holes. Par 2 each. Hit the chains, hear the music.</p>
+    <p>Drag back like a slingshot and let go. Watch the wind. Do not, under any circumstances, spit out.</p>
+    <button id="start">Tee off (sort of)</button>
+  </div>
+</div>
+<canvas id="c"></canvas>
+<script>
+(() => {
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const $ = id => document.getElementById(id);
+let W, H, DPR;
+function resize(){ DPR = window.devicePixelRatio||1; W = innerWidth; H = innerHeight; cv.width=W*DPR; cv.height=H*DPR; cv.style.width=W+'px'; cv.style.height=H+'px'; ctx.setTransform(DPR,0,0,DPR,0,0); }
+addEventListener('resize', resize); resize();
+
+// ---------- sound (all synthesized, no files) ----------
+let AC = null, muted = false;
+function ac(){ if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)(); return AC; }
+function chains(intensity=1){
+  if(muted) return; const a = ac(), t = a.currentTime;
+  for(let i=0;i<14*intensity;i++){
+    const o = a.createOscillator(), g = a.createGain();
+    o.type='triangle'; o.frequency.value = 1800 + Math.random()*3200;
+    const st = t + Math.random()*0.45*intensity;
+    g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.06, st+0.003); g.gain.exponentialRampToValueAtTime(0.0001, st+0.18);
+    o.connect(g).connect(a.destination); o.start(st); o.stop(st+0.2);
+  }
+}
+function clank(freq=420){
+  if(muted) return; const a = ac(), t=a.currentTime;
+  [1,2.7,5.1].forEach((m,i)=>{ const o=a.createOscillator(), g=a.createGain(); o.type='square'; o.frequency.value=freq*m;
+    g.gain.setValueAtTime(0.08/(i+1),t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.35); o.connect(g).connect(a.destination); o.start(t); o.stop(t+0.4); });
+}
+function thud(){
+  if(muted) return; const a=ac(), t=a.currentTime, o=a.createOscillator(), g=a.createGain();
+  o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(40,t+0.15);
+  g.gain.setValueAtTime(0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.2); o.connect(g).connect(a.destination); o.start(t); o.stop(t+0.25);
+}
+function whoosh(){
+  if(muted) return; const a=ac(), t=a.currentTime, n=a.sampleRate*0.3, b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
+  const s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=b; f.type='bandpass'; f.frequency.value=900; g.gain.value=0.15;
+  s.connect(f).connect(g).connect(a.destination); s.start(t);
+}
+$('mute').onclick = e => { e.stopPropagation(); muted=!muted; $('mute').textContent = muted?'🔇':'🔊'; };
+
+// ---------- quips ----------
+const Q = {
+  make: ["CHAAAAINS!","Pure butter.","That's going on the fridge.","Somewhere a pro just felt a disturbance.","Money. (Not actual money.)","The chains sang and they sang for YOU."],
+  ace: ["FIRST PUTT DRAIN! Buy the card a round.","Did you see that?! Nobody saw that.","Instant legend. Tell no one, they won't believe you."],
+  spit: ["SPIT OUT. The basket rejected you personally.","Chains said 'new phone, who dis'.","Too much juice. The basket is not a backstop.","Cage... no wait, worse. Spit out."],
+  cage: ["Bonk off the cage. Classic.","Clanked it. Your ancestors wince."],
+  band: ["Top band! So close it's insulting.","Hit the band. Ding goes your dignity."],
+  pole: ["Pole hold? No. Pole bounce.","Pole shot. Rude."],
+  short: ["Short. Never up, never in.","Gave it the ol' dying quail.","That putt needed a coffee.","Did you throw that or drop it?"],
+  long: ["Long! Hope you like comebackers.","That's in the next county.","OB is just a state of mind."],
+  roll: ["It's rolling... it's rolling... it's in a creek probably."],
+  start: ["Deep breath. Smell the chains.","Bend the knees, believe in yourself.","Grip it and rip it (gently).","Remember: it's just plastic and hope."],
+};
+const pick = a => a[Math.floor(Math.random()*a.length)];
+let quipTimer;
+function quip(t, ms=2200){ const q=$('quip'); q.textContent=t; q.classList.add('show'); clearTimeout(quipTimer); quipTimer=setTimeout(()=>q.classList.remove('show'), ms); }
+
+// ---------- game state ----------
+const HOLES = 9, PAR = 2, G = 9.8;
+const BASKET = { poleW:0.05, trayTop:0.75, trayBot:0.55, trayHalf:0.33, chainTop:1.32, chainHalf:0.22, bandTop:1.42, bandHalf:0.30 };
+let hole, strokes, scores, dist, wind, lieX, disc, state, drag, particles, hotdog=false, flashT=0, bubbles=[];
+const BASKET_X = 0; // basket at x=0 in world; player at -dist
+
+function newGame(){ hole=1; scores=[]; setupHole(); }
+function setupHole(){
+  strokes=0;
+  dist = +(5 + Math.random()*(5 + hole*1.6)).toFixed(1); // gets longer
+  wind = +((Math.random()*2-1) * (0.5 + hole*0.35)).toFixed(1); // m/s^2-ish, + = tailwind
+  lieX = -dist; resetDisc(); state='aim'; updateHud(); quip(pick(Q.start));
+}
+function resetDisc(){ disc = { x:lieX, y:1.0, vx:0, vy:0, spin:0, trail:[] }; }
+function updateHud(){
+  const tot = scores.reduce((s,v)=>s+v-PAR,0);
+  $('hHole').textContent = `Hole ${hole}/${HOLES}`;
+  $('hDist').textContent = `${Math.abs(lieX).toFixed(1)} m out · Putt ${state==='aim'||state==='idle'?strokes+1:strokes}`;
+  $('hWind').textContent = wind===0 ? 'No wind' : `Wind ${wind>0?'→':'←'} ${Math.abs(wind)}`;
+  $('hScore').textContent = 'Total ' + (tot===0?'E':(tot>0?'+'+tot:tot));
+}
+
+// ---------- view mapping ----------
+function view(){
+  const span = Math.max(dist, Math.abs(lieX)) + 4;
+  const ppm = Math.min((W-60)/span, (H*0.5)/3.2);
+  const groundY = H*0.78;
+  const left = 30 + (W-60 - span*ppm)/2;
+  const ox = left + (span-2)*ppm; // basket screen x (leave 2m right of basket)
+  return { ppm, groundY, sx:x=>ox + x*ppm, sy:y=>groundY - y*ppm, wx:px=>(px-ox)/ppm };
+}
+
+// ---------- input ----------
+cv.addEventListener('pointerdown', e => {
+  if(state!=='aim') { if(hitBasket(e)) { chains(0.6); quip(pick(["*jingle jingle*","Don't touch the chains, they're shy.","Free chain music, no putt required."])); } return; }
+  ac(); drag = { x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY }; cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => { if(drag){ drag.x=e.clientX; drag.y=e.clientY; } });
+cv.addEventListener('pointerup', e => {
+  if(!drag) return; const v = dragVel(); drag=null;
+  if(!v || Math.hypot(v.vx,v.vy) < 1.5) return;
+  throwDisc(v.vx, v.vy);
+});
+function hitBasket(e){ const v=view(); return Math.abs(e.clientX - v.sx(0)) < 0.4*v.ppm && e.clientY < v.groundY && e.clientY > v.sy(1.6); }
+function dragVel(){
+  if(!drag) return null;
+  const dx = drag.x0-drag.x, dy = drag.y0-drag.y; // pull back = launch forward
+  const len = Math.hypot(dx,dy); if(len<4) return null;
+  const maxPx = Math.min(W,H)*0.35, p = Math.min(len/maxPx,1);
+  const speed = 2 + p*18; // m/s
+  const ang = Math.atan2(-dy, dx); // screen y down
+  return { vx: Math.cos(ang)*speed, vy: Math.sin(ang)*speed, p };
+}
+function throwDisc(vx, vy){
+  // tiny human wobble
+  vx *= 1 + (Math.random()-0.5)*0.03; vy += (Math.random()-0.5)*0.15;
+  if(Math.random()<0.03){ vx*=0.35; vy=-1; quip("GRIP LOCK! The disc said no."); }
+  disc.vx=vx; disc.vy=vy; disc.spin=0; disc.trail=[]; strokes++; state='fly'; whoosh(); updateHud();
+}
+
+// ---------- physics ----------
+function step(dt){
+  if(state!=='fly' && state!=='roll' && state!=='in') return;
+  const d = disc;
+  if(state==='in'){ d.vy -= G*dt; d.x += d.vx*dt; d.y += d.vy*dt; d.vx*=0.9;
+    if(d.y < BASKET.trayBot+0.06){ d.y=BASKET.trayBot+0.06; d.vy=0; d.vx=0; } return; }
+  if(state==='roll'){ d.x += d.vx*dt; d.vx *= Math.pow(0.15,dt); d.spin += d.vx*dt*3; if(Math.abs(d.vx)<0.15) settle(); return; }
+  const px=d.x, py=d.y;
+  d.vx += wind*0.12*dt; d.vy -= G*dt*0.82; // discs float a little
+  d.vx *= Math.pow(0.97,dt); d.x += d.vx*dt; d.y += d.vy*dt; d.spin += dt*20;
+  d.trail.push([d.x,d.y]); if(d.trail.length>40) d.trail.shift();
+  const B = BASKET;
+  // crossing the basket's front plane region (x near 0)
+  if(d.vx>0 && px < -B.chainHalf && d.x >= -B.chainHalf){
+    const y = py + (d.y-py)*((-B.chainHalf-px)/(d.x-px||1));
+    if(y >= B.trayTop && y <= B.chainTop){ return hitChains(); }
+    if(y > B.chainTop && y <= B.bandTop){ return bounce('band'); }
+  }
+  // tray rim / cage from the front
+  if(d.vx>0 && px < -B.trayHalf && d.x >= -B.trayHalf){
+    const y = py + (d.y-py)*((-B.trayHalf-px)/(d.x-px||1));
+    if(y >= B.trayBot && y < B.trayTop) return bounce('cage');
+  }
+  // drop in from above
+  if(d.vy<0 && py > B.trayTop && d.y <= B.trayTop && Math.abs(d.x) < B.trayHalf-0.05){ return drop(); }
+  // pole
+  if(d.y < B.trayBot && Math.abs(d.x) < 0.06+0.1){ d.x = d.vx>0 ? -0.17 : 0.17; return bounce('pole'); }
+  // from behind (long putts that come back)
+  if(d.vx<0 && px > B.chainHalf && d.x <= B.chainHalf){
+    const y = py + (d.y-py)*((B.chainHalf-px)/(d.x-px||1));
+    if(y >= B.trayTop && y <= B.chainTop) return hitChains();
+  }
+  if(d.y <= 0.04){ d.y=0.04; thud(); dust(d.x); d.vx *= 0.35; state='roll'; if(Math.abs(d.vx)<0.2) settle(); }
+  if(d.x > 60 || d.x < -80){ state='roll'; d.vx=0; d.x=Math.max(-40,Math.min(30,d.x)); settle(); }
+}
+function hitChains(){
+  const d=disc, sp=Math.hypot(d.vx,d.vy);
+  const spitChance = sp<9 ? 0.02 : Math.min(0.85,(sp-9)*0.09);
+  chains(Math.min(1.5, sp/8)); flashT=0.4;
+  if(Math.random()<spitChance){ d.vx = -d.vx*0.4; d.vy = 1.5; d.x = -BASKET.chainHalf-0.02; quip(pick(Q.spit)); spitOut=true; return; }
+  d.vx = Math.min(d.vx,1.2)*0.3; d.vy = 0; d.x = -0.05; state='in'; made();
+}
+let spitOut=false;
+function drop(){ chains(0.5); disc.vx*=0.2; disc.vy=0; state='in'; made(); }
+function bounce(kind){
+  const d=disc; clank(kind==='band'?700:kind==='pole'?300:450);
+  d.vx = -Math.abs(d.vx)*0.35*(d.x<0?1:-1); d.vy = Math.max(d.vy,0)*0.3 + 0.5;
+  quip(pick(Q[kind]));
+}
+function settle(){
+  state='wait';
+  const d=disc;
+  setTimeout(()=>{
+    if(!spitOut && !$('quip').classList.contains('show')){
+      if(d.x < -0.4) quip(pick(Q.short)); else quip(pick(Q.long));
+    }
+    spitOut=false;
+    lieX = d.x; if(Math.abs(lieX)<0.6) lieX = -0.6*(Math.sign(lieX)||1) ;
+    // always putt toward the basket from the left: mirror if past it
+    if(lieX>0){ lieX=-lieX; wind=-wind; }
+    if(strokes>=8){ quip("Mercy rule. We'll call it an 8."); scores.push(8); return nextHole(); }
+    resetDisc(); state='aim'; updateHud();
+  }, 650);
+}
+function made(){
+  setTimeout(()=>{
+    const q = strokes===1 ? pick(Q.ace) : pick(Q.make);
+    quip(q, 2600); confetti(); scores.push(strokes); updateHud();
+    setTimeout(nextHole, 1900);
+  }, 350);
+}
+function nextHole(){
+  if(hole>=HOLES) return endGame();
+  hole++; setTimeout(setupHole, 300);
+}
+function endGame(){
+  state='over';
+  const tot = scores.reduce((s,v)=>s+v,0), rel = tot - HOLES*PAR;
+  const title = rel<=-6?"Chain Wizard": rel<=-3?"Circle 1 Assassin": rel<=0?"Weekend Warrior": rel<=4?"Tree Magnet": rel<=9?"Professional Spit-Outer":"Bag Carrier Emeritus";
+  const row = (lab, arr) => `<tr><th>${lab}</th>${arr.map(v=>`<td>${v}</td>`).join('')}</tr>`;
+  $('card').innerHTML = `<h1>${title}</h1>
+    <p>You putted ${tot} (${rel===0?'even':(rel>0?'+'+rel:rel)}) over 9 holes.</p>
+    <table>${row('Hole',[1,2,3,4,5,6,7,8,9])}${row('Putts',scores)}</table>
+    <p>${rel<=0?"The chains will remember your name.":"The chains are not mad, just disappointed."}</p>
+    <button id="again">Run it back</button>`;
+  $('overlay').classList.remove('hidden');
+  $('again').onclick = () => { $('overlay').classList.add('hidden'); newGame(); };
+  try{ const best = +localStorage.getItem('frolf_putt_best'); if(!best || tot<best) localStorage.setItem('frolf_putt_best', tot); }catch(e){}
+}
+
+// ---------- particles ----------
+particles=[];
+function confetti(){ const v=view(); for(let i=0;i<90;i++) particles.push({x:v.sx(0),y:v.sy(1.1),vx:(Math.random()-0.5)*9,vy:-Math.random()*9-2,life:1.6,c:`hsl(${Math.random()*360},90%,55%)`,s:4+Math.random()*4}); }
+function dust(x){ const v=view(); for(let i=0;i<12;i++) particles.push({x:v.sx(x),y:v.groundY,vx:(Math.random()-0.5)*3,vy:-Math.random()*2,life:0.6,c:'rgba(120,90,50,.7)',s:3+Math.random()*3}); }
+
+// ---------- drawing ----------
+const clouds = Array.from({length:5},()=>({x:Math.random(),y:0.05+Math.random()*0.25,s:0.6+Math.random()*0.8}));
+function draw(dt){
+  const v = view();
+  // sky + clouds
+  const g = ctx.createLinearGradient(0,0,0,v.groundY); g.addColorStop(0,'#8fd3ff'); g.addColorStop(1,'#e2f5ff');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  clouds.forEach(c=>{ c.x += wind*0.0004*dt*60/60 + 0.00003; if(c.x>1.2)c.x=-0.2; if(c.x<-0.2)c.x=1.2;
+    ctx.fillStyle='rgba(255,255,255,.9)'; const x=c.x*W, y=c.y*H, s=c.s*40;
+    ctx.beginPath(); ctx.arc(x,y,s,0,7); ctx.arc(x+s,y+5,s*0.8,0,7); ctx.arc(x-s,y+8,s*0.7,0,7); ctx.fill(); });
+  // trees in background
+  for(let i=0;i<7;i++){ const x = (i/6)*W, h = 90+((i*37)%60); ctx.fillStyle='#2f6b33'; ctx.beginPath(); ctx.moveTo(x-40,v.groundY); ctx.lineTo(x,v.groundY-h-40); ctx.lineTo(x+40,v.groundY); ctx.fill(); }
+  // ground
+  ctx.fillStyle='#5fb35f'; ctx.fillRect(0,v.groundY,W,H-v.groundY);
+  ctx.fillStyle='#4e9d4f'; for(let x=0;x<W;x+=18){ ctx.fillRect(x,v.groundY,2,6+((x*7)%5)); }
+  // distance markers
+  ctx.fillStyle='rgba(29,43,31,.6)'; ctx.font='12px sans-serif'; ctx.textAlign='center';
+  for(let m=5;m<=Math.ceil(Math.max(dist,Math.abs(lieX)));m+=5){ const x=v.sx(-m); if(x<0) break; ctx.fillRect(x-1,v.groundY+4,2,8); ctx.fillText(m+'m',x,v.groundY+26); }
+  // tee pad / lie marker
+  ctx.fillStyle='#8a6d4c'; ctx.fillRect(v.sx(lieX)-0.5*v.ppm, v.groundY-2, v.ppm, 6);
+  drawPlayer(v);
+  drawBasket(v);
+  // aim preview
+  if(state==='aim' && drag){ const vel = dragVel(); if(vel) drawAim(v, vel); }
+  drawDisc(v);
+  // particles
+  particles = particles.filter(p=>{ p.life-=dt; p.vy+=12*dt; p.x+=p.vx*dt*60/1.6; p.y+=p.vy*dt*60/1.6; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.s,p.s); return p.life>0; });
+  if(flashT>0){ flashT-=dt; }
+}
+function drawPlayer(v){
+  const x = v.sx(lieX)-0.45*v.ppm, gy=v.groundY, u=v.ppm/3.2*1.0; // scale
+  const s = Math.max(0.35, v.ppm*1.8/126);
+  ctx.save(); ctx.translate(x,gy); ctx.scale(s,s); ctx.strokeStyle='#1d2b1f'; ctx.lineWidth=5; ctx.lineCap='round';
+  // legs
+  ctx.beginPath(); ctx.moveTo(0,-50); ctx.lineTo(-12,0); ctx.moveTo(0,-50); ctx.lineTo(14,0); ctx.stroke();
+  // body (tie-dye-ish shirt)
+  ctx.fillStyle='#ff7a1a'; ctx.fillRect(-12,-95,24,47);
+  ctx.fillStyle='#ffd23f'; ctx.fillRect(-12,-80,24,8);
+  // arm reaching forward
+  ctx.beginPath(); ctx.moveTo(0,-85); ctx.lineTo(22,-70); ctx.stroke();
+  // head + bucket hat
+  ctx.fillStyle='#f2c79b'; ctx.beginPath(); ctx.arc(0,-108,12,0,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#3b8f3e'; ctx.beginPath(); ctx.moveTo(-18,-114); ctx.lineTo(18,-114); ctx.lineTo(10,-126); ctx.lineTo(-10,-126); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+function drawBasket(v){
+  const B=BASKET, sx=v.sx, sy=v.sy, p=v.ppm;
+  ctx.save(); ctx.lineCap='round';
+  // pole
+  ctx.strokeStyle='#8c8c8c'; ctx.lineWidth=Math.max(3,0.05*p); ctx.beginPath(); ctx.moveTo(sx(0),sy(0)); ctx.lineTo(sx(0),sy(B.bandTop+0.05)); ctx.stroke();
+  // chains
+  const shake = flashT>0 ? Math.sin(performance.now()/20)*flashT*6 : 0;
+  ctx.strokeStyle='#c9c9c9'; ctx.lineWidth=Math.max(1.5,0.012*p);
+  for(let i=-5;i<=5;i++){ const tx=sx(i*B.bandHalf/5.6), bx=sx(i*B.chainHalf/6)+shake*(i%2?1:-1);
+    ctx.beginPath(); ctx.moveTo(tx,sy(B.bandTop-0.04)); ctx.quadraticCurveTo((tx+bx)/2+shake, sy(1.05), bx, sy(B.trayTop+0.05)); ctx.stroke(); }
+  // top band
+  ctx.fillStyle='#ffd23f'; ctx.strokeStyle='#1d2b1f'; ctx.lineWidth=2;
+  ctx.fillRect(sx(-B.bandHalf),sy(B.bandTop),B.bandHalf*2*p,0.07*p); ctx.strokeRect(sx(-B.bandHalf),sy(B.bandTop),B.bandHalf*2*p,0.07*p);
+  // tray / cage
+  ctx.strokeStyle='#9a9a9a'; ctx.lineWidth=Math.max(1.5,0.015*p);
+  ctx.beginPath(); ctx.moveTo(sx(-B.trayHalf),sy(B.trayTop)); ctx.lineTo(sx(B.trayHalf),sy(B.trayTop));
+  ctx.moveTo(sx(-B.trayHalf*0.85),sy(B.trayBot)); ctx.lineTo(sx(B.trayHalf*0.85),sy(B.trayBot));
+  for(let i=-4;i<=4;i++){ ctx.moveTo(sx(i*B.trayHalf/4),sy(B.trayTop)); ctx.lineTo(sx(i*B.trayHalf*0.85/4),sy(B.trayBot)); }
+  ctx.stroke();
+  ctx.fillStyle='#ffd23f'; ctx.fillRect(sx(-B.trayHalf),sy(B.trayTop)-2,B.trayHalf*2*p,Math.max(4,0.03*p));
+  ctx.restore();
+}
+function drawDisc(v){
+  const d=disc, x=v.sx(d.x), y=v.sy(d.y), r=Math.max(7, 0.11*v.ppm);
+  // trail
+  ctx.strokeStyle='rgba(255,122,26,.35)'; ctx.lineWidth=3; ctx.beginPath();
+  d.trail.forEach((t,i)=>{ const px=v.sx(t[0]), py=v.sy(t[1]); i?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.stroke();
+  ctx.save(); ctx.translate(x,y);
+  if(hotdog){
+    ctx.rotate(Math.sin(d.spin)*0.3);
+    ctx.fillStyle='#e8b36a'; ctx.beginPath(); ctx.ellipse(0,0,r*1.6,r*0.7,0,0,7); ctx.fill();
+    ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.ellipse(0,-1,r*1.8,r*0.35,0,0,7); ctx.fill();
+    ctx.strokeStyle='#ffd23f'; ctx.lineWidth=2; ctx.beginPath(); for(let i=-3;i<=3;i++){ ctx.lineTo(i*r*0.45,-1+(i%2?3:-3)); } ctx.stroke();
+  } else {
+    ctx.fillStyle='#ff3fa4'; ctx.strokeStyle='#1d2b1f'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(0,0,r,r*0.38,Math.sin(d.spin)*0.15,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-r*0.3,-r*0.08,r*0.35,r*0.1,0,0,7); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawAim(v, vel){
+  // short preview arc (first ~0.35s) so it's a hint, not a cheat
+  let x=disc.x, y=disc.y, vx=vel.vx, vy=vel.vy;
+  ctx.fillStyle='rgba(29,43,31,.55)';
+  for(let i=0;i<22;i++){ const dt=0.016; vx+=wind*0.12*dt; vy-=G*dt*0.82; x+=vx*dt; y+=vy*dt; if(i%3===0){ ctx.beginPath(); ctx.arc(v.sx(x),v.sy(y),3,0,7); ctx.fill(); } }
+  // power meter
+  const w=120, h=12, mx=v.sx(lieX)-w/2, my=v.groundY+36;
+  ctx.fillStyle='#fff8e7'; ctx.fillRect(mx,my,w,h); ctx.strokeStyle='#1d2b1f'; ctx.lineWidth=2; ctx.strokeRect(mx,my,w,h);
+  ctx.fillStyle = vel.p>0.75?'#e74c3c':vel.p>0.45?'#ffd23f':'#3b8f3e'; ctx.fillRect(mx+2,my+2,(w-4)*vel.p,h-4);
+  // drag line
+  ctx.strokeStyle='rgba(29,43,31,.4)'; ctx.setLineDash([6,6]); ctx.beginPath(); ctx.moveTo(drag.x0,drag.y0); ctx.lineTo(drag.x,drag.y); ctx.stroke(); ctx.setLineDash([]);
+}
+
+// ---------- loop ----------
+let last=performance.now();
+function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t;
+  for(let i=0;i<4;i++) step(dt/4);
+  draw(dt); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+// ---------- easter eggs ----------
+const konami=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
+let kbuf=[], typed='';
+addEventListener('keydown', e=>{
+  kbuf.push(e.key); kbuf=kbuf.slice(-10);
+  if(kbuf.join()===konami.join()){ hotdog=!hotdog; quip(hotdog?"🌭 HOT DOG MODE. It flies about as well as you'd expect.":"Back to plastic. Coward."); }
+  typed=(typed+e.key.toLowerCase()).slice(-12);
+  if(typed.endsWith('chains')){ chains(2); flashT=1; quip("You said the magic word."); }
+  if(typed.endsWith('wind')){ wind=0; updateHud(); quip("The wind has been politely asked to leave."); }
+  if(typed.endsWith('ace') && state==='aim'){ quip("Typing 'ace' does not make it so. Nice try though."); }
+});
+
+$('start').onclick = () => { ac(); $('overlay').classList.add('hidden'); newGame(); };
+// idle world so the title screen isn't empty
+hole=1; scores=[]; dist=10; wind=0; lieX=-10; resetDisc(); state='idle';
+})();
+</script>
+<a href="/games/" style="position:fixed;top:8px;left:8px;z-index:999;font:bold 12px Verdana;background:#000;color:#ffe14d;border:2px solid #ff2e88;padding:4px 8px;text-decoration:none">« FrolfClub.com Games</a>
+</body>
+</html>

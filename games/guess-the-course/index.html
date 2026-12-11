@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guess the Course! · FrolfClub.com</title>
+<link rel="stylesheet" href="/css/site.css">
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+<style>
+  #map { height: 380px; border: 3px ridge var(--line); cursor: crosshair; background: #0c0619; }
+  #map .leaflet-tile-pane { filter: sepia(.35) hue-rotate(250deg) saturate(1.6) brightness(1.1); }
+  #q { text-align: center; background: #000; border: 2px solid var(--yellow); padding: 8px; margin-bottom: 8px; }
+  #q .name { font: italic 900 26px Impact, sans-serif; color: var(--yellow); text-shadow: 2px 2px 0 var(--line); }
+  #hud { display: flex; justify-content: space-between; font-weight: bold; margin: 6px 0; }
+  #result { min-height: 3em; text-align: center; margin: 6px 0; }
+  .leaflet-container a { background: none; }
+</style>
+</head>
+<body data-section="games">
+<div id="content">
+  <h1>GUESS THE COURSE!</h1>
+  <p class="lead">We name a course from the Disc Golf Pro Tour (2021–2025). You click where in the world you think it is. Closer = more points. No Googling, you animal.</p>
+  <div id="hud" class="no-throw"><span id="round">Round 1 / 10</span><span id="score">Score: 0</span></div>
+  <div id="q" class="no-throw"><div class="name" id="name">Loading…</div><small>Click the map to drop your disc</small></div>
+  <div id="map" class="no-throw"></div>
+  <div id="result" class="no-throw"></div>
+  <p style="text-align:center" class="no-throw">
+    <button class="btn" id="next" disabled>Next course »</button>
+    <label style="margin-left:10px"><input type="checkbox" id="labels"> Easy mode (show map labels)</label>
+  </p>
+  <p><small>Course locations are approximate. Spotted one that's wrong? Tell us and we'll fix it.</small></p>
+</div>
+<script src="/js/layout.js"></script>
+<script src="/js/frolf.js"></script>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script src="courses.js"></script>
+<script src="guess.js"></script>
+</body>
+</html>

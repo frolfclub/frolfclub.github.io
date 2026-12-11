@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skins Tracker · FrolfClub.com</title>
+<link rel="stylesheet" href="/css/site.css">
+<style>
+  #setup label { display: inline-block; margin: 4px 10px 4px 0; }
+  #card input { width: 38px; text-align: center; }
+  #card td.win { background: #1e7a3c; color: #fff; font-weight: bold; }
+  #card td.carry { color: var(--orange); font-size: 10px; }
+  .money.pos { color: #3f3; } .money.neg { color: #ff6b6b; }
+</style>
+</head>
+<body data-section="tools">
+<div id="content" class="no-throw">
+  <h1>SKINS TRACKER</h1>
+  <p class="lead">Every hole is worth a skin. Lowest score outright takes it. Ties carry over to the next hole. We do the math so nobody "forgets" they owe you $6.</p>
+  <div id="setup" class="box"><h3>Setup</h3><div class="in">
+    <label>Players (comma separated):<br><input id="names" size="40" value="You, Steve, Big Dave, Other Steve"></label>
+    <label>Holes:<br><select id="holes"><option>9</option><option selected>18</option><option>24</option><option>27</option></select></label>
+    <label>$ per skin, per player:<br><input id="value" type="number" min="0" step="0.25" value="1" style="width:60px"></label>
+    <label><input type="checkbox" id="carry" checked> Carryovers</label>
+    <label><input type="checkbox" id="lastcarry" checked> Final-hole ties split the pot</label>
+    <br><button class="btn" id="go">Start new match</button>
+  </div></div>
+  <div style="overflow-x:auto"><table class="grid" id="card"></table></div>
+  <h2>Money</h2>
+  <div id="money"></div>
+  <p><small>Saved automatically on this device. Payout math: each skin a player wins collects the skin value from every other player.</small></p>
+</div>
+<script src="/js/layout.js"></script>
+<script src="/js/frolf.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  let st = JSON.parse(localStorage.getItem("fc_skins") || "null");
+
+  function newMatch() {
+    const players = $("names").value.split(",").map((s) => s.trim()).filter(Boolean).slice(0, 10);
+    if (players.length < 2) { Frolf.toast("Skins needs at least 2 players. Even you can't beat yourself."); return; }
+    st = { players, holes: +$("holes").value, value: +$("value").value || 0, carry: $("carry").checked, lastcarry: $("lastcarry").checked,
+      scores: Array.from({ length: +$("holes").value }, () => players.map(() => "")) };
+    save(); render();
+  }
+  const save = () => localStorage.setItem("fc_skins", JSON.stringify(st));
+
+  function compute() {
+    const n = st.players.length, won = Array(n).fill(0), holeRes = [];
+    let pot = 0;
+    st.scores.forEach((row, h) => {
+      const nums = row.map((v) => (v === "" ? null : +v));
+      if (nums.some((v) => v === null || isNaN(v))) { holeRes.push({ pending: true, pot: pot + 1 }); return; }
+      pot += 1;
+      const min = Math.min(...nums), winners = nums.map((v, i) => (v === min ? i : -1)).filter((i) => i >= 0);
+      if (winners.length === 1) { won[winners[0]] += pot; holeRes.push({ winner: winners[0], skins: pot }); pot = 0; }
+      else if (!st.carry) { holeRes.push({ tie: true, skins: 1 }); pot = 0; }
+      else if (h === st.holes - 1 && st.lastcarry) {
+        winners.forEach((i) => (won[i] += pot / winners.length)); holeRes.push({ split: winners, skins: pot }); pot = 0;
+      } else holeRes.push({ tie: true, carry: pot });
+    });
+    const totalSkins = won.reduce((a, b) => a + b, 0);
+    const net = won.map((w) => (w * (n - 1) - (totalSkins - w)) * st.value);
+    return { won, net, holeRes, pot };
+  }
+
+  function render() {
+    if (!st) { $("card").innerHTML = ""; $("money").innerHTML = "<i>Set up a match above.</i>"; return; }
+    const { won, net, holeRes, pot } = compute();
+    let html = `<tr><th>Hole</th>${st.players.map((p) => `<th>${esc(p)}</th>`).join("")}<th>Result</th></tr>`;
+    st.scores.forEach((row, h) => {
+      const r = holeRes[h];
+      html += `<tr><td><b>${h + 1}</b></td>${row.map((v, i) =>
+        `<td class="${r.winner === i || (r.split || []).includes(i) ? "win" : ""}"><input inputmode="numeric" data-h="${h}" data-p="${i}" value="${v}"></td>`).join("")}
+        <td class="carry">${r.pending ? "" : r.winner !== undefined ? `${esc(st.players[r.winner])} +${r.skins}` : r.split ? `split ${r.skins}` : r.carry ? `tie → ${r.carry} carry` : "tie, no skin"}</td></tr>`;
+    });
+    html += `<tr><th>Skins</th>${won.map((w) => `<th>${+w.toFixed(2)}</th>`).join("")}<th>${pot ? pot + " riding" : ""}</th></tr>`;
+    $("card").innerHTML = html;
+    $("money").innerHTML = st.players.map((p, i) =>
+      `<b>${esc(p)}</b>: <span class="money ${net[i] >= 0 ? "pos" : "neg"}">${net[i] >= 0 ? "+" : "−"}$${Math.abs(net[i]).toFixed(2)}</span>`).join(" &nbsp;·&nbsp; ");
+  }
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  $("card").addEventListener("change", (e) => {
+    const t = e.target; if (!t.dataset.h) return;
+    st.scores[+t.dataset.h][+t.dataset.p] = t.value.trim();
+    save(); render();
+    const next = document.querySelector(`input[data-h="${t.dataset.h}"][data-p="${+t.dataset.p + 1}"]`) ||
+      document.querySelector(`input[data-h="${+t.dataset.h + 1}"][data-p="0"]`);
+    next && next.focus();
+  });
+  $("go").addEventListener("click", () => { if (!st || confirm("Start a new match? The current card will be wiped.")) newMatch(); });
+  if (st) { $("names").value = st.players.join(", "); $("holes").value = st.holes; $("value").value = st.value; }
+  render();
+})();
+</script>
+</body>
+</html>

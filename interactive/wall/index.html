@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Infinite Scorecard Wall · FrolfClub.com</title>
+<link rel="stylesheet" href="/css/site.css">
+<style>
+  #bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+  #bar .sw { width: 22px; height: 22px; border: 2px solid #000; cursor: pointer; }
+  #bar .sw.on { outline: 3px solid #fff; }
+  #wall { width: 100%; height: 460px; border: 3px ridge var(--line); touch-action: none; display: block; background: #fffdf0; cursor: crosshair; }
+  #wall.pan { cursor: grab; }
+</style>
+</head>
+<body data-section="interactive">
+<div id="content" class="no-throw">
+  <h1>THE INFINITE SCORECARD WALL</h1>
+  <p class="lead">A never-ending scorecard to doodle on. Draw a basket. Draw your best drive. Draw the tree that ruined your life. Hold <b>Space</b> or switch to Pan mode to scroll forever in any direction.</p>
+  <div id="bar">
+    <span id="swatches"></span>
+    <select id="size"><option value="2">Thin</option><option value="5" selected>Medium</option><option value="12">Thicc</option></select>
+    <button class="btn alt" id="mode">✋ Pan mode</button>
+    <button class="btn" id="home">🏠 Back to tee</button>
+    <button class="btn pink" id="undo">↶ Undo</button>
+    <span id="pos" style="font-family:monospace"></span>
+  </div>
+  <canvas id="wall"></canvas>
+  <p><small>Your doodles are saved on this device. A shared wall that everyone draws on together is coming once we pick a free backend.</small></p>
+</div>
+<script src="/js/layout.js"></script>
+<script src="/js/frolf.js"></script>
+<script>
+(function () {
+  const cv = document.getElementById("wall"), ctx = cv.getContext("2d");
+  const COLORS = ["#120a24", "#ff2e88", "#ff8c1a", "#ffe14d", "#1e7a3c", "#19f0d8", "#3a6bff", "#9b5cff", "#fffdf0"];
+  let color = COLORS[1], strokes = JSON.parse(localStorage.getItem("fc_wall") || "[]"), cur = null;
+  let off = { x: 0, y: 0 }, panMode = false, space = false, panStart = null;
+
+  const sw = document.getElementById("swatches");
+  sw.innerHTML = COLORS.map((c) => `<span class="sw${c === color ? " on" : ""}" data-c="${c}" style="background:${c}" title="${c === "#fffdf0" ? "eraser-ish" : c}"></span>`).join(" ");
+  sw.addEventListener("click", (e) => { const s = e.target.closest(".sw"); if (!s) return; color = s.dataset.c; sw.querySelectorAll(".sw").forEach((x) => x.classList.toggle("on", x === s)); });
+
+  function resize() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; draw(); }
+  function draw() {
+    ctx.fillStyle = "#fffdf0"; ctx.fillRect(0, 0, cv.width, cv.height);
+    // scorecard grid that scrolls with you, forever
+    const G = 60;
+    ctx.strokeStyle = "#cfe3f5"; ctx.lineWidth = 1;
+    for (let x = ((-off.x % G) + G) % G; x < cv.width; x += G) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cv.height); ctx.stroke(); }
+    for (let y = ((-off.y % G) + G) % G; y < cv.height; y += G) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cv.width, y); ctx.stroke(); }
+    ctx.fillStyle = "#9aa9c9"; ctx.font = "10px Verdana";
+    const hx = Math.floor(off.x / G), hy = Math.floor(off.y / G);
+    for (let i = 0; i * G < cv.width + G; i++) ctx.fillText(`H${hx + i}`, i * G - (off.x - hx * G) + 4, 12);
+    // origin tee marker
+    ctx.fillStyle = "#ff2e88"; ctx.font = "bold 14px Verdana"; ctx.fillText("⛳ TEE (0,0)", -off.x + 6, -off.y + 30);
+    ctx.lineCap = ctx.lineJoin = "round";
+    for (const s of strokes) {
+      ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.beginPath();
+      s.p.forEach(([x, y], i) => (i ? ctx.lineTo(x - off.x, y - off.y) : ctx.moveTo(x - off.x, y - off.y)));
+      if (s.p.length === 1) ctx.lineTo(s.p[0][0] - off.x + .1, s.p[0][1] - off.y);
+      ctx.stroke();
+    }
+    document.getElementById("pos").textContent = `(${Math.round(off.x)}, ${Math.round(off.y)})`;
+  }
+  const save = () => { try { localStorage.setItem("fc_wall", JSON.stringify(strokes.slice(-2000))); } catch (e) { Frolf.toast("Wall is full! Undo some masterpieces."); } };
+  const pt = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+
+  cv.addEventListener("pointerdown", (e) => {
+    cv.setPointerCapture(e.pointerId);
+    const [x, y] = pt(e);
+    if (panMode || space || e.button === 1 || e.button === 2) { panStart = { x, y, ox: off.x, oy: off.y }; return; }
+    cur = { c: color, w: +document.getElementById("size").value, p: [[x + off.x, y + off.y]] };
+    strokes.push(cur); draw();
+  });
+  cv.addEventListener("pointermove", (e) => {
+    const [x, y] = pt(e);
+    if (panStart) { off.x = panStart.ox - (x - panStart.x); off.y = panStart.oy - (y - panStart.y); draw(); return; }
+    if (cur) { cur.p.push([Math.round(x + off.x), Math.round(y + off.y)]); draw(); }
+  });
+  const end = () => { if (cur) save(); cur = null; panStart = null; };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  cv.addEventListener("contextmenu", (e) => e.preventDefault());
+  cv.addEventListener("wheel", (e) => { e.preventDefault(); off.x += e.deltaX; off.y += e.deltaY; draw(); }, { passive: false });
+  document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target === document.body) { space = true; cv.classList.add("pan"); e.preventDefault(); } });
+  document.addEventListener("keyup", (e) => { if (e.code === "Space") { space = false; cv.classList.toggle("pan", panMode); } });
+  document.getElementById("mode").addEventListener("click", (e) => { panMode = !panMode; cv.classList.toggle("pan", panMode); e.target.textContent = panMode ? "✏️ Draw mode" : "✋ Pan mode"; });
+  document.getElementById("home").addEventListener("click", () => { off = { x: 0, y: 0 }; draw(); });
+  document.getElementById("undo").addEventListener("click", () => { strokes.pop(); save(); draw(); });
+  window.addEventListener("resize", resize);
+  resize();
+  // Easter egg: wander 10,000px from the tee
+  let egged = false;
+  setInterval(() => { if (!egged && Math.hypot(off.x, off.y) > 10000) { egged = true; Frolf.toast("You are now 10,000 px from the tee. Even your drives don't go this far."); } }, 1000);
+})();
+</script>
+</body>
+</html>

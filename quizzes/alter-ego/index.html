@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's Your Frolf Alter Ego? · FrolfClub.com</title>
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body data-section="quizzes">
+<div id="content">
+  <h1>WHAT'S YOUR FROLF ALTER EGO?</h1>
+  <p class="lead">Everyone has a second personality that comes out on the course. Answer 8 totally scientific questions to meet yours.</p>
+  <div id="quiz"></div>
+</div>
+<script src="/js/layout.js"></script>
+<script src="/js/frolf.js"></script>
+<script>
+window.QUIZ = {
+  title: "Frolf Alter Ego",
+  questions: [
+    { q: "It's 7 AM on a Saturday. You are…", emoji: "⏰", a: [
+      ["Already on hole 4", "grinder"], ["Asleep. Obviously.", "chill"], ["Filming an intro for my channel", "influencer"], ["Looking for my disc from last Saturday", "searcher"]] },
+    { q: "Pick a snack for the round.", emoji: "🌭", a: [
+      ["Protein bar and electrolytes", "grinder"], ["Whatever's in the cooler", "chill"], ["Something photogenic", "influencer"], ["Trail mix I found in my bag from 2019", "searcher"]] },
+    { q: "How many discs are in your bag?", emoji: "🎒", a: [
+      ["27, sorted by stability", "grinder"], ["3. One of them is a frisbee.", "chill"], ["Whatever the sponsor sent me", "influencer"], ["Fewer every week", "searcher"]] },
+    { q: "Your drive goes into the pond. You…", emoji: "🌊", a: [
+      ["Calmly retee. Process over outcome.", "grinder"], ["Laugh, crack a drink, keep going", "chill"], ["Slow-mo replay for the 'gram", "influencer"], ["Strip to my boxers and wade in", "searcher"]] },
+    { q: "Pick a walk-up song.", emoji: "🎵", a: [
+      ["Eye of the Tiger", "grinder"], ["Margaritaville", "chill"], ["Something trending this week", "influencer"], ["Where Is My Mind?", "searcher"]] },
+    { q: "Someone says 'frisbee golf'. You…", emoji: "😤", a: [
+      ["Correct them, with a short history lesson", "grinder"], ["Who cares, it's frolf", "chill"], ["Make it a TikTok", "influencer"], ["Didn't hear, I'm in a bush", "searcher"]] },
+    { q: "Your dream course has…", emoji: "🌲", a: [
+      ["Long, technical holes with brutal OB", "grinder"], ["Shade, a beer cart and short holes", "chill"], ["A dramatic island green for content", "influencer"], ["Big, forgiving open fields", "searcher"]] },
+    { q: "Describe your putting style.", emoji: "🧺", a: [
+      ["Same routine, every time, 47 seconds", "grinder"], ["Vibes", "chill"], ["Jump putt, for the replay", "influencer"], ["Lost the putter. Putting with a driver.", "searcher"]] },
+  ],
+  results: {
+    grinder: { name: "The Grinder", emoji: "📈", blurb: "You have a field-work schedule and a spreadsheet of your C1X percentage. You've watched every round of coverage, twice. Respect. Also, please relax." },
+    chill: { name: "The Cooler Captain", emoji: "🍺", blurb: "Score? Never heard of her. You're here for the sunshine, the company and whatever's in the cooler. Honestly, you're winning disc golf." },
+    influencer: { name: "The Content Creator", emoji: "📸", blurb: "If it wasn't filmed, it didn't happen. Your bag is color-coordinated and your best shot was a 'take 6'. Like and subscribe." },
+    searcher: { name: "The Eternal Searcher", emoji: "🔦", blurb: "You've spent more time in the rough than on the fairway. You know every bush personally. Your PDGA number should just be 'Lost'." },
+  },
+};
+</script>
+<script src="/js/quiz.js"></script>
+</body>
+</html>

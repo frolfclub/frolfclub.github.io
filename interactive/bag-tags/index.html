@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get Your Bag Tag · FrolfClub.com</title>
+<link rel="stylesheet" href="/css/site.css">
+<style>
+  #tagwrap { text-align: center; margin: 10px 0; }
+  #tagwrap svg { width: 260px; max-width: 80%; filter: drop-shadow(5px 5px 0 #000); }
+  #challenge { position: relative; height: 200px; background: #0f4a22; border: 3px ridge var(--line); overflow: hidden; display: none; cursor: crosshair; }
+  #target { position: absolute; font-size: 34px; user-select: none; cursor: pointer; }
+</style>
+</head>
+<body data-section="interactive">
+<div id="content" class="no-throw">
+  <h1>GET YOUR FROLFCLUB BAG TAG</h1>
+  <p class="lead">Every visitor gets an official* FrolfClub bag tag. Want a lower number? Challenge for it. (*not official)</p>
+  <div id="claim">
+    <label>Your name / course nickname: <input id="nm" maxlength="18" placeholder="Big Arm Larry"></label>
+    <button class="btn" id="get">Claim my tag</button>
+  </div>
+  <div id="tagwrap"></div>
+  <p style="text-align:center"><button class="btn pink" id="chal" style="display:none">⚔️ Challenge for a lower tag</button>
+    <button class="btn alt" id="dl" style="display:none">💾 Save tag image</button></p>
+  <div id="challenge"><span id="target">🧺</span></div>
+  <p id="chmsg" style="text-align:center;font-weight:bold"></p>
+  <h2>Tag Leaderboard</h2>
+  <table class="grid" id="board"></table>
+  <p><small>For now your tag lives on this device. A shared, worldwide leaderboard is on the to-do list.</small></p>
+</div>
+<script src="/js/layout.js"></script>
+<script src="/js/frolf.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const GHOSTS = [["Chain Wizard", 1], ["Hyzer Hank", 2], ["Pond Diver Pam", 3], ["Turbo Putt Tom", 5], ["The Tree Whisperer", 8], ["Roller Rita", 13], ["Sidearm Sid", 21], ["Mullet Mike", 42], ["Nine-Hole Nancy", 69], ["Lost Disc Larry", 404]];
+  let me = JSON.parse(localStorage.getItem("fc_tag") || "null");
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+  function tagSVG(name, num) {
+    const hue = (num * 47) % 360;
+    return `<svg id="tagsvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 260">
+      <defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},90%,60%)"/><stop offset="1" stop-color="hsl(${(hue + 80) % 360},90%,45%)"/></linearGradient></defs>
+      <circle cx="130" cy="130" r="122" fill="url(#tg)" stroke="#000" stroke-width="6"/>
+      <circle cx="130" cy="130" r="104" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 5"/>
+      <circle cx="130" cy="30" r="9" fill="#120a24" stroke="#c9d1d9" stroke-width="3"/>
+      ${[0, 1, 2, 3, 4].map((i) => `<rect x="40" y="${150 + i * 9}" width="180" height="${4 - i * .6}" fill="#120a24" opacity=".35"/>`).join("")}
+      <text x="130" y="72" text-anchor="middle" font-family="Impact, sans-serif" font-size="20" fill="#fff" stroke="#000" stroke-width="1">FROLFCLUB.COM</text>
+      <text x="130" y="150" text-anchor="middle" font-family="Impact, sans-serif" font-size="78" fill="#ffe14d" stroke="#000" stroke-width="3">#${num}</text>
+      <text x="130" y="200" text-anchor="middle" font-family="Verdana" font-weight="bold" font-size="15" fill="#fff" stroke="#000" stroke-width=".6">${esc(name)}</text>
+      <text x="130" y="222" text-anchor="middle" font-family="Verdana" font-size="9" fill="#fff">EST. 1983 · DO NOT CALL IT FRISBEE GOLF</text>
+    </svg>`;
+  }
+
+  function render() {
+    if (me) {
+      $("claim").style.display = "none";
+      $("tagwrap").innerHTML = tagSVG(me.name, me.num);
+      $("chal").style.display = $("dl").style.display = "inline-block";
+    }
+    const rows = GHOSTS.map(([n, t]) => ({ n, t })).filter((g) => !me || g.t !== me.num);
+    if (me) rows.push({ n: me.name + " (you!)", t: me.num, you: true });
+    rows.sort((a, b) => a.t - b.t);
+    $("board").innerHTML = "<tr><th>Tag</th><th>Holder</th></tr>" + rows.map((r) =>
+      `<tr${r.you ? ' style="background:#5a1640"' : ""}><td>#${r.t}</td><td>${esc(r.n)}</td></tr>`).join("");
+  }
+
+  $("get").addEventListener("click", () => {
+    const name = $("nm").value.trim() || "Anonymous Thrower";
+    if (/frisbee/i.test(name)) { Frolf.toast("🚫 Names containing 'frisbee' are banned by the Frolf Council."); return; }
+    me = { name, num: 500 + Math.floor(Math.random() * 9000) };
+    localStorage.setItem("fc_tag", JSON.stringify(me));
+    Frolf.discRain(20); Frolf.toast(`Welcome to the club, tag #${me.num}!`);
+    render();
+  });
+
+  // Challenge: hit the moving basket 5 times in 10 seconds. Win = your tag number gets cut in half.
+  $("chal").addEventListener("click", () => {
+    const box = $("challenge"), tg = $("target");
+    box.style.display = "block"; $("chal").disabled = true;
+    let hits = 0, left = 10;
+    const move = () => { tg.style.left = Math.random() * (box.clientWidth - 40) + "px"; tg.style.top = Math.random() * (box.clientHeight - 40) + "px"; };
+    move();
+    const mover = setInterval(move, 750);
+    tg.onclick = (e) => { e.stopPropagation(); hits++; move(); $("chmsg").textContent = `🔗 ${hits}/5 · ${left}s`; };
+    $("chmsg").textContent = "Hit the basket 5 times in 10 seconds!";
+    const timer = setInterval(() => {
+      left--; $("chmsg").textContent = `🔗 ${hits}/5 · ${left}s`;
+      if (hits >= 5 || left <= 0) {
+        clearInterval(timer); clearInterval(mover); box.style.display = "none"; $("chal").disabled = false;
+        if (hits >= 5) {
+          const old = me.num; me.num = Math.max(1, Math.floor(me.num / 2));
+          if (old <= 1) $("chmsg").textContent = "You're already #1. There is no one left to beat. Go touch grass.";
+          else $("chmsg").textContent = `🏆 WIN! You took tag #${me.num} (was #${old}).`;
+          localStorage.setItem("fc_tag", JSON.stringify(me)); Frolf.discRain(30);
+        } else {
+          me.num = Math.min(9999, me.num + 7);
+          localStorage.setItem("fc_tag", JSON.stringify(me));
+          $("chmsg").textContent = `Lost the challenge. Tag bumped up to #${me.num}. Brutal.`;
+        }
+        render();
+      }
+    }, 1000);
+  });
+
+  $("dl").addEventListener("click", () => {
+    const svg = new XMLSerializer().serializeToString($("tagsvg"));
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = 520;
+      c.getContext("2d").drawImage(img, 0, 0, 520, 520);
+      const a = document.createElement("a"); a.download = `frolfclub-tag-${me.num}.png`; a.href = c.toDataURL(); a.click();
+    };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,128 @@
+/* FROLFCLUB.COM: a 2003 portal on a 1983 disc golf course.
+   Palette: sunset magenta, tube-sock orange, chain silver, pine green, neon teal. */
+:root {
+  --bg: #120a24;
+  --panel: #1c1236;
+  --panel2: #251846;
+  --line: #ff2e88;
+  --orange: #ff8c1a;
+  --yellow: #ffe14d;
+  --teal: #19f0d8;
+  --pine: #1e7a3c;
+  --text: #f4ecff;
+  --muted: #b9a8d9;
+  --chain: #c9d1d9;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; color: var(--text);
+  font: 12px/1.45 Verdana, Tahoma, Geneva, sans-serif;
+  /* tiled retro grid floor, extremely 1983 */
+  background:
+    linear-gradient(transparent 0 95%, rgba(255,46,136,.18) 95%) 0 0 / 32px 32px,
+    linear-gradient(90deg, transparent 0 95%, rgba(25,240,216,.12) 95%) 0 0 / 32px 32px,
+    var(--bg);
+  overflow-x: hidden;
+}
+a { color: var(--teal); }
+a:visited { color: #c58cff; }
+a:hover { color: var(--yellow); background: rgba(255,225,77,.08); }
+
+#wrap { max-width: 1000px; margin: 0 auto; border-left: 2px solid var(--line); border-right: 2px solid var(--line); background: rgba(18,10,36,.92); }
+
+/* ---------- Banner ---------- */
+#banner { position: relative; height: 150px; overflow: hidden; border-bottom: 3px solid var(--yellow); }
+#banner svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#banner .title {
+  position: absolute; left: 18px; top: 22px; margin: 0;
+  font: italic 900 52px/1 Impact, "Arial Black", sans-serif; letter-spacing: 2px;
+  background: linear-gradient(#fff 0%, #cfe6ff 45%, #3a2a6b 50%, #ff9de2 55%, #fff 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  -webkit-text-stroke: 1px #2a0f4a; filter: drop-shadow(3px 3px 0 #ff2e88);
+  cursor: pointer; user-select: none; text-decoration: none;
+}
+#banner .sub { position: absolute; left: 22px; top: 84px; color: var(--yellow); font: bold 13px Verdana; text-shadow: 2px 2px 0 #000; }
+#banner .est { position: absolute; left: 22px; top: 104px; color: #fff; font: 10px Verdana; opacity: .8; text-shadow: 1px 1px 0 #000; }
+
+/* ---------- Marquee / top nav ---------- */
+#topnav { display: flex; flex-wrap: wrap; background: linear-gradient(#ff8c1a, #c4430b); border-bottom: 2px solid #000; }
+#topnav a { color: #fff; font: bold 12px Verdana; text-decoration: none; padding: 5px 12px; border-right: 1px solid rgba(0,0,0,.4); text-shadow: 1px 1px 0 #000; }
+#topnav a:hover, #topnav a.on { background: var(--yellow); color: #000; text-shadow: none; }
+#ticker { background: #000; color: var(--yellow); font: bold 11px "Courier New", monospace; white-space: nowrap; overflow: hidden; border-bottom: 1px solid var(--line); padding: 3px 0; }
+#ticker span { display: inline-block; padding-left: 100%; animation: tick 40s linear infinite; }
+@keyframes tick { to { transform: translateX(-100%); } }
+
+/* ---------- Columns ---------- */
+#cols { display: grid; grid-template-columns: 170px 1fr 170px; gap: 8px; padding: 8px; }
+@media (max-width: 820px) { #cols { grid-template-columns: 1fr; } #right { order: 3; } }
+
+.box { background: var(--panel); border: 1px solid #4b3a7a; margin-bottom: 8px; }
+.box > h3 {
+  margin: 0; padding: 3px 6px; font: bold 11px Verdana; text-transform: uppercase; letter-spacing: 1px;
+  color: #000; background: linear-gradient(90deg, var(--yellow), var(--orange) 60%, var(--line));
+}
+.box > .in { padding: 6px; }
+.box ul { margin: 0; padding: 0; list-style: none; }
+.box li { padding: 2px 0; border-bottom: 1px dotted #3c2d66; }
+.box li:last-child { border: 0; }
+.box li a { text-decoration: none; }
+.box li a::before { content: "» "; color: var(--line); }
+
+.new { display: inline-block; background: red; color: #fff; font: bold 9px Verdana; padding: 0 3px; margin-left: 3px; animation: blink 1s steps(2) infinite; }
+.hot { display: inline-block; background: var(--orange); color: #000; font: bold 9px Verdana; padding: 0 3px; margin-left: 3px; }
+@keyframes blink { 50% { opacity: 0; } }
+
+#content h1 {
+  margin: 0 0 8px; font: italic 900 30px/1.1 Impact, "Arial Black", sans-serif; color: var(--yellow);
+  text-shadow: 3px 3px 0 var(--line), 6px 6px 0 rgba(0,0,0,.6); letter-spacing: 1px;
+}
+#content h2 { font: bold 16px Verdana; color: var(--orange); border-bottom: 2px dashed var(--line); padding-bottom: 2px; margin: 14px 0 6px; }
+#content p { margin: 6px 0; }
+.lead { color: var(--muted); font-style: italic; }
+
+/* Thumbnail tile grid like a 2003 flash game portal */
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.tile { display: block; background: var(--panel2); border: 2px outset #6a55a8; text-decoration: none; color: var(--text); }
+.tile:hover { border-style: inset; background: #2f1f5a; color: var(--yellow); }
+.tile .thumb { height: 90px; display: flex; align-items: center; justify-content: center; font-size: 42px; border-bottom: 1px solid #000; position: relative; overflow: hidden; }
+.tile .thumb svg { width: 100%; height: 100%; }
+.tile b { display: block; padding: 4px 6px 0; font-size: 12px; }
+.tile small { display: block; padding: 0 6px 6px; color: var(--muted); font-size: 10px; }
+.tile.soon { opacity: .55; filter: grayscale(.6); }
+
+.btn {
+  display: inline-block; font: bold 12px Verdana; color: #000; cursor: pointer; text-decoration: none;
+  background: linear-gradient(#fff6a8, var(--yellow) 50%, var(--orange)); border: 2px outset #ffd36b; padding: 4px 12px;
+}
+.btn:active { border-style: inset; }
+.btn.alt { background: linear-gradient(#bffff7, var(--teal) 50%, #0aa894); border-color: #8ff; }
+.btn.pink { background: linear-gradient(#ffd0e8, var(--line) 50%, #b5135a); color: #fff; border-color: #ff9ccb; }
+input, select, textarea { font: 12px Verdana; background: #0c0619; color: var(--text); border: 2px inset #6a55a8; padding: 3px 5px; }
+
+table.grid { border-collapse: collapse; width: 100%; background: var(--panel2); }
+table.grid th, table.grid td { border: 1px solid #4b3a7a; padding: 3px 5px; text-align: center; }
+table.grid th { background: #3a2768; color: var(--yellow); }
+
+.counter { font: bold 18px "Courier New", monospace; background: #000; color: #3f3; border: 2px inset #555; padding: 2px 6px; letter-spacing: 3px; display: inline-block; }
+.ad { display: block; text-align: center; text-decoration: none; color: #000 !important; padding: 8px 4px; font: bold 11px Verdana; border: 2px dashed #000; }
+.construction { background: repeating-linear-gradient(45deg, #000 0 10px, var(--yellow) 10px 20px); padding: 4px; margin: 8px 0; }
+.construction div { background: var(--yellow); color: #000; text-align: center; font: bold 12px Verdana; padding: 6px; }
+
+#footer { text-align: center; padding: 10px; border-top: 2px solid var(--line); color: var(--muted); font-size: 10px; }
+#footer a { margin: 0 4px; }
+
+/* Flying discs (from frolf.js) */
+.disc { position: fixed; left: 0; top: 0; width: 46px; height: 46px; border-radius: 50%; pointer-events: none; z-index: 50;
+  border: 3px solid rgba(0,0,0,.4); box-shadow: inset 0 0 0 5px rgba(255,255,255,.35), 0 4px 6px rgba(0,0,0,.4); }
+.disc::after { content: ""; position: absolute; inset: 13px; border-radius: 50%; border: 2px dashed rgba(0,0,0,.3); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #000; color: var(--yellow);
+  border: 2px solid var(--line); font: bold 14px Verdana; padding: 8px 14px; z-index: 100; opacity: 0; transition: opacity .3s;
+  pointer-events: none; text-align: center; max-width: 90vw; box-shadow: 4px 4px 0 var(--teal); }
+.toast.show { opacity: 1; }
+.tree { position: fixed; right: 1vw; bottom: 0; font-size: 80px; z-index: 3; cursor: pointer; user-select: none; line-height: 1; }
+.tree.shake { animation: shake .4s; }
+@keyframes shake { 0%,100%{transform:rotate(0)} 25%{transform:rotate(8deg)} 75%{transform:rotate(-8deg)} }
+body.upside { transform: rotate(180deg); transition: transform 1s; }
+body.vhs { animation: vhs .15s steps(2) infinite; }
+@keyframes vhs { 50% { filter: hue-rotate(90deg) contrast(1.4); transform: translateX(2px); } }

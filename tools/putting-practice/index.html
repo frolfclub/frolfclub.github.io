@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backyard Putting Drills · FrolfClub.com</title>
+<link rel="stylesheet" href="/css/site.css">
+<style>
+  .makes { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin: 8px 0; }
+  .makes button { font: bold 22px Impact, sans-serif; width: 56px; height: 56px; }
+  #station { text-align: center; background: #000; border: 2px solid var(--teal); padding: 10px; }
+  #station .dist { font: italic 900 44px Impact, sans-serif; color: var(--yellow); text-shadow: 3px 3px 0 var(--line); }
+  .tabs button { margin-right: 4px; }
+</style>
+</head>
+<body data-section="tools">
+<div id="content" class="no-throw">
+  <h1>BACKYARD PUTTING DRILLS</h1>
+  <p class="lead">Grab a practice basket and 5 putters. Pick a drill, putt, tap how many you made. We do the math and keep your history on this device.</p>
+  <div class="tabs"><button class="btn" data-drill="jyly">JYLY (classic)</button><button class="btn alt" data-drill="ladder">Ladder</button><button class="btn pink" data-drill="circle1">Circle 1 x 100</button></div>
+  <h2 id="drill-name"></h2>
+  <p id="drill-desc"></p>
+  <div id="station"><div class="dist" id="dist"></div><div id="sub"></div></div>
+  <div class="makes" id="makes"></div>
+  <p style="text-align:center"><button class="btn alt" id="undo">↶ Undo</button> <button class="btn pink" id="reset">Start over</button></p>
+  <h2>This session</h2>
+  <div id="log"></div>
+  <h2>History (this device)</h2>
+  <div id="history"></div>
+</div>
+<script src="/js/layout.js"></script>
+<script src="/js/frolf.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const ft = (m) => Math.round(m * 3.281);
+  const DRILLS = {
+    jyly: {
+      name: "JYLY", putts: 5,
+      desc: "20 rounds of 5 putts, starting at 10 m (33 ft). Make X putts and your next station is (5 + X) meters. Points = distance in meters × makes. Max 1000. Started by Finnish players, adopted by everyone who owns a basket.",
+      rounds: 20, start: 10,
+      next: (dist, made) => 5 + made,
+      points: (dist, made) => dist * made,
+      label: (d) => `${ft(d)} ft <small>(${d} m)</small>`,
+    },
+    ladder: {
+      name: "The Ladder", putts: 5,
+      desc: "Start at 15 ft. Make 4 or more to step back 5 ft. Make 2 or fewer and step forward 5 ft. Reach 40 ft and drain 4 to win. Points = feet × makes.",
+      rounds: 30, start: 15,
+      next: (d, m) => m >= 4 ? Math.min(40, d + 5) : m <= 2 ? Math.max(10, d - 5) : d,
+      points: (d, m) => d * m,
+      label: (d) => `${d} ft`,
+      done: (d, m) => d === 40 && m >= 4,
+    },
+    circle1: {
+      name: "Circle 1 × 100", putts: 10,
+      desc: "100 putts from 15, 20 and 25 ft (rotate each set of 10). Score is your make percentage. Boring? Yes. Works? Also yes.",
+      rounds: 10, start: 15,
+      next: (d) => (d === 25 ? 15 : d + 5),
+      points: (d, m) => m,
+      label: (d) => `${d} ft`,
+    },
+  };
+  let key = "jyly", drill, log = [], dist;
+
+  function load(k) {
+    key = k; drill = DRILLS[k]; log = []; dist = drill.start;
+    $("drill-name").textContent = drill.name; $("drill-desc").textContent = drill.desc;
+    $("makes").innerHTML = Array.from({ length: drill.putts + 1 }, (_, i) => `<button class="btn" data-m="${i}">${i}</button>`).join("");
+    render();
+  }
+
+  function total() { return log.reduce((s, r) => s + r.pts, 0); }
+
+  function render() {
+    const finished = log.length >= drill.rounds || (log.length && log[log.length - 1].won);
+    $("dist").innerHTML = finished ? "DONE!" : drill.label(dist);
+    $("sub").textContent = finished ? `Final: ${summary()}` : `Round ${log.length + 1} of ${drill.rounds} · Score so far: ${summary()}`;
+    $("makes").style.visibility = finished ? "hidden" : "visible";
+    $("log").innerHTML = log.length ? `<table class="grid"><tr><th>#</th><th>Distance</th><th>Made</th><th>Points</th></tr>${log.map((r, i) =>
+      `<tr><td>${i + 1}</td><td>${drill.label(r.dist)}</td><td>${r.made}/${drill.putts}</td><td>${r.pts}</td></tr>`).join("")}</table>` : "<i>No putts yet. Go putt!</i>";
+    renderHistory();
+  }
+
+  function summary() {
+    if (key === "circle1") { const n = log.length * 10; return n ? `${Math.round(total() / n * 100)}% (${total()}/${n})` : "0%"; }
+    return String(total());
+  }
+
+  function saveHistory() {
+    const h = JSON.parse(localStorage.getItem("fc_putt_hist") || "[]");
+    h.unshift({ drill: drill.name, score: summary(), date: new Date().toLocaleDateString() });
+    localStorage.setItem("fc_putt_hist", JSON.stringify(h.slice(0, 30)));
+  }
+  function renderHistory() {
+    const h = JSON.parse(localStorage.getItem("fc_putt_hist") || "[]");
+    $("history").innerHTML = h.length ? `<table class="grid"><tr><th>Date</th><th>Drill</th><th>Score</th></tr>${h.map((r) => `<tr><td>${r.date}</td><td>${r.drill}</td><td>${r.score}</td></tr>`).join("")}</table>` : "<i>Finish a drill to save it here.</i>";
+  }
+
+  $("makes").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-m]"); if (!b) return;
+    const made = +b.dataset.m;
+    const won = drill.done ? drill.done(dist, made) : false;
+    log.push({ dist, made, pts: drill.points(dist, made), won });
+    if (made === drill.putts) Frolf.toast(Frolf.pick(["🔗 CLEAN SWEEP!", "Chains for days!", "Automatic!"]));
+    if (made === 0) Frolf.toast(Frolf.pick(["Oof. The basket is the metal thing.", "Zero. Bold strategy.", "Shake it off."]));
+    dist = drill.next(dist, made);
+    if (log.length >= drill.rounds || won) { saveHistory(); Frolf.discRain(20); }
+    render();
+  });
+  $("undo").addEventListener("click", () => { const r = log.pop(); if (r) dist = r.dist; render(); });
+  $("reset").addEventListener("click", () => load(key));
+  document.querySelectorAll("[data-drill]").forEach((b) => b.addEventListener("click", () => load(b.dataset.drill)));
+  load("jyly");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hall of Fame · FrolfClub.com</title>
+<meta name="description" content="FrolfClub.com: disc golf games, tools, quizzes and nonsense. Est. 1983.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🥏</text></svg>">
+<link rel="stylesheet" href="/css/site.css">
+</head>
+<body data-section="interactive">
+<div id="content">
+
+<style>.meme .frame { height: 100px; display:flex; align-items:center; justify-content:center; font-size: 46px; background: repeating-linear-gradient(45deg,#2a1b50 0 10px,#1c1236 10px 20px); border-bottom: 2px solid #000; }</style>
+<h1>HALL OF FAME</h1>
+<p class="lead">Pro tour memes, enshrined forever. Placeholder exhibits for now; the real ones are coming. Got one? Bribe us with a beer.</p>
+<div class="tiles" id="hof"></div>
+<script>
+  const EXHIBITS = [
+    ["🌳", "The Tree That Ate a Tour Card", "Inducted for services to chaos. Still undefeated."],
+    ["🦆", "The Water Hazard Retriever", "Wading in, fully clothed, for a $20 putter. Respect."],
+    ["😤", "The Gap Too Small", "Threaded it once in practice. Never again on camera."],
+    ["🎥", "The Cameraman Who Got Hit", "He knew the risks. He went in anyway."],
+    ["🐿️", "The Squirrel on the Basket", "Refused to move during a playoff putt. Iconic."],
+    ["💨", "The Wind Gust Turnover", "Threw a perfect hyzer. Arrived as a roller."],
+    ["🧺", "The Spit-Out", "Center chains. Bounced out. Commentators went silent."],
+    ["🕺", "The Ace Run", "Sprinted 400 feet in a polo. Celebrated for longer."],
+  ];
+  document.getElementById("hof").innerHTML = EXHIBITS.map(([e, t, b]) =>
+    `<div class="tile meme"><div class="frame">${e}</div><b>${t}</b><small>${b}</small></div>`).join("");
+</script>
+</div>
+<script src="/js/layout.js"></script>
+<script src="/js/frolf.js"></script>
+
+</body>
+</html>
