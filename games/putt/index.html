@@ -238,20 +238,21 @@ function holeIsFair(h){
 }
 
 // ================= course generation =================
-function makeHole(r, h, dist){
+function makeHole(r, h, dist, force){
+  const f = force ? ['tree','hoop','pond'][Math.floor(r()*3)] : null;
   const wind = +((r()*2-1)*(0.4 + h*0.3)).toFixed(1);
   const obs = [], tee=-dist;
   const free = (x, gap) => obs.every(o => Math.abs((o.x!==undefined?o.x:(o.x0+o.x1)/2) - x) >= gap);
   const spot = (fromTee, fromBasket) => tee + fromTee + r()*Math.max(0.3, dist-fromTee-fromBasket);
   // trees: never within 3.5 m of the basket, 2.5 m of the tee
-  if(h>=2 && dist>=7.5 && r() < 0.35 + h*0.06){
+  if((h>=2 && dist>=7.5 && r() < 0.35 + h*0.06) || f==='tree'){
     const kind = r(); const x = spot(2.5, 3.5);
     if(kind<0.45){ const cr=0.8+r()*0.5; obs.push({ t:'oak', x, cr, cy:1.5+cr*0.5+r()*0.6 }); }
     else if(kind<0.75){ const gap=1.55+r()*0.5; obs.push({ t:'pine', x, gap, top:gap+2.4+r()*1.2, w:0.75+r()*0.35 }); }
     else obs.push({ t:'bush', x, w:0.7+r()*0.5, h:0.8+r()*0.5 });
   }
   // mando: must come BEFORE any tree... i.e. a tree is never between the mando and the basket
-  if(h>=3 && dist>=7 && r() < 0.25 + h*0.06){
+  if((h>=3 && dist>=7 && r() < 0.25 + h*0.06) || f==='hoop'){
     const tree = obs.find(isTree);
     for(let i=0;i<10;i++){
       const x = tree ? tree.x + 3.5 + r()*Math.max(0.2, (-2.5) - (tree.x+3.5)) : spot(2.2, 2.2);
@@ -260,7 +261,7 @@ function makeHole(r, h, dist){
     }
   }
   // pond
-  if(h>=3 && dist>=7 && r() < 0.3){
+  if((h>=3 && dist>=7 && r() < 0.3) || f==='pond'){
     for(let i=0;i<8;i++){
       const w=1.4+r()*2, x0 = spot(1.5, 2.5+w); const x1=x0+w;
       if(x1 > -2.5 || !obs.every(o=> o.t==='hoop' || x1 < o.x-1.2 || x0 > o.x+1.2)) continue;
@@ -272,12 +273,13 @@ function makeHole(r, h, dist){
     if(!obs.some(o=>isTree(o) && treeHit(o,c.x,c.y))){ coins.push(c); break; } }
   return { dist, wind, obs, coins };
 }
-function makeCourse(s){
+function makeCourse(s, champ){
   const r = mulberry32(s), holes=[];
   for(let h=1; h<=HOLES; h++){
-    const dist = +(5 + r()*(4 + h*1.4)).toFixed(1);
+    const force = champ && h>=2;  // Champions: a feature on every hole after the warm-up
+    let dist = +(5 + r()*(4 + h*1.4)).toFixed(1); if(force) dist = Math.max(dist, +(7.5 + r()*1.5).toFixed(1));
     let hole=null;
-    for(let tries=0; tries<12 && !hole; tries++){ const c = makeHole(r,h,dist); if(c.obs.length===0 || holeIsFair(c)) hole=c; }
+    for(let tries=0; tries<12 && !hole; tries++){ const c = makeHole(r,h,dist,force); if(c.obs.length===0 ? !force : holeIsFair(c)) hole=c; }
     if(!hole){ hole = makeHole(r,h,dist); hole.obs=[]; }
     holes.push(hole);
   }
@@ -295,7 +297,7 @@ const later = (fn, ms) => { const g=gen; setTimeout(()=>{ if(g===gen) fn(); }, m
 function newGame(m){
   gen++; mode=m; squirrel=null; particles=[];
   seed = m==='champ' ? hashStr('frolfclub-champions-'+todayKey()) : (Math.random()*2**32)>>>0;
-  course = makeCourse(seed); hole=1; scores=[]; style=0; setupHole();
+  course = makeCourse(seed, m==='champ'); hole=1; scores=[]; style=0; setupHole();
 }
 function setupHole(){
   const h=course[hole-1]; strokes=0; wind=h.wind;
@@ -349,7 +351,7 @@ function throwDisc(vx,vy){
   rngPlay = mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(vx*1000) ^ Math.round(vy*977));
   const wb = DP().wob; vx *= 1 + (rngPlay()-0.5)*0.03*wb; vy += (rngPlay()-0.5)*0.15*wb;
   quipped=false; prevLie=lieX;
-  Object.assign(disc, { vx, vy, trail:[], treed:false, mandoMiss:false, band:false, phase:'fly' });
+  Object.assign(disc, { vx, vy, trail:[], treed:false, mandoMiss:false, missedHoop:null, band:false, phase:'fly' });
   strokes++; state='fly'; noise(); updateHud();
 }
 
@@ -359,7 +361,7 @@ const FX = {
   rand: () => rngPlay(),
   coin: c => { style+=100; coinSnd(); sparkle(c.x,c.y,'#e8c547'); updateHud(); },
   hoop: o => { style+=50; const a=A(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } sparkle(o.x,hoopY(o,T),'#fff6dc'); updateHud(); if(!quipped) quip(pick(Q.hoop),1400); },
-  mando: () => { buzz(); quip(pick(Q.mando)); quipped=true; },
+  mando: o => { disc.missedHoop=o; buzz(); quip(pick(Q.mando)); quipped=true; },
   tree: (o,k) => { leaves(o); noise(0.4,2500,0.2); quipped=false;
     say(o.t==='bush'?Q.bush : o.t==='pine'?Q.pine : k==='F'?Q.kickF : k==='B'?Q.kickB : Q.kickD); },
   trunk: () => { clank(160); say(Q.trunk); },
@@ -381,12 +383,20 @@ function step(dt){
 function settle(){
   const d=disc;
   later(()=>{
-    if(d.mandoMiss){ strokes++; lieX=prevLie; return nextPutt(); }
+    if(d.mandoMiss) return mandoPenalty();
     lieX = d.x;
     if(lieX < -TAPIN-0.8 && rngPlay() < 0.12) return runSquirrel();
     if(!quipped && performance.now()>quipLock-600) quip(pick(lieX<-0.4?Q.short:Q.long));
     afterLie();
   }, 600);
+}
+function mandoPenalty(){
+  // 1st miss: +1, re-putt from the previous lie. 2nd miss on the same mando: +1, play from the drop zone in line with it.
+  strokes++; const o=disc.missedHoop;
+  if(o){ o.misses=(o.misses||0)+1; }
+  if(o && o.misses>=2){ lieX=o.x; o.passed=true; later(()=>quip("Two strikes. Off to the drop zone. +1."),250); }
+  else lieX=prevLie;
+  afterLie();
 }
 function relief(){
   // free relief from trunks and bushes: step back toward the tee
@@ -413,7 +423,7 @@ function tapIn(){
   Object.assign(disc,{ trail:[], x:-0.05, y:1.0, vx:0, vy:0, phase:'in' }); chains(0.5); finishHole(true);
 }
 function finishHole(tap){
-  if(!tap && disc.mandoMiss) return later(()=>{ strokes++; lieX=prevLie; quip("Doesn't count, you skipped the mando. +1, re-putt."); nextPutt(); }, 900);
+  if(!tap && disc.mandoMiss) return later(()=>{ quip("Doesn't count, you skipped the mando."); mandoPenalty(); }, 900);
   later(()=>{
     if(!tap){ if(strokes===1){ quip(pick(Q.ace),2600); style+=500; } else quip(pick(Q.make),2400); }
     confetti(); scores.push(strokes); updateHud(); later(nextHole, 1900);
@@ -531,7 +541,7 @@ function pauseMenu(){
   $('pHow').onclick = () => { $('card').innerHTML = `<h1>How to play</h1>
     <p><b>Putt:</b> press anywhere, drag back (away from the basket), let go. Longer pull = more power.</p>
     <p><b>Oaks & bushes:</b> go over. <b>Pines:</b> go over or punch under the branches. Trees can kick you anywhere. Land next to a trunk and you get free relief.</p>
-    <p><b>Tire swings:</b> mandos, go through. <b>Ponds:</b> splash = +1 and re-putt. Both replay from where you were.</p>
+    <p><b>Tire swings:</b> mandos, go through. Miss = +1 and re-putt; miss the same one twice and you play from the drop zone (DZ) under it. <b>Ponds:</b> splash = +1 and re-putt.</p>
     <p><b>Coins, tire swings, top band, aces:</b> style points. <b>Inside 2 m:</b> tap-in. <b>8 strokes:</b> mercy rule.</p>
     <p><b>Champions Putt</b> is the same course for everyone today. Play daily for a streak.</p>
     <p class="best">Psst: some words (and one famous code) do things if you type them.</p>
@@ -629,6 +639,8 @@ function drawBush(v,o){
 }
 function drawHoop(v,o){
   const x=v.sx(o.x), y=v.sy(hoopY(o,T)), r=o.hr*v.ppm;
+  ctx.fillStyle='rgba(239,230,204,.9)'; ctx.fillRect(x-0.35*v.ppm, v.groundY-1, 0.7*v.ppm, 4);
+  ctx.fillStyle='#1d1d1d'; ctx.font='10px "Special Elite",monospace'; ctx.textAlign='center'; ctx.fillText('DZ', x, v.groundY+36);
   ctx.strokeStyle='#8a7a58'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,y-r); ctx.stroke();
   ctx.lineWidth=Math.max(5,0.14*v.ppm); ctx.strokeStyle= o.passed ? '#3a5a2e' : '#1d1d1d';
   ctx.beginPath(); ctx.ellipse(x,y,r*0.32,r,0,0,7); ctx.stroke();
