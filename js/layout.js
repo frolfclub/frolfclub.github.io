@@ -242,6 +242,26 @@
   content.parentNode.insertBefore(wrap, content);
   wrap.querySelector("#mid").appendChild(content);
 
+  // ---------- Not-ready-yet lockout ----------
+  // Only these pages are open to visitors. Everything else is greyed out and unclickable.
+  // Add ?preview=1 to any URL to unlock everything for this browser session (for reviewing).
+  const LIVE = ["/", "/games/", "/games/putt/", "/games/guess-the-course/"];
+  const qpPrev = new URLSearchParams(location.search).get("preview");
+  if (qpPrev !== null) sessionStorage.setItem("fc_preview", qpPrev === "0" ? "" : "1");
+  const preview = !!sessionStorage.getItem("fc_preview");
+  if (!preview) {
+    document.querySelectorAll('a[href^="/"]').forEach((a) => {
+      const path = new URL(a.href, location.origin).pathname;
+      if (LIVE.includes(path)) return;
+      a.classList.add("locked");
+      a.setAttribute("aria-disabled", "true");
+      a.setAttribute("tabindex", "-1");
+      a.title = "Coming soon";
+      a.addEventListener("click", (e) => e.preventDefault());
+      if (a.classList.contains("tile")) a.insertAdjacentHTML("afterbegin", '<span class="soon-tape">COMING SOON</span>');
+    });
+  }
+
   // Fake ad + poll behavior
   wrap.querySelector("#fake-ad").addEventListener("click", (e) => {
     e.preventDefault();

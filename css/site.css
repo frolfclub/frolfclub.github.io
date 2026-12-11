@@ -324,3 +324,17 @@ body[data-theme="park"] .toast { font-family: "Special Elite", monospace; backgr
 @media (prefers-reduced-motion: reduce) { body[data-theme="park"] * { animation: none !important; } }
 body[data-theme="park"] #content h1 { margin-bottom: 12px; text-shadow: 0 0 4px rgba(29,29,29,.3); }
 body[data-theme="park"] .tile small { color: #3a3226; }
+
+/* ---------- Locked (not ready yet) links and tiles ---------- */
+a.locked { pointer-events: none; cursor: default; color: #8d877a !important; text-decoration: line-through; text-decoration-color: rgba(0,0,0,.25); }
+a.locked .new, a.locked + .new, a.locked + .hot { display: none; }
+li:has(> a.locked) .new, li:has(> a.locked) .hot { display: none; }
+.box li a.locked::before { color: #8d877a; }
+#topnav a.locked { color: rgba(255,255,255,.35) !important; text-decoration: none; }
+a.tile.locked { filter: grayscale(1) contrast(.85); opacity: .55; text-decoration: none; position: relative; }
+a.tile.locked .new, a.tile.locked .hot { display: none; }
+.soon-tape {
+  position: absolute; left: 50%; top: 34px; transform: translateX(-50%) rotate(-8deg); z-index: 4; white-space: nowrap;
+  background: #1d1d1d; color: #f0f0f0; font: bold 11px "Courier New", monospace; letter-spacing: 2px; padding: 3px 8px; box-shadow: 0 2px 0 #000;
+}
+body[data-theme="park"] .soon-tape { background: var(--grain), #e8c547; color: #1d1d1d; font: 14px "Permanent Marker", cursive; letter-spacing: 1px; }
