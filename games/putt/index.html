@@ -2,382 +2,565 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>Chain Gang Putting Challenge · Frolf Club</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Chain Gang Putting Challenge · FrolfClub.com</title>
 <style>
-  :root { --ink:#1d2b1f; --cream:#fff8e7; --orange:#ff7a1a; --green:#3b8f3e; }
+  @font-face { font-family:"Permanent Marker"; src:url(/vendor/fonts/permanent-marker.woff2) format("woff2"); font-display:swap; }
+  @font-face { font-family:"Special Elite"; src:url(/vendor/fonts/special-elite.woff2) format("woff2"); font-display:swap; }
+  :root {
+    --ink:#1d1d1d; --paper:#efe6cc; --cardboard:#c9a26a; --rust:#8a3a12; --mustard:#e8c547; --pine:#263b22; --moss:#3a5a2e;
+    --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .32 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --tape:var(--grain), repeating-linear-gradient(90deg,#a9aaa6 0 3px,#9d9e9a 3px 5px);
+  }
   * { box-sizing:border-box; }
-  html,body { margin:0; height:100%; background:#bfe6ff; font-family: "Trebuchet MS", system-ui, sans-serif; color:var(--ink); overflow:hidden; touch-action:none; user-select:none; }
-  #hud { position:fixed; top:0; left:0; right:0; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; padding:8px; pointer-events:none; z-index:2; }
-  .pill { background:var(--cream); border:3px solid var(--ink); border-radius:999px; padding:4px 14px; font-weight:bold; box-shadow:3px 3px 0 var(--ink); }
-  #quip { position:fixed; left:50%; top:64px; transform:translateX(-50%); background:#fff; border:3px solid var(--ink); border-radius:14px; padding:8px 16px; font-size:18px; font-weight:bold; box-shadow:4px 4px 0 var(--ink); max-width:90vw; text-align:center; opacity:0; transition:opacity .25s; pointer-events:none; z-index:2; }
-  #quip.show { opacity:1; }
-  #help { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); font-size:14px; background:rgba(255,248,231,.85); padding:4px 12px; border-radius:8px; pointer-events:none; z-index:2; }
-  #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(29,43,31,.55); z-index:3; }
-  #overlay.hidden { display:none; }
-  .card { background:var(--cream); border:4px solid var(--ink); border-radius:18px; box-shadow:8px 8px 0 var(--ink); padding:24px 28px; max-width:440px; text-align:center; }
-  .card h1 { margin:0 0 6px; font-size:30px; color:var(--orange); text-shadow:2px 2px 0 var(--ink); }
-  .card p { margin:8px 0; }
-  .card table { margin:10px auto; border-collapse:collapse; font-size:14px; }
-  .card td,.card th { border:2px solid var(--ink); padding:2px 7px; }
-  button { font:inherit; font-weight:bold; font-size:20px; background:var(--orange); color:#fff; border:3px solid var(--ink); border-radius:12px; padding:8px 22px; box-shadow:4px 4px 0 var(--ink); cursor:pointer; margin-top:10px; }
-  button:active { transform:translate(2px,2px); box-shadow:2px 2px 0 var(--ink); }
+  html,body { margin:0; height:100%; background:var(--pine); color:var(--ink); overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none;
+    font-family:"Special Elite","Courier New",monospace; }
   canvas { display:block; }
-  #mute { position:fixed; right:10px; bottom:10px; pointer-events:auto; font-size:20px; padding:2px 8px; margin:0; z-index:2; }
+  #grain { position:fixed; inset:0; background:var(--grain); mix-blend-mode:multiply; opacity:.55; pointer-events:none; z-index:1; }
+  #hud { position:fixed; top:6px; left:0; right:0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; padding:0 150px 0 90px; pointer-events:none; z-index:2; }
+  .lbl { background:var(--grain), var(--paper); border:1px solid #8a7a58; padding:3px 10px 2px; font-size:14px; box-shadow:2px 2px 0 rgba(0,0,0,.35); white-space:nowrap; }
+  .lbl:nth-child(odd) { transform:rotate(-1.2deg); } .lbl:nth-child(even) { transform:rotate(1deg); }
+  #quip { position:fixed; left:50%; top:46px; transform:translateX(-50%) rotate(-1deg); background:var(--grain), #fffaf0; border:1px solid #8a7a58;
+    padding:8px 16px; font:20px "Permanent Marker",cursive; box-shadow:3px 3px 0 rgba(0,0,0,.4); max-width:92vw; text-align:center; opacity:0; transition:opacity .25s; pointer-events:none; z-index:2; }
+  #quip.show { opacity:1; }
+  #quip::before, .card::before { content:""; position:absolute; top:-9px; left:50%; width:84px; height:18px; margin-left:-42px; background:var(--tape); opacity:.92; transform:rotate(-3deg); box-shadow:0 1px 1px rgba(0,0,0,.3); }
+  #help { position:fixed; bottom:8px; left:50%; transform:translateX(-50%); font-size:13px; background:rgba(239,230,204,.85); padding:3px 10px; pointer-events:none; z-index:2; white-space:nowrap; max-width:96vw; overflow:hidden; text-overflow:ellipsis; }
+  .corner { position:fixed; top:6px; z-index:4; font:14px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--cardboard); border:1px solid #7a5a32; padding:4px 9px; text-decoration:none; box-shadow:2px 2px 0 rgba(0,0,0,.4); cursor:pointer; }
+  #back { left:6px; } #mute { right:6px; font-size:15px; padding:3px 8px; } #menuBtn { right:52px; }
+  @media (max-width:640px) { #hud { top:40px; padding:0 6px; } #quip { top:84px; } }
+  #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(20,30,18,.6); z-index:5; overflow:auto; padding:14px; }
+  #overlay.hidden { display:none; }
+  .card { position:relative; background:var(--grain), var(--paper); border:1px solid #8a7a58; box-shadow:5px 6px 0 rgba(0,0,0,.45); padding:22px 22px 18px; max-width:480px; width:100%; text-align:center; transform:rotate(-.6deg); margin:auto; }
+  .card h1 { margin:4px 0 6px; font:34px/1.05 "Permanent Marker",cursive; transform:rotate(-1.5deg); }
+  .card h1 small { display:block; font-size:15px; color:var(--rust); }
+  .card p { margin:7px 0; font-size:14px; line-height:1.4; }
+  .card table { margin:8px auto; border-collapse:collapse; font-size:13px; }
+  .card td,.card th { border:1px solid #8a7a58; padding:2px 6px; }
+  .card th { background:#1d1d1d; color:var(--paper); font-weight:normal; }
+  .modes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .stack { display:grid; gap:9px; margin-top:12px; }
+  @media (max-width:420px){ .modes { grid-template-columns:1fr; } }
+  button.big, a.big { display:block; text-decoration:none; font:19px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--cardboard); border:1px solid #7a5a32; padding:10px 10px 8px; box-shadow:3px 3px 0 rgba(0,0,0,.45); cursor:pointer; }
+  button.big small { display:block; font:12px "Special Elite",monospace; margin-top:3px; }
+  button.big:hover, a.big:hover { background:var(--grain), #d6b07a; }
+  button.big:active { transform:translate(2px,2px); box-shadow:1px 1px 0 rgba(0,0,0,.45); }
+  button.big.alt { background:var(--grain), var(--mustard); }
+  a.big.dark { background:var(--grain), #1d1d1d; color:var(--paper); }
+  .row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:10px; }
+  .rot { background:#1d1d1d; color:var(--mustard); padding:6px; font-size:13px; margin:8px 0 0; display:none; }
+  @media (orientation:portrait) and (max-width:700px) { .rot { display:block; } }
+  .best { font-size:12px; color:#5b4a30; }
+  @media (max-height:480px) { .card { padding:12px 14px 10px; } .card h1 { font-size:24px; } .card p { margin:4px 0; font-size:13px; }
+    .stack { grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; } button.big, a.big { font-size:15px; padding:6px 6px 4px; } #dist { height:60px; } }
+  #dist { width:100%; height:90px; display:block; margin:6px 0 2px; }
+  .stamp { display:inline-block; border:3px solid var(--rust); color:var(--rust); font:16px "Permanent Marker",cursive; padding:2px 10px; transform:rotate(-4deg); margin:4px 0; }
 </style>
 </head>
 <body>
+<canvas id="c"></canvas>
+<div id="grain"></div>
+<a id="back" class="corner" href="/games/">« Games</a>
+<button id="menuBtn" class="corner" title="Menu (Esc)">☰ Menu</button>
+<button id="mute" class="corner" title="Sound">🔊</button>
 <div id="hud">
-  <span class="pill" id="hHole">Hole 1/9</span>
-  <span class="pill" id="hDist">10 m</span>
-  <span class="pill" id="hWind">Wind 0</span>
-  <span class="pill" id="hScore">Total E</span>
+  <span class="lbl" id="hHole">Hole 1/9</span>
+  <span class="lbl" id="hDist">10 m</span>
+  <span class="lbl" id="hWind">Calm</span>
+  <span class="lbl" id="hScore">E</span>
 </div>
 <div id="quip"></div>
-<div id="help">Drag back from anywhere and let go to putt. Farther drag = more oomph.</div>
-<button id="mute" title="Sound">🔊</button>
-<div id="overlay">
-  <div class="card" id="card">
-    <h1>Chain Gang Putting Challenge</h1>
-    <p>9 holes. Par 2 each. Hit the chains, hear the music.</p>
-    <p>Drag back like a slingshot and let go. Watch the wind. Do not, under any circumstances, spit out.</p>
-    <button id="start">Tee off (sort of)</button>
-  </div>
-</div>
-<canvas id="c"></canvas>
+<div id="help">Drag back from anywhere, let go to putt. Inside 2 m is a tap-in.</div>
+<div id="overlay"><div class="card" id="card"></div></div>
+
 <script>
 (() => {
+"use strict";
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
-let W, H, DPR;
-function resize(){ DPR = window.devicePixelRatio||1; W = innerWidth; H = innerHeight; cv.width=W*DPR; cv.height=H*DPR; cv.style.width=W+'px'; cv.style.height=H+'px'; ctx.setTransform(DPR,0,0,DPR,0,0); }
+let W, H;
+function resize(){ const d = window.devicePixelRatio||1; W = innerWidth; H = innerHeight; cv.width=W*d; cv.height=H*d; cv.style.width=W+'px'; cv.style.height=H+'px'; ctx.setTransform(d,0,0,d,0,0); }
 addEventListener('resize', resize); resize();
 
-// ---------- sound (all synthesized, no files) ----------
-let AC = null, muted = false;
-function ac(){ if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)(); return AC; }
-function chains(intensity=1){
-  if(muted) return; const a = ac(), t = a.currentTime;
-  for(let i=0;i<14*intensity;i++){
-    const o = a.createOscillator(), g = a.createGain();
-    o.type='triangle'; o.frequency.value = 1800 + Math.random()*3200;
-    const st = t + Math.random()*0.45*intensity;
-    g.gain.setValueAtTime(0, st); g.gain.linearRampToValueAtTime(0.06, st+0.003); g.gain.exponentialRampToValueAtTime(0.0001, st+0.18);
-    o.connect(g).connect(a.destination); o.start(st); o.stop(st+0.2);
-  }
-}
-function clank(freq=420){
-  if(muted) return; const a = ac(), t=a.currentTime;
-  [1,2.7,5.1].forEach((m,i)=>{ const o=a.createOscillator(), g=a.createGain(); o.type='square'; o.frequency.value=freq*m;
-    g.gain.setValueAtTime(0.08/(i+1),t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.35); o.connect(g).connect(a.destination); o.start(t); o.stop(t+0.4); });
-}
-function thud(){
-  if(muted) return; const a=ac(), t=a.currentTime, o=a.createOscillator(), g=a.createGain();
-  o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(40,t+0.15);
-  g.gain.setValueAtTime(0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.2); o.connect(g).connect(a.destination); o.start(t); o.stop(t+0.25);
-}
-function whoosh(){
-  if(muted) return; const a=ac(), t=a.currentTime, n=a.sampleRate*0.3, b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0);
-  for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n);
-  const s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=b; f.type='bandpass'; f.frequency.value=900; g.gain.value=0.15;
-  s.connect(f).connect(g).connect(a.destination); s.start(t);
-}
-$('mute').onclick = e => { e.stopPropagation(); muted=!muted; $('mute').textContent = muted?'🔇':'🔊'; };
+// ================= seeded randomness =================
+function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function todayKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function hashStr(s){ let h=2166136261; for(const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
+let seed = 1, rngPlay = Math.random;
 
-// ---------- quips ----------
+// ================= sound (synthesized) =================
+let AC=null, muted=false;
+try { muted = localStorage.getItem('frolf_putt_muted')==='1'; } catch(e){}
+function ac(){ if(!AC) try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} if(AC && AC.state==='suspended') AC.resume(); return AC; }
+function tone(type,f,start,dur,vol,a=ac()){ if(!a) return; const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f;
+  g.gain.setValueAtTime(0,start); g.gain.linearRampToValueAtTime(vol,start+0.004); g.gain.exponentialRampToValueAtTime(0.0001,start+dur); o.connect(g).connect(a.destination); o.start(start); o.stop(start+dur+0.02); }
+function chains(k=1){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; for(let i=0;i<14*k;i++) tone('triangle',1800+Math.random()*3200,t+Math.random()*0.45*k,0.18,0.06,a); }
+function clank(f=420){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; [1,2.7,5.1].forEach((m,i)=>tone('square',f*m,t,0.35,0.08/(i+1),a)); }
+function thud(){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime, o=a.createOscillator(), g=a.createGain();
+  o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(40,t+0.15); g.gain.setValueAtTime(0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.2); o.connect(g).connect(a.destination); o.start(t); o.stop(t+0.25); }
+function noise(dur=0.3,freq=900,vol=0.15){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime, n=Math.floor(a.sampleRate*dur), b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n); const s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=b; f.type='bandpass'; f.frequency.value=freq; g.gain.value=vol; s.connect(f).connect(g).connect(a.destination); s.start(t); }
+function coinSnd(){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; tone('square',988,t,0.08,0.05,a); tone('square',1319,t+0.08,0.25,0.05,a); }
+function synth(){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; [220,277,330,440].forEach((f,i)=>{ tone('sawtooth',f,t+i*0.12,1.2,0.035,a); }); }
+function buzz(){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; tone('sawtooth',110,t,0.5,0.08,a); tone('sawtooth',104,t,0.5,0.08,a); }
+$('mute').textContent = muted?'🔇':'🔊';
+$('mute').onclick = e => { e.stopPropagation(); muted=!muted; $('mute').textContent=muted?'🔇':'🔊'; try{ localStorage.setItem('frolf_putt_muted',muted?'1':'0'); }catch(e){} };
+
+// ================= quips =================
 const Q = {
-  make: ["CHAAAAINS!","Pure butter.","That's going on the fridge.","Somewhere a pro just felt a disturbance.","Money. (Not actual money.)","The chains sang and they sang for YOU."],
-  ace: ["FIRST PUTT DRAIN! Buy the card a round.","Did you see that?! Nobody saw that.","Instant legend. Tell no one, they won't believe you."],
-  spit: ["SPIT OUT. The basket rejected you personally.","Chains said 'new phone, who dis'.","Too much juice. The basket is not a backstop.","Cage... no wait, worse. Spit out."],
-  cage: ["Bonk off the cage. Classic.","Clanked it. Your ancestors wince."],
-  band: ["Top band! So close it's insulting.","Hit the band. Ding goes your dignity."],
-  pole: ["Pole hold? No. Pole bounce.","Pole shot. Rude."],
-  short: ["Short. Never up, never in.","Gave it the ol' dying quail.","That putt needed a coffee.","Did you throw that or drop it?"],
-  long: ["Long! Hope you like comebackers.","That's in the next county.","OB is just a state of mind."],
-  roll: ["It's rolling... it's rolling... it's in a creek probably."],
-  start: ["Deep breath. Smell the chains.","Bend the knees, believe in yourself.","Grip it and rip it (gently).","Remember: it's just plastic and hope."],
+  make:["CHAAAAINS!","Pure butter.","That's going on the fridge.","Somewhere a pro felt a disturbance.","Money. (Not actual money.)","The chains sang for YOU."],
+  ace:["FIRST PUTT DRAIN! Buy the card a round.","Did you see that?! Nobody saw that.","Instant legend. Tell no one, they won't believe you."],
+  tap:["Inside 2 m: tap-in. Nobody's watching.","Tap-in. Your grandma could've made that.","Gimme. Walk it in, champ.","Inside the circle of trust. Tap-in."],
+  spit:["SPIT OUT. The basket rejected you personally.","Chains said 'new phone, who dis'.","Too much juice. The basket is not a backstop."],
+  cage:["Bonk off the cage. Classic.","Clanked it. Your ancestors wince."],
+  band:["Top band! So close it's insulting.","Ding! Band bonus. Still a miss though."],
+  pole:["Pole shot. Rude.","Pole hold? No. Pole bounce."],
+  short:["Short. Never up, never in.","Gave it the ol' dying quail.","That putt needed a coffee.","Did you throw that or drop it?"],
+  long:["Long! Hope you like comebackers.","That's in the next county.","OB is just a state of mind."],
+  tree:["TREE'D. The oak always wins.","Leaf it to you to find the one tree.","That tree has eaten 4,819 discs now."],
+  trunk:["Straight into the trunk. Bark-tastic.","*THWACK* The tree is fine, thanks for asking."],
+  mando:["MISSED THE MANDO. +1 and re-putt.","The tire swing is mandatory, pal. +1 stroke."],
+  hoop:["Threaded the tire swing!","Through the tire! Dad would be proud."],
+  squirrel:["A squirrel nudged your disc. He is not sorry.","Squirrel interference! He kicked it.","Local wildlife has opinions about your lie."],
+  start:["Deep breath. Smell the chains.","Bend the knees, believe in yourself.","It's just plastic and hope.","Feel the wind. Become the wind. (Don't.)"],
 };
 const pick = a => a[Math.floor(Math.random()*a.length)];
-let quipTimer;
-function quip(t, ms=2200){ const q=$('quip'); q.textContent=t; q.classList.add('show'); clearTimeout(quipTimer); quipTimer=setTimeout(()=>q.classList.remove('show'), ms); }
+let quipTimer, quipLock=0;
+function quip(t, ms=2200){ const q=$('quip'); q.textContent=t; q.classList.add('show'); clearTimeout(quipTimer); quipTimer=setTimeout(()=>q.classList.remove('show'),ms); quipLock=performance.now()+ms; }
 
-// ---------- game state ----------
-const HOLES = 9, PAR = 2, G = 9.8;
-const BASKET = { poleW:0.05, trayTop:0.75, trayBot:0.55, trayHalf:0.33, chainTop:1.32, chainHalf:0.22, bandTop:1.42, bandHalf:0.30 };
-let hole, strokes, scores, dist, wind, lieX, disc, state, drag, particles, hotdog=false, flashT=0, bubbles=[];
-const BASKET_X = 0; // basket at x=0 in world; player at -dist
+// ================= course generation =================
+const HOLES=9, PAR=2, G=9.8, TAPIN=2.0;
+const B = { trayTop:0.75, trayBot:0.55, trayHalf:0.33, chainTop:1.32, chainHalf:0.22, bandTop:1.42, bandHalf:0.30 };
+function makeCourse(s){
+  const r = mulberry32(s), holes=[];
+  for(let h=1; h<=HOLES; h++){
+    const dist = +(5 + r()*(4 + h*1.4)).toFixed(1);           // ~5-21 m
+    const wind = +((r()*2-1)*(0.4 + h*0.3)).toFixed(1);
+    const obs = [];
+    const lane = (lo,hi) => -dist + lo + r()*Math.max(0.5, dist-lo-hi);
+    const wantTree = h>=2 && dist>=7 && r() < 0.35 + h*0.06;
+    const wantHoop = h>=3 && dist>=7 && r() < 0.25 + h*0.06;
+    if(wantTree){ const x = lane(2.5,3.5), cr = 0.8 + r()*0.5, cy = 1.5 + cr*0.5 + r()*0.6; obs.push({ t:'tree', x, cy, cr }); }
+    if(wantHoop){
+      let x = lane(2.2,2.2), tries=0;
+      while(obs.some(o=>Math.abs(o.x-x)<2.2) && tries++<8) x = lane(2.2,2.2);
+      if(!obs.some(o=>Math.abs(o.x-x)<2.2)) obs.push({ t:'hoop', x, cy: 1.3 + r()*1.4, hr: 0.55 + r()*0.2, bob: h>=7 ? 0.35+r()*0.35 : 0, ph: r()*6 });
+    }
+    const coins = []; const nc = r()<0.55 ? 1 + (r()<0.35?1:0) : 0;
+    for(let i=0;i<nc;i++) coins.push({ x: -dist + 1.5 + r()*(dist-2.5), y: 1.3 + r()*2.6, got:false });
+    holes.push({ dist, wind, obs, coins });
+  }
+  return holes;
+}
+// expected strokes for a "simulated frolfer" (drives the percentile curve)
+function expectedTotal(c){ return c.reduce((s,h)=> s + 2.05 + Math.max(0,h.dist-5)/9 + Math.abs(h.wind)*0.08 + h.obs.reduce((a,o)=>a+(o.t==='tree'?0.3:0.45+(o.bob?0.2:0)),0), 0); }
 
-function newGame(){ hole=1; scores=[]; setupHole(); }
+// ================= state =================
+let mode, course, hole, strokes, scores, style, lieX, prevLie, wind, obs, coins, disc, state='idle', drag=null, particles=[], hotdog=false, flashT=0;
+let flags = {}, squirrel = null, pausedFrom = null, gen = 0; // gen invalidates pending timers on restart
+const cam = { left:-11.5, ppm:60 };
+const later = (fn, ms) => { const g=gen; setTimeout(()=>{ if(g===gen) fn(); }, ms); };
+
+function newGame(m){
+  gen++; mode = m; squirrel=null; particles=[];
+  seed = m==='champ' ? hashStr('frolfclub-champions-'+todayKey()) : (Math.random()*2**32)>>>0;
+  course = makeCourse(seed); hole=1; scores=[]; style=0; setupHole();
+}
 function setupHole(){
-  strokes=0;
-  dist = +(5 + Math.random()*(5 + hole*1.6)).toFixed(1); // gets longer
-  wind = +((Math.random()*2-1) * (0.5 + hole*0.35)).toFixed(1); // m/s^2-ish, + = tailwind
-  lieX = -dist; resetDisc(); state='aim'; updateHud(); quip(pick(Q.start));
+  const h = course[hole-1]; strokes=0; wind=h.wind;
+  obs = h.obs.map(o=>({...o, passed:false})); coins = h.coins.map(c=>({...c}));
+  lieX = -h.dist; prevLie = lieX; resetDisc(); state='aim'; snapCam(); updateHud(); quip(pick(Q.start));
 }
-function resetDisc(){ disc = { x:lieX, y:1.0, vx:0, vy:0, spin:0, trail:[] }; }
+function resetDisc(){ disc = { x:lieX, y:1.0, vx:0, vy:0, spin:0, trail:[], treed:false }; }
 function updateHud(){
-  const tot = scores.reduce((s,v)=>s+v-PAR,0);
-  $('hHole').textContent = `Hole ${hole}/${HOLES}`;
-  $('hDist').textContent = `${Math.abs(lieX).toFixed(1)} m out · Putt ${state==='aim'||state==='idle'?strokes+1:strokes}`;
-  $('hWind').textContent = wind===0 ? 'No wind' : `Wind ${wind>0?'→':'←'} ${Math.abs(wind)}`;
-  $('hScore').textContent = 'Total ' + (tot===0?'E':(tot>0?'+'+tot:tot));
+  const rel = scores.reduce((s,v)=>s+v-PAR,0);
+  $('hHole').textContent = (mode==='champ'?'★ ':'')+`Hole ${hole}/${HOLES}`;
+  $('hDist').textContent = `${Math.abs(lieX).toFixed(1)} m · Putt ${state==='aim'||state==='idle'?strokes+1:strokes}`;
+  $('hWind').textContent = wind===0 ? 'Calm' : `Wind ${wind>0?'→':'←'} ${Math.abs(wind).toFixed(1)}`;
+  $('hScore').textContent = (rel===0?'E':(rel>0?'+'+rel:rel)) + (style?` · ${style} style`:'');
 }
 
-// ---------- view mapping ----------
-function view(){
-  const span = Math.max(dist, Math.abs(lieX)) + 4;
-  const ppm = Math.min((W-60)/span, (H*0.5)/3.2);
-  const groundY = H*0.78;
-  const left = 30 + (W-60 - span*ppm)/2;
-  const ox = left + (span-2)*ppm; // basket screen x (leave 2m right of basket)
-  return { ppm, groundY, sx:x=>ox + x*ppm, sy:y=>groundY - y*ppm, wx:px=>(px-ox)/ppm };
+// ================= camera: re-frames every putt, so the basket grows as you get closer =================
+function targetCam(){
+  const span = Math.max(4.5, Math.abs(lieX) + 1.4 + 1.8);
+  let maxH = 3.0; obs.forEach(o=>{ if(o.t==='tree' && o.x>lieX) maxH=Math.max(maxH,o.cy+o.cr+0.3); if(o.t==='hoop' && o.x>lieX) maxH=Math.max(maxH,o.cy+o.hr+0.6); });
+  coins.forEach(c=>{ if(!c.got && c.x>lieX) maxH=Math.max(maxH,c.y+0.5); });
+  const ground = H*0.84, usableH = ground - (W<=640?110:78);
+  const ppm = Math.min((W-24)/span, usableH/maxH, 160);
+  const visW = W/ppm;
+  const left = lieX - 1.4 - Math.max(0,(visW - span)/2);
+  return { left, ppm };
 }
+function snapCam(){ Object.assign(cam, targetCam()); }
+function view(){ const gy=H*0.84; return { ppm:cam.ppm, groundY:gy, sx:x=>(x-cam.left)*cam.ppm, sy:y=>gy-y*cam.ppm }; }
 
-// ---------- input ----------
+// ================= input: same pull length = same power on every screen =================
+const MAXPULL = () => Math.max(120, Math.min(210, Math.min(W,H)*0.55));
 cv.addEventListener('pointerdown', e => {
-  if(state!=='aim') { if(hitBasket(e)) { chains(0.6); quip(pick(["*jingle jingle*","Don't touch the chains, they're shy.","Free chain music, no putt required."])); } return; }
-  ac(); drag = { x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY }; cv.setPointerCapture(e.pointerId);
+  ac();
+  if(state!=='aim'){ if(nearBasket(e)){ chains(0.6); quip(pick(["*jingle jingle*","Don't touch the chains, they're shy.","Free chain music, no putt required."])); } return; }
+  drag = { x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY }; try{ cv.setPointerCapture(e.pointerId); }catch(_){}
 });
 cv.addEventListener('pointermove', e => { if(drag){ drag.x=e.clientX; drag.y=e.clientY; } });
-cv.addEventListener('pointerup', e => {
-  if(!drag) return; const v = dragVel(); drag=null;
-  if(!v || Math.hypot(v.vx,v.vy) < 1.5) return;
-  throwDisc(v.vx, v.vy);
-});
-function hitBasket(e){ const v=view(); return Math.abs(e.clientX - v.sx(0)) < 0.4*v.ppm && e.clientY < v.groundY && e.clientY > v.sy(1.6); }
+cv.addEventListener('pointerup', () => { if(!drag) return; const v=dragVel(); drag=null; if(!v || v.p<0.04 || state!=='aim') return; throwDisc(v.vx, v.vy); });
+cv.addEventListener('pointercancel', ()=>{ drag=null; });
+function nearBasket(e){ const v=view(); return Math.abs(e.clientX-v.sx(0)) < Math.max(20,0.4*v.ppm) && e.clientY<v.groundY && e.clientY>v.sy(1.7); }
 function dragVel(){
   if(!drag) return null;
-  const dx = drag.x0-drag.x, dy = drag.y0-drag.y; // pull back = launch forward
-  const len = Math.hypot(dx,dy); if(len<4) return null;
-  const maxPx = Math.min(W,H)*0.35, p = Math.min(len/maxPx,1);
-  const speed = 2 + p*18; // m/s
-  const ang = Math.atan2(-dy, dx); // screen y down
-  return { vx: Math.cos(ang)*speed, vy: Math.sin(ang)*speed, p };
+  const dx=drag.x0-drag.x, dy=drag.y0-drag.y, len=Math.hypot(dx,dy); if(len<5) return null;
+  const p=Math.min(len/MAXPULL(),1), speed=2+p*18, ang=Math.atan2(-dy,dx);
+  return { vx:Math.cos(ang)*speed, vy:Math.sin(ang)*speed, p, deg:Math.round(ang*180/Math.PI) };
 }
-function throwDisc(vx, vy){
-  // tiny human wobble
-  vx *= 1 + (Math.random()-0.5)*0.03; vy += (Math.random()-0.5)*0.15;
-  if(Math.random()<0.03){ vx*=0.35; vy=-1; quip("GRIP LOCK! The disc said no."); }
-  disc.vx=vx; disc.vy=vy; disc.spin=0; disc.trail=[]; strokes++; state='fly'; whoosh(); updateHud();
+function throwDisc(vx,vy){
+  rngPlay = mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(vx*1000) ^ Math.round(vy*977));
+  vx *= 1 + (rngPlay()-0.5)*0.03; vy += (rngPlay()-0.5)*0.15;
+  flags = {};
+  if(rngPlay()<0.025){ vx*=0.35; vy=-1; quip("GRIP LOCK! The disc said no."); flags.quipped=true; }
+  prevLie = lieX; disc.vx=vx; disc.vy=vy; disc.trail=[]; disc.treed=false; strokes++; state='fly'; noise(); updateHud();
 }
 
-// ---------- physics ----------
+// ================= physics =================
+let T=0;
+function hoopY(o){ return o.cy + (o.bob ? Math.sin(T*1.6+o.ph)*o.bob : 0); }
 function step(dt){
-  if(state!=='fly' && state!=='roll' && state!=='in') return;
-  const d = disc;
-  if(state==='in'){ d.vy -= G*dt; d.x += d.vx*dt; d.y += d.vy*dt; d.vx*=0.9;
-    if(d.y < BASKET.trayBot+0.06){ d.y=BASKET.trayBot+0.06; d.vy=0; d.vx=0; } return; }
-  if(state==='roll'){ d.x += d.vx*dt; d.vx *= Math.pow(0.15,dt); d.spin += d.vx*dt*3; if(Math.abs(d.vx)<0.15) settle(); return; }
+  if(state==='paused') return;
+  T += dt;
+  const d=disc;
+  if(state==='in'){ d.vy-=G*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; d.vx*=0.9; if(d.y<B.trayBot+0.06){ d.y=B.trayBot+0.06; d.vy=0; d.vx=0; } return; }
+  if(state==='roll'){ d.x+=d.vx*dt; d.vx*=Math.pow(0.15,dt); d.spin+=d.vx*dt*3; if(Math.abs(d.vx)<0.15) settle(); return; }
+  if(state!=='fly') return;
   const px=d.x, py=d.y;
-  d.vx += wind*0.12*dt; d.vy -= G*dt*0.82; // discs float a little
-  d.vx *= Math.pow(0.97,dt); d.x += d.vx*dt; d.y += d.vy*dt; d.spin += dt*20;
+  d.vx += wind*0.12*dt; d.vy -= G*dt*0.82; d.vx *= Math.pow(0.97,dt);
+  d.x += d.vx*dt; d.y += d.vy*dt; d.spin += dt*20;
   d.trail.push([d.x,d.y]); if(d.trail.length>40) d.trail.shift();
-  const B = BASKET;
-  // crossing the basket's front plane region (x near 0)
-  if(d.vx>0 && px < -B.chainHalf && d.x >= -B.chainHalf){
-    const y = py + (d.y-py)*((-B.chainHalf-px)/(d.x-px||1));
-    if(y >= B.trayTop && y <= B.chainTop){ return hitChains(); }
-    if(y > B.chainTop && y <= B.bandTop){ return bounce('band'); }
+  const cross = (X) => (px<X && d.x>=X) || (px>X && d.x<=X);
+  const yAt = (X) => py + (d.y-py)*((X-px)/((d.x-px)||1e-6));
+
+  coins.forEach(c=>{ if(!c.got && Math.hypot(d.x-c.x,d.y-c.y)<0.38){ c.got=true; style+=100; coinSnd(); sparkle(c.x,c.y,'#e8c547'); updateHud(); } });
+  for(const o of obs){
+    if(o.t==='hoop' && !o.passed && cross(o.x)){
+      const y=yAt(o.x), cy=hoopY(o);
+      if(Math.abs(y-cy) < o.hr-0.08){ o.passed=true; style+=50; chimeHoop(o); }
+      else if(!flags.mandoMiss){ flags.mandoMiss=true; buzz(); quip(pick(Q.mando)); flags.quipped=true; }
+    }
+    if(o.t==='tree' && !d.treed){
+      if(Math.hypot(d.x-o.x,d.y-o.cy) < o.cr){ d.treed=true; d.vx*=0.08; d.vy=Math.min(d.vy,0)-0.5; leaves(o); noise(0.4,2500,0.2); if(!flags.quipped){ quip(pick(Q.tree)); flags.quipped=true; } }
+      else if(d.y < o.cy-o.cr*0.5 && Math.abs(d.x-o.x)<0.18){ d.x = d.vx>0 ? o.x-0.19 : o.x+0.19; d.vx=-d.vx*0.3; clank(160); if(!flags.quipped){ quip(pick(Q.trunk)); flags.quipped=true; } }
+    }
   }
-  // tray rim / cage from the front
-  if(d.vx>0 && px < -B.trayHalf && d.x >= -B.trayHalf){
-    const y = py + (d.y-py)*((-B.trayHalf-px)/(d.x-px||1));
-    if(y >= B.trayBot && y < B.trayTop) return bounce('cage');
-  }
-  // drop in from above
-  if(d.vy<0 && py > B.trayTop && d.y <= B.trayTop && Math.abs(d.x) < B.trayHalf-0.05){ return drop(); }
-  // pole
-  if(d.y < B.trayBot && Math.abs(d.x) < 0.06+0.1){ d.x = d.vx>0 ? -0.17 : 0.17; return bounce('pole'); }
-  // from behind (long putts that come back)
-  if(d.vx<0 && px > B.chainHalf && d.x <= B.chainHalf){
-    const y = py + (d.y-py)*((B.chainHalf-px)/(d.x-px||1));
-    if(y >= B.trayTop && y <= B.chainTop) return hitChains();
-  }
-  if(d.y <= 0.04){ d.y=0.04; thud(); dust(d.x); d.vx *= 0.35; state='roll'; if(Math.abs(d.vx)<0.2) settle(); }
-  if(d.x > 60 || d.x < -80){ state='roll'; d.vx=0; d.x=Math.max(-40,Math.min(30,d.x)); settle(); }
+  if(d.vx>0 && cross(-B.chainHalf)){ const y=yAt(-B.chainHalf);
+    if(y>=B.trayTop && y<=B.chainTop) return hitChains();
+    if(y>B.chainTop && y<=B.bandTop) return bounce('band'); }
+  if(d.vx>0 && cross(-B.trayHalf)){ const y=yAt(-B.trayHalf); if(y>=B.trayBot && y<B.trayTop) return bounce('cage'); }
+  if(d.vy<0 && py>B.trayTop && d.y<=B.trayTop && Math.abs(d.x)<B.trayHalf-0.05) return drop();
+  if(d.y<B.trayBot && Math.abs(d.x)<0.16){ d.x = d.vx>0?-0.17:0.17; return bounce('pole'); }
+  if(d.vx<0 && cross(B.chainHalf)){ const y=yAt(B.chainHalf); if(y>=B.trayTop && y<=B.chainTop) return hitChains(); }
+  if(d.y<=0.04){ d.y=0.04; thud(); dust(d.x); d.vx*=0.35; state='roll'; if(Math.abs(d.vx)<0.2) settle(); }
+  if(d.x>60 || d.x<-80){ d.vx=0; d.x=Math.max(-40,Math.min(30,d.x)); state='roll'; settle(); }
 }
+function chimeHoop(o){ if(!muted){ const a=ac(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } } sparkle(o.x,hoopY(o),'#fff6dc'); if(!flags.quipped) quip(pick(Q.hoop),1400); }
 function hitChains(){
-  const d=disc, sp=Math.hypot(d.vx,d.vy);
-  const spitChance = sp<9 ? 0.02 : Math.min(0.85,(sp-9)*0.09);
-  chains(Math.min(1.5, sp/8)); flashT=0.4;
-  if(Math.random()<spitChance){ d.vx = -d.vx*0.4; d.vy = 1.5; d.x = -BASKET.chainHalf-0.02; quip(pick(Q.spit)); spitOut=true; return; }
-  d.vx = Math.min(d.vx,1.2)*0.3; d.vy = 0; d.x = -0.05; state='in'; made();
+  const d=disc, sp=Math.hypot(d.vx,d.vy), spitChance = sp<9 ? 0.02 : Math.min(0.85,(sp-9)*0.09);
+  chains(Math.min(1.5,sp/8)); flashT=0.4;
+  if(rngPlay()<spitChance){ d.vx=-d.vx*0.4; d.vy=1.5; d.x=-B.chainHalf-0.02; quip(pick(Q.spit)); flags.quipped=true; return; }
+  d.vx=Math.min(d.vx,1.2)*0.3; d.vy=0; d.x=-0.05; state='in'; finishHole(false);
 }
-let spitOut=false;
-function drop(){ chains(0.5); disc.vx*=0.2; disc.vy=0; state='in'; made(); }
+function drop(){ chains(0.5); disc.vx*=0.2; disc.vy=0; state='in'; finishHole(false); }
 function bounce(kind){
   const d=disc; clank(kind==='band'?700:kind==='pole'?300:450);
-  d.vx = -Math.abs(d.vx)*0.35*(d.x<0?1:-1); d.vy = Math.max(d.vy,0)*0.3 + 0.5;
-  quip(pick(Q[kind]));
+  d.vx = -Math.abs(d.vx)*0.35*(d.x<0?1:-1); d.vy = Math.max(d.vy,0)*0.3+0.5;
+  if(kind==='band' && !flags.band){ flags.band=true; style+=50; updateHud(); }
+  quip(pick(Q[kind])); flags.quipped=true;
 }
 function settle(){
-  state='wait';
-  const d=disc;
-  setTimeout(()=>{
-    if(!spitOut && !$('quip').classList.contains('show')){
-      if(d.x < -0.4) quip(pick(Q.short)); else quip(pick(Q.long));
-    }
-    spitOut=false;
-    lieX = d.x; if(Math.abs(lieX)<0.6) lieX = -0.6*(Math.sign(lieX)||1) ;
-    // always putt toward the basket from the left: mirror if past it
-    if(lieX>0){ lieX=-lieX; wind=-wind; }
-    if(strokes>=8){ quip("Mercy rule. We'll call it an 8."); scores.push(8); return nextHole(); }
-    resetDisc(); state='aim'; updateHud();
-  }, 650);
+  state='wait'; const d=disc;
+  later(()=>{
+    if(flags.mandoMiss){ strokes++; lieX=prevLie; return nextPutt(); } // penalty, replay from previous lie
+    lieX = d.x;
+    if(lieX < -TAPIN-0.8 && rngPlay() < 0.12) return runSquirrel();
+    if(!flags.quipped && performance.now()>quipLock-600) quip(pick(lieX<-0.4?Q.short:Q.long));
+    afterLie();
+  }, 600);
 }
-function made(){
-  setTimeout(()=>{
-    const q = strokes===1 ? pick(Q.ace) : pick(Q.make);
-    quip(q, 2600); confetti(); scores.push(strokes); updateHud();
-    setTimeout(nextHole, 1900);
-  }, 350);
+function afterLie(){
+  if(lieX>0){ lieX=-lieX; wind=-wind; obs=[]; coins=[]; } // comebacker: putt back from the far side, clear lane
+  if(Math.abs(lieX) < 0.5) lieX = -0.5;
+  if(mercy()) return;
+  if(Math.abs(lieX) <= TAPIN) return tapIn();
+  nextPutt();
 }
-function nextHole(){
-  if(hole>=HOLES) return endGame();
-  hole++; setTimeout(setupHole, 300);
+function mercy(){ if(strokes<8) return false; state='wait'; quip("Mercy rule. We'll call it an 8."); scores.push(8); updateHud(); later(nextHole,1400); return true; }
+function nextPutt(){ if(mercy()) return; obs.forEach(o=>{ if(o.x<=lieX) o.passed=true; }); resetDisc(); state='aim'; updateHud(); }
+function tapIn(){
+  strokes++; state='in'; updateHud(); quip(pick(Q.tap),2000);
+  disc.trail=[]; disc.x=-0.05; disc.y=1.0; disc.vx=0; disc.vy=0; chains(0.5); finishHole(true);
 }
+function finishHole(tap){
+  if(!tap && flags.mandoMiss){ return later(()=>{ strokes++; lieX=prevLie; quip("Doesn't count, you skipped the mando. +1, re-putt."); nextPutt(); }, 900); }
+  later(()=>{
+    if(!tap){ if(strokes===1){ quip(pick(Q.ace),2600); style+=500; } else quip(pick(Q.make),2400); }
+    confetti(); scores.push(strokes); updateHud(); later(nextHole, 1900);
+  }, tap?500:350);
+}
+function nextHole(){ if(hole>=HOLES) return endGame(); hole++; later(setupHole,250); }
+function runSquirrel(){
+  const dir = rngPlay()<0.6 ? -1 : 1, amt = 0.6 + rngPlay()*1.4;
+  state='wait'; squirrel = { x: lieX - dir*4, tx: lieX, dir, t:0, kicked:false, amt };
+  quip(pick(Q.squirrel), 2400);
+}
+
+// ================= end of round =================
+function normCdf(z){ const t=1/(1+0.2316419*Math.abs(z)), d=0.3989423*Math.exp(-z*z/2); const p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274)))); return z>0?1-p:p; }
 function endGame(){
   state='over';
-  const tot = scores.reduce((s,v)=>s+v,0), rel = tot - HOLES*PAR;
-  const title = rel<=-6?"Chain Wizard": rel<=-3?"Circle 1 Assassin": rel<=0?"Weekend Warrior": rel<=4?"Tree Magnet": rel<=9?"Professional Spit-Outer":"Bag Carrier Emeritus";
-  const row = (lab, arr) => `<tr><th>${lab}</th>${arr.map(v=>`<td>${v}</td>`).join('')}</tr>`;
-  $('card').innerHTML = `<h1>${title}</h1>
-    <p>You putted ${tot} (${rel===0?'even':(rel>0?'+'+rel:rel)}) over 9 holes.</p>
-    <table>${row('Hole',[1,2,3,4,5,6,7,8,9])}${row('Putts',scores)}</table>
-    <p>${rel<=0?"The chains will remember your name.":"The chains are not mad, just disappointed."}</p>
-    <button id="again">Run it back</button>`;
-  $('overlay').classList.remove('hidden');
-  $('again').onclick = () => { $('overlay').classList.add('hidden'); newGame(); };
-  try{ const best = +localStorage.getItem('frolf_putt_best'); if(!best || tot<best) localStorage.setItem('frolf_putt_best', tot); }catch(e){}
+  const tot = scores.reduce((s,v)=>s+v,0), rel = tot-HOLES*PAR;
+  const mu = expectedTotal(course), sd = 3.2, better = Math.max(0,Math.min(100,Math.round(100*(1-normCdf((tot+0.5-mu)/sd)))));
+  const title = rel<=-4?"Chain Wizard": rel<=-1?"Circle 1 Assassin": rel<=1?"Weekend Warrior": rel<=4?"Tree Magnet": rel<=8?"Professional Spit-Outer":"Bag Carrier Emeritus";
+  const key = mode==='champ' ? 'frolf_putt_champ_'+todayKey() : 'frolf_putt_best_random';
+  let best=null, newBest=false; try{ best=+localStorage.getItem(key)||null; if(!best || tot<best){ localStorage.setItem(key,tot); newBest=true; best=tot; } }catch(e){}
+  const row=(lab,arr,sum)=>`<tr><th>${lab}</th>${arr.map(v=>`<td>${v}</td>`).join('')}<td><b>${sum}</b></td></tr>`;
+  const relS = rel===0?'even':(rel>0?'+'+rel:rel);
+  $('card').innerHTML = `<h1>${title}<small>${mode==='champ'?'Champions Putt · '+todayKey():'Random 9'}</small></h1>
+    <p>${tot} putts (${relS}) · ${style} style points</p>
+    <table>${row('Hole',[1,2,3,4,5,6,7,8,9],'Tot')}${row('Putts',scores,tot)}</table>
+    <canvas id="dist"></canvas>
+    <p>You beat <b>${better}%</b> of 10,000 simulated frolfers on this course.<br><span class="best">(We made them up. They wear jorts.)</span></p>
+    ${newBest?'<div class="stamp">Personal best!</div>':`<p class="best">Your best here: ${best}</p>`}
+    <div class="row">
+      <button class="big" id="again">Run it back</button>
+      ${mode==='champ'?'<button class="big alt" id="share">Copy score</button>':'<button class="big alt" id="champ">Try Champions Putt</button>'}
+    </div>
+    <p class="best" style="margin-top:10px"><a href="#" id="toMenu" style="color:inherit">main menu</a> · <a href="/games/" style="color:inherit">more games</a></p>`;
+  showOverlay();
+  drawDist(mu, sd, tot);
+  $('again').onclick = () => start(mode);
+  if($('champ')) $('champ').onclick = () => start('champ');
+  if($('share')) $('share').onclick = () => {
+    const icons = scores.map(s=> s===1?'🎯': s===2?'⛓️': s===3?'🌳':'💀').join('');
+    const txt = `FrolfClub Champions Putt ${todayKey()}\n${tot} putts (${relS}) · beat ${better}% of fake frolfers\n${icons}\nfrolfclub.com/games/putt/`;
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>{ $('share').textContent='Copied!'; }).catch(()=>{ prompt('Copy this:', txt); });
+  };
+  $('toMenu').onclick = e => { e.preventDefault(); showMenu(); };
+}
+function drawDist(mu, sd, tot){
+  const c=$('dist'), r=window.devicePixelRatio||1, w=c.clientWidth, h=90; c.width=w*r; c.height=h*r; const g=c.getContext('2d'); g.scale(r,r);
+  const lo=Math.floor(mu-3.2*sd), hi=Math.ceil(mu+3.2*sd), n=hi-lo+1, bw=w/n;
+  const pdf=x=>Math.exp(-((x-mu)**2)/(2*sd*sd)); let mx=0; for(let x=lo;x<=hi;x++) mx=Math.max(mx,pdf(x));
+  const you = Math.min(hi,Math.max(lo,tot));
+  g.font='11px "Special Elite",monospace'; g.textAlign='center';
+  for(let i=0;i<n;i++){ const x=lo+i, bh=Math.max(2,(pdf(x)/mx)*(h-30)), me = x===you;
+    g.fillStyle = me ? '#8a3a12' : (x<tot ? '#a89a78' : '#3a5a2e'); g.fillRect(i*bw+1, h-16-bh, bw-2, bh);
+    if(me){ g.fillStyle='#1d1d1d'; g.fillText('you',i*bw+bw/2,h-20-bh); }
+    if(x%2===0){ g.fillStyle='#5b4a30'; g.fillText(x,i*bw+bw/2,h-3); } }
 }
 
-// ---------- particles ----------
-particles=[];
-function confetti(){ const v=view(); for(let i=0;i<90;i++) particles.push({x:v.sx(0),y:v.sy(1.1),vx:(Math.random()-0.5)*9,vy:-Math.random()*9-2,life:1.6,c:`hsl(${Math.random()*360},90%,55%)`,s:4+Math.random()*4}); }
-function dust(x){ const v=view(); for(let i=0;i<12;i++) particles.push({x:v.sx(x),y:v.groundY,vx:(Math.random()-0.5)*3,vy:-Math.random()*2,life:0.6,c:'rgba(120,90,50,.7)',s:3+Math.random()*3}); }
+// ================= menus =================
+function showOverlay(){ $('overlay').classList.remove('hidden'); drag=null; }
+function hideOverlay(){ $('overlay').classList.add('hidden'); }
+function bests(){ let r='—', c='—'; try{ r=localStorage.getItem('frolf_putt_best_random')||'—'; c=localStorage.getItem('frolf_putt_champ_'+todayKey())||'—'; }catch(e){} return {r,c}; }
+function showMenu(){
+  gen++; state='idle'; pausedFrom=null; const b=bests();
+  $('card').innerHTML = `<h1>Chain Gang Putting Challenge<small>Est. 1983 · No glass bottles</small></h1>
+    <p>9 holes, par 2 each. Drag back like a slingshot and let go. Loft over the trees, go <i>through</i> the tire swings (they're mandos), grab the coins, and watch the wind.</p>
+    <p>Inside 2 m it's an automatic tap-in. You're welcome.</p>
+    <div class="modes">
+      <button class="big" id="mR">Random 9<small>new course every time · best ${b.r}</small></button>
+      <button class="big alt" id="mC">Champions Putt<small>today's course, same for everyone · best ${b.c}</small></button>
+    </div>
+    <p class="rot">📱 Turn your phone sideways. This is a frolf game, not a TikTok.</p>`;
+  showOverlay();
+  $('mR').onclick = () => start('random');
+  $('mC').onclick = () => start('champ');
+}
+function pauseMenu(){
+  if(state==='idle' || state==='over') return showMenu();
+  if(state==='paused') return resume();
+  pausedFrom = state; state='paused';
+  const other = mode==='champ' ? 'random' : 'champ', otherName = mode==='champ' ? 'Random 9' : "Champions Putt (today's course)";
+  $('card').innerHTML = `<h1>Timeout<small>${mode==='champ'?'Champions Putt':'Random 9'} · hole ${hole} of ${HOLES}</small></h1>
+    <p>Go ahead, re-tie your tube socks.</p>
+    <div class="stack">
+      <button class="big alt" id="pResume">Resume</button>
+      <button class="big" id="pRestart">Restart this round</button>
+      <button class="big" id="pSwitch">Switch to ${otherName}</button>
+      <button class="big" id="pHow">How to play</button>
+      <a class="big dark" href="/games/">Exit to Games</a>
+    </div>`;
+  showOverlay();
+  $('pResume').onclick = resume;
+  $('pRestart').onclick = () => start(mode);
+  $('pSwitch').onclick = () => start(other);
+  $('pHow').onclick = () => { $('card').innerHTML = `<h1>How to play</h1>
+    <p><b>Putt:</b> press anywhere, drag back (away from the basket), let go. Longer pull = more power. The % and angle show while you aim.</p>
+    <p><b>Trees:</b> go over them or get tree'd. <b>Tire swings:</b> mandos, you must go through. Miss = +1 stroke and re-putt.</p>
+    <p><b>Coins & top band:</b> style points. <b>Inside 2 m:</b> automatic tap-in. <b>8 strokes:</b> mercy rule.</p>
+    <p><b>Champions Putt</b> is the same course for everyone today. Compare scores with friends.</p>
+    <p class="best">Psst: some words do things if you type them.</p>
+    <div class="stack"><button class="big alt" id="pBack">Back</button></div>`; $('pBack').onclick = () => { state=pausedFrom||'aim'; pausedFrom=null; pauseMenu(); }; };
+}
+function resume(){ if(state==='paused'){ state=pausedFrom||'aim'; } pausedFrom=null; hideOverlay(); }
+function start(m){ ac(); hideOverlay(); pausedFrom=null; newGame(m); }
+$('menuBtn').onclick = e => { e.stopPropagation(); ac(); pauseMenu(); };
+$('back').onclick = e => { if(state==='fly'||state==='aim'||state==='roll'){ if(!confirmLeave()) e.preventDefault(); } };
+function confirmLeave(){ return scores.length===0 || window.confirm('Leave mid-round? Your scorecard goes in the creek.'); }
 
-// ---------- drawing ----------
-const clouds = Array.from({length:5},()=>({x:Math.random(),y:0.05+Math.random()*0.25,s:0.6+Math.random()*0.8}));
+// ================= particles =================
+function confetti(){ const v=view(); for(let i=0;i<90;i++) particles.push({x:v.sx(0),y:v.sy(1.1),vx:(Math.random()-0.5)*9,vy:-Math.random()*9-2,life:1.6,c:`hsl(${[10,45,95,190,330][i%5]},75%,55%)`,s:4+Math.random()*4}); }
+function dust(x){ const v=view(); for(let i=0;i<12;i++) particles.push({x:v.sx(x),y:v.groundY,vx:(Math.random()-0.5)*3,vy:-Math.random()*2,life:0.6,c:'rgba(110,80,45,.7)',s:3+Math.random()*3}); }
+function leaves(o){ const v=view(); for(let i=0;i<26;i++) particles.push({x:v.sx(o.x)+(Math.random()-0.5)*o.cr*v.ppm,y:v.sy(o.cy)+(Math.random()-0.5)*o.cr*v.ppm,vx:(Math.random()-0.5)*3,vy:-Math.random()*3,life:1.2,c:['#4f7a2e','#6b8f3a','#c9a26a'][i%3],s:3+Math.random()*4}); }
+function sparkle(x,y,c){ const v=view(); for(let i=0;i<20;i++) particles.push({x:v.sx(x),y:v.sy(y),vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6-2,life:0.7,c,s:3+Math.random()*3}); }
+
+// ================= drawing =================
+const clouds = Array.from({length:5},()=>({x:Math.random(),y:0.06+Math.random()*0.22,s:0.6+Math.random()*0.8}));
 function draw(dt){
-  const v = view();
-  // sky + clouds
-  const g = ctx.createLinearGradient(0,0,0,v.groundY); g.addColorStop(0,'#8fd3ff'); g.addColorStop(1,'#e2f5ff');
+  const t=targetCam(), k=Math.min(1,dt*3.2); cam.left+=(t.left-cam.left)*k; cam.ppm+=(t.ppm-cam.ppm)*k;
+  const v=view();
+  const g=ctx.createLinearGradient(0,0,0,v.groundY); g.addColorStop(0,'#9cc3c0'); g.addColorStop(0.7,'#e9dcae'); g.addColorStop(1,'#f0c98a');
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-  clouds.forEach(c=>{ c.x += wind*0.0004*dt*60/60 + 0.00003; if(c.x>1.2)c.x=-0.2; if(c.x<-0.2)c.x=1.2;
-    ctx.fillStyle='rgba(255,255,255,.9)'; const x=c.x*W, y=c.y*H, s=c.s*40;
-    ctx.beginPath(); ctx.arc(x,y,s,0,7); ctx.arc(x+s,y+5,s*0.8,0,7); ctx.arc(x-s,y+8,s*0.7,0,7); ctx.fill(); });
-  // trees in background
-  for(let i=0;i<7;i++){ const x = (i/6)*W, h = 90+((i*37)%60); ctx.fillStyle='#2f6b33'; ctx.beginPath(); ctx.moveTo(x-40,v.groundY); ctx.lineTo(x,v.groundY-h-40); ctx.lineTo(x+40,v.groundY); ctx.fill(); }
-  // ground
-  ctx.fillStyle='#5fb35f'; ctx.fillRect(0,v.groundY,W,H-v.groundY);
-  ctx.fillStyle='#4e9d4f'; for(let x=0;x<W;x+=18){ ctx.fillRect(x,v.groundY,2,6+((x*7)%5)); }
-  // distance markers
-  ctx.fillStyle='rgba(29,43,31,.6)'; ctx.font='12px sans-serif'; ctx.textAlign='center';
-  for(let m=5;m<=Math.ceil(Math.max(dist,Math.abs(lieX)));m+=5){ const x=v.sx(-m); if(x<0) break; ctx.fillRect(x-1,v.groundY+4,2,8); ctx.fillText(m+'m',x,v.groundY+26); }
-  // tee pad / lie marker
-  ctx.fillStyle='#8a6d4c'; ctx.fillRect(v.sx(lieX)-0.5*v.ppm, v.groundY-2, v.ppm, 6);
-  drawPlayer(v);
-  drawBasket(v);
-  // aim preview
-  if(state==='aim' && drag){ const vel = dragVel(); if(vel) drawAim(v, vel); }
+  ctx.fillStyle='rgba(240,140,60,.55)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.22,Math.min(W,H)*0.09,0,7); ctx.fill();
+  clouds.forEach(c=>{ if(state!=='paused'){ c.x += (wind*0.00025 + 0.00002)*dt*60; } if(c.x>1.25)c.x=-0.25; if(c.x<-0.25)c.x=1.25;
+    ctx.fillStyle='rgba(255,250,235,.85)'; const x=c.x*W, y=c.y*H, s=c.s*34; ctx.beginPath(); ctx.arc(x,y,s,0,7); ctx.arc(x+s,y+5,s*0.8,0,7); ctx.arc(x-s,y+8,s*0.7,0,7); ctx.fill(); });
+  const par = -cam.left*cam.ppm*0.15;
+  ctx.fillStyle='#4a6a3a';
+  for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50); ctx.beginPath(); ctx.moveTo(x-30,v.groundY); ctx.lineTo(x,v.groundY-h-30); ctx.lineTo(x+30,v.groundY); ctx.fill(); }
+  ctx.fillStyle='#6f8f3a'; ctx.fillRect(0,v.groundY,W,H-v.groundY);
+  ctx.fillStyle='#5d7c30'; for(let x=((-cam.left*cam.ppm)%14+14)%14; x<W; x+=14) ctx.fillRect(x,v.groundY,2,5+((x*7)%4));
+  ctx.font='12px "Special Elite",monospace'; ctx.textAlign='center';
+  [2,5,10,15,20,25].forEach(m=>{
+    const x=v.sx(-m); if(x<-20 || x>W+20) return;
+    ctx.fillStyle = m===2?'#e8c547':(m===10?'#f0e8d0':'rgba(29,29,29,.55)'); ctx.fillRect(x-1,v.groundY+2,2,9);
+    ctx.fillStyle='rgba(29,29,29,.7)'; ctx.fillText(m===2?'tap-in':(m===10?'C1 · 10m':m+'m'),x,v.groundY+24);
+  });
+  ctx.fillStyle='rgba(232,197,71,.3)'; ctx.fillRect(v.sx(-TAPIN),v.groundY,TAPIN*v.ppm,6);
+  ctx.fillStyle='#3a3a36'; ctx.fillRect(v.sx(lieX)-0.6*v.ppm, v.groundY-2, 0.9*v.ppm, 5);
+  obs.forEach(o=> o.t==='tree' && drawTree(v,o));
+  drawPlayer(v); drawBasket(v);
+  coins.forEach(c=>{ if(c.got) return; const x=v.sx(c.x), y=v.sy(c.y+Math.sin(T*3+c.x)*0.05), r=Math.max(6,0.16*v.ppm), sq=Math.abs(Math.cos(T*3+c.x));
+    ctx.fillStyle='#e8c547'; ctx.strokeStyle='#7a5a32'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(x,y,r*sq+1,r,0,0,7); ctx.fill(); ctx.stroke();
+    if(sq>0.5){ ctx.fillStyle='#7a5a32'; ctx.font=`${Math.round(r*1.2)}px "Permanent Marker",cursive`; ctx.textBaseline='middle'; ctx.fillText('$',x,y+1); ctx.textBaseline='alphabetic'; } });
+  obs.forEach(o=> o.t==='hoop' && drawHoop(v,o));
+  if(state==='aim' && drag){ const vel=dragVel(); if(vel) drawAim(v,vel); }
   drawDisc(v);
-  // particles
-  particles = particles.filter(p=>{ p.life-=dt; p.vy+=12*dt; p.x+=p.vx*dt*60/1.6; p.y+=p.vy*dt*60/1.6; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.s,p.s); return p.life>0; });
-  if(flashT>0){ flashT-=dt; }
+  if(squirrel) drawSquirrel(v, state==='paused'?0:dt);
+  particles = particles.filter(p=>{ p.life-=dt; p.vy+=12*dt; p.x+=p.vx*dt*38; p.y+=p.vy*dt*38; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.s,p.s); return p.life>0; });
+  if(flashT>0) flashT-=dt;
+}
+function drawTree(v,o){
+  const x=v.sx(o.x), p=v.ppm, top=v.sy(o.cy);
+  ctx.fillStyle='#5e3a1c'; ctx.fillRect(x-0.14*p, top, 0.28*p, v.groundY-top);
+  ctx.strokeStyle='#3d2412'; ctx.lineWidth=1; ctx.strokeRect(x-0.14*p, top, 0.28*p, v.groundY-top);
+  const blobs=[[0,0,1],[-.55,.2,.7],[.55,.15,.72],[-.25,-.45,.7],[.3,-.4,.68],[0,.35,.6]];
+  ctx.fillStyle='#2f5a2a'; blobs.forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*o.cr*p, top+b[1]*o.cr*p, b[2]*o.cr*p*0.85, 0, 7); ctx.fill(); });
+  ctx.fillStyle='#3f6b35'; blobs.slice(0,4).forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*o.cr*p-3, top+b[1]*o.cr*p-4, b[2]*o.cr*p*0.55, 0, 7); ctx.fill(); });
+  ctx.fillStyle='#3fa7c9'; ctx.beginPath(); ctx.ellipse(x+o.cr*p*0.4, top-o.cr*p*0.2, 0.1*p, 0.04*p, 0.4, 0, 7); ctx.fill(); // someone else's disc, forever
+}
+function drawHoop(v,o){
+  const x=v.sx(o.x), y=v.sy(hoopY(o)), r=o.hr*v.ppm;
+  ctx.strokeStyle='#8a7a58'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,y-r); ctx.stroke();
+  ctx.lineWidth=Math.max(5,0.14*v.ppm); ctx.strokeStyle= o.passed ? '#3a5a2e' : '#1d1d1d';
+  ctx.beginPath(); ctx.ellipse(x,y,r*0.32,r,0,0,7); ctx.stroke();
+  ctx.lineWidth=1.5; ctx.strokeStyle='#555'; ctx.beginPath(); ctx.ellipse(x,y,r*0.32,r,0,0,7); ctx.stroke();
+  if(!o.passed){ ctx.fillStyle='#8a3a12'; ctx.font='13px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('MANDO',x,y+r+16); }
 }
 function drawPlayer(v){
-  const x = v.sx(lieX)-0.45*v.ppm, gy=v.groundY, u=v.ppm/3.2*1.0; // scale
-  const s = Math.max(0.35, v.ppm*1.8/126);
-  ctx.save(); ctx.translate(x,gy); ctx.scale(s,s); ctx.strokeStyle='#1d2b1f'; ctx.lineWidth=5; ctx.lineCap='round';
-  // legs
-  ctx.beginPath(); ctx.moveTo(0,-50); ctx.lineTo(-12,0); ctx.moveTo(0,-50); ctx.lineTo(14,0); ctx.stroke();
-  // body (tie-dye-ish shirt)
-  ctx.fillStyle='#ff7a1a'; ctx.fillRect(-12,-95,24,47);
-  ctx.fillStyle='#ffd23f'; ctx.fillRect(-12,-80,24,8);
-  // arm reaching forward
-  ctx.beginPath(); ctx.moveTo(0,-85); ctx.lineTo(22,-70); ctx.stroke();
-  // head + bucket hat
-  ctx.fillStyle='#f2c79b'; ctx.beginPath(); ctx.arc(0,-108,12,0,7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle='#3b8f3e'; ctx.beginPath(); ctx.moveTo(-18,-114); ctx.lineTo(18,-114); ctx.lineTo(10,-126); ctx.lineTo(-10,-126); ctx.closePath(); ctx.fill(); ctx.stroke();
+  const x=v.sx(lieX)-0.45*v.ppm, s=Math.max(0.3, v.ppm*1.8/126);
+  ctx.save(); ctx.translate(x,v.groundY); ctx.scale(s,s); ctx.lineCap='round';
+  ctx.lineWidth=6; ctx.strokeStyle='#d9a066'; ctx.beginPath(); ctx.moveTo(-3,-48); ctx.lineTo(-12,-18); ctx.moveTo(3,-48); ctx.lineTo(14,-18); ctx.stroke();
+  ctx.strokeStyle='#fffaf0'; ctx.beginPath(); ctx.moveTo(-12,-18); ctx.lineTo(-13,0); ctx.moveTo(14,-18); ctx.lineTo(15,0); ctx.stroke();
+  ctx.strokeStyle='#c0392b'; ctx.lineWidth=2; [-16,-12].forEach(yy=>{ ctx.beginPath(); ctx.moveTo(-16,yy); ctx.lineTo(-9,yy); ctx.moveTo(11,yy); ctx.lineTo(18,yy); ctx.stroke(); });
+  ctx.fillStyle='#2b4a8a'; ctx.fillRect(-12,-56,24,12);
+  ctx.fillStyle='#e8c547'; ctx.fillRect(-11,-95,22,40); ctx.fillStyle='#c0392b'; ctx.fillRect(-11,-82,22,5); ctx.fillStyle='#2b4a8a'; ctx.fillRect(-11,-76,22,4);
+  ctx.strokeStyle='#d9a066'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(4,-88); ctx.lineTo(24,-72); ctx.stroke();
+  ctx.fillStyle='#4a2c17'; ctx.beginPath(); ctx.arc(0,-112,17,0,7); ctx.fill();
+  ctx.fillStyle='#d9a066'; ctx.beginPath(); ctx.arc(2,-106,11,0,7); ctx.fill();
+  ctx.fillStyle='#fffaf0'; ctx.fillRect(-15,-118,31,5); ctx.fillStyle='#c0392b'; ctx.fillRect(-15,-117,31,2);
+  ctx.fillStyle='#4a2c17'; ctx.fillRect(4,-103,10,3);
+  ctx.fillStyle='#1d1d1d'; ctx.fillRect(7,-110,2,2);
   ctx.restore();
 }
 function drawBasket(v){
-  const B=BASKET, sx=v.sx, sy=v.sy, p=v.ppm;
-  ctx.save(); ctx.lineCap='round';
-  // pole
-  ctx.strokeStyle='#8c8c8c'; ctx.lineWidth=Math.max(3,0.05*p); ctx.beginPath(); ctx.moveTo(sx(0),sy(0)); ctx.lineTo(sx(0),sy(B.bandTop+0.05)); ctx.stroke();
-  // chains
+  const sx=v.sx, sy=v.sy, p=v.ppm; ctx.save(); ctx.lineCap='round';
+  ctx.strokeStyle='#7d7d78'; ctx.lineWidth=Math.max(3,0.05*p); ctx.beginPath(); ctx.moveTo(sx(0),sy(0)); ctx.lineTo(sx(0),sy(B.bandTop+0.05)); ctx.stroke();
   const shake = flashT>0 ? Math.sin(performance.now()/20)*flashT*6 : 0;
-  ctx.strokeStyle='#c9c9c9'; ctx.lineWidth=Math.max(1.5,0.012*p);
+  ctx.strokeStyle='#bfc3c0'; ctx.lineWidth=Math.max(1.5,0.012*p);
   for(let i=-5;i<=5;i++){ const tx=sx(i*B.bandHalf/5.6), bx=sx(i*B.chainHalf/6)+shake*(i%2?1:-1);
     ctx.beginPath(); ctx.moveTo(tx,sy(B.bandTop-0.04)); ctx.quadraticCurveTo((tx+bx)/2+shake, sy(1.05), bx, sy(B.trayTop+0.05)); ctx.stroke(); }
-  // top band
-  ctx.fillStyle='#ffd23f'; ctx.strokeStyle='#1d2b1f'; ctx.lineWidth=2;
+  ctx.fillStyle='#e8c547'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5;
   ctx.fillRect(sx(-B.bandHalf),sy(B.bandTop),B.bandHalf*2*p,0.07*p); ctx.strokeRect(sx(-B.bandHalf),sy(B.bandTop),B.bandHalf*2*p,0.07*p);
-  // tray / cage
-  ctx.strokeStyle='#9a9a9a'; ctx.lineWidth=Math.max(1.5,0.015*p);
-  ctx.beginPath(); ctx.moveTo(sx(-B.trayHalf),sy(B.trayTop)); ctx.lineTo(sx(B.trayHalf),sy(B.trayTop));
+  ctx.strokeStyle='#8f938f'; ctx.lineWidth=Math.max(1.5,0.015*p); ctx.beginPath();
+  ctx.moveTo(sx(-B.trayHalf),sy(B.trayTop)); ctx.lineTo(sx(B.trayHalf),sy(B.trayTop));
   ctx.moveTo(sx(-B.trayHalf*0.85),sy(B.trayBot)); ctx.lineTo(sx(B.trayHalf*0.85),sy(B.trayBot));
   for(let i=-4;i<=4;i++){ ctx.moveTo(sx(i*B.trayHalf/4),sy(B.trayTop)); ctx.lineTo(sx(i*B.trayHalf*0.85/4),sy(B.trayBot)); }
   ctx.stroke();
-  ctx.fillStyle='#ffd23f'; ctx.fillRect(sx(-B.trayHalf),sy(B.trayTop)-2,B.trayHalf*2*p,Math.max(4,0.03*p));
+  ctx.fillStyle='#e8c547'; ctx.fillRect(sx(-B.trayHalf),sy(B.trayTop)-2,B.trayHalf*2*p,Math.max(4,0.03*p));
+  const pw=Math.max(16,0.22*p), ph=Math.max(14,0.16*p);
+  ctx.fillStyle='#efe6cc'; ctx.fillRect(sx(0)+3, sy(0.45), pw, ph);
+  ctx.fillStyle='#1d1d1d'; ctx.font=`${Math.round(ph*0.8)}px "Permanent Marker",cursive`; ctx.textAlign='center'; ctx.fillText(hole||1, sx(0)+3+pw/2, sy(0.45)+ph*0.82);
   ctx.restore();
 }
 function drawDisc(v){
-  const d=disc, x=v.sx(d.x), y=v.sy(d.y), r=Math.max(7, 0.11*v.ppm);
-  // trail
-  ctx.strokeStyle='rgba(255,122,26,.35)'; ctx.lineWidth=3; ctx.beginPath();
+  const d=disc; if(!d) return; const x=v.sx(d.x), y=v.sy(d.y), r=Math.max(7,0.11*v.ppm);
+  ctx.strokeStyle='rgba(138,58,18,.35)'; ctx.lineWidth=3; ctx.beginPath();
   d.trail.forEach((t,i)=>{ const px=v.sx(t[0]), py=v.sy(t[1]); i?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.stroke();
   ctx.save(); ctx.translate(x,y);
   if(hotdog){
     ctx.rotate(Math.sin(d.spin)*0.3);
     ctx.fillStyle='#e8b36a'; ctx.beginPath(); ctx.ellipse(0,0,r*1.6,r*0.7,0,0,7); ctx.fill();
-    ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.ellipse(0,-1,r*1.8,r*0.35,0,0,7); ctx.fill();
-    ctx.strokeStyle='#ffd23f'; ctx.lineWidth=2; ctx.beginPath(); for(let i=-3;i<=3;i++){ ctx.lineTo(i*r*0.45,-1+(i%2?3:-3)); } ctx.stroke();
+    ctx.fillStyle='#b23a2a'; ctx.beginPath(); ctx.ellipse(0,-1,r*1.8,r*0.35,0,0,7); ctx.fill();
+    ctx.strokeStyle='#e8c547'; ctx.lineWidth=2; ctx.beginPath(); for(let i=-3;i<=3;i++) ctx.lineTo(i*r*0.45,-1+(i%2?3:-3)); ctx.stroke();
   } else {
-    ctx.fillStyle='#ff3fa4'; ctx.strokeStyle='#1d2b1f'; ctx.lineWidth=2;
+    ctx.fillStyle='#e05a9a'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5;
     ctx.beginPath(); ctx.ellipse(0,0,r,r*0.38,Math.sin(d.spin)*0.15,0,7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle='rgba(255,255,255,.55)'; ctx.beginPath(); ctx.ellipse(-r*0.3,-r*0.08,r*0.35,r*0.1,0,0,7); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(-r*0.3,-r*0.08,r*0.35,r*0.1,0,0,7); ctx.fill();
   }
   ctx.restore();
 }
-function drawAim(v, vel){
-  // short preview arc (first ~0.35s) so it's a hint, not a cheat
-  let x=disc.x, y=disc.y, vx=vel.vx, vy=vel.vy;
-  ctx.fillStyle='rgba(29,43,31,.55)';
-  for(let i=0;i<22;i++){ const dt=0.016; vx+=wind*0.12*dt; vy-=G*dt*0.82; x+=vx*dt; y+=vy*dt; if(i%3===0){ ctx.beginPath(); ctx.arc(v.sx(x),v.sy(y),3,0,7); ctx.fill(); } }
-  // power meter
-  const w=120, h=12, mx=v.sx(lieX)-w/2, my=v.groundY+36;
-  ctx.fillStyle='#fff8e7'; ctx.fillRect(mx,my,w,h); ctx.strokeStyle='#1d2b1f'; ctx.lineWidth=2; ctx.strokeRect(mx,my,w,h);
-  ctx.fillStyle = vel.p>0.75?'#e74c3c':vel.p>0.45?'#ffd23f':'#3b8f3e'; ctx.fillRect(mx+2,my+2,(w-4)*vel.p,h-4);
-  // drag line
-  ctx.strokeStyle='rgba(29,43,31,.4)'; ctx.setLineDash([6,6]); ctx.beginPath(); ctx.moveTo(drag.x0,drag.y0); ctx.lineTo(drag.x,drag.y); ctx.stroke(); ctx.setLineDash([]);
+function drawAim(v,vel){
+  let x=disc.x, y=disc.y, vx=vel.vx, vy=vel.vy; ctx.fillStyle='rgba(29,29,29,.55)';
+  for(let i=0;i<16;i++){ const dt=0.016; vx+=wind*0.12*dt; vy-=G*dt*0.82; x+=vx*dt; y+=vy*dt; if(i%3===0){ ctx.beginPath(); ctx.arc(v.sx(x),v.sy(y),3,0,7); ctx.fill(); } }
+  const w=130, h=12, mx=Math.max(6, Math.min(W-w-6, v.sx(lieX)-w/2)), my=Math.min(H-44, v.groundY+34);
+  ctx.fillStyle='#efe6cc'; ctx.fillRect(mx,my,w,h); ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5; ctx.strokeRect(mx,my,w,h);
+  ctx.fillStyle = vel.p>0.75?'#8a3a12':vel.p>0.45?'#e8c547':'#3a5a2e'; ctx.fillRect(mx+2,my+2,(w-4)*vel.p,h-4);
+  ctx.fillStyle='#1d1d1d'; ctx.font='12px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillText(`${Math.round(vel.p*100)}% · ${vel.deg}°`, mx, my-4);
+  ctx.strokeStyle='rgba(29,29,29,.35)'; ctx.setLineDash([6,6]); ctx.beginPath(); ctx.moveTo(drag.x0,drag.y0); ctx.lineTo(drag.x,drag.y); ctx.stroke(); ctx.setLineDash([]);
+}
+function drawSquirrel(v,dt){
+  const s=squirrel; s.t+=dt; const speed=6;
+  if(!s.kicked){ s.x += s.dir*speed*dt; if((s.dir>0 && s.x>=s.tx) || (s.dir<0 && s.x<=s.tx)){ s.kicked=true; disc.x += s.dir*s.amt; thud(); dust(disc.x); } }
+  else s.x += s.dir*speed*dt;
+  const x=v.sx(s.x), y=v.groundY, k=Math.max(0.5, v.ppm/60), hop=Math.abs(Math.sin(s.t*18))*6*k;
+  ctx.save(); ctx.translate(x,y-hop); ctx.scale(s.dir*k,k);
+  ctx.fillStyle='#8a5a32'; ctx.beginPath(); ctx.ellipse(0,-8,11,7,0,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(10,-14,5,0,7); ctx.fill();
+  ctx.fillStyle='#a8744a'; ctx.beginPath(); ctx.ellipse(-12,-18,6,12,-0.5,0,7); ctx.fill();
+  ctx.fillStyle='#1d1d1d'; ctx.fillRect(11,-16,2,2);
+  ctx.restore();
+  if(s.t>1.8){ squirrel=null; lieX=disc.x; afterLie(); }
 }
 
-// ---------- loop ----------
+// ================= loop =================
 let last=performance.now();
-function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t;
-  for(let i=0;i<4;i++) step(dt/4);
-  draw(dt); requestAnimationFrame(loop); }
-requestAnimationFrame(loop);
+function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t; for(let i=0;i<4;i++) step(dt/4); draw(dt); requestAnimationFrame(loop); }
 
-// ---------- easter eggs ----------
+// ================= easter eggs =================
 const konami=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
 let kbuf=[], typed='';
 addEventListener('keydown', e=>{
+  if(e.key==='Escape'){ if(!$('overlay').classList.contains('hidden') && state==='paused') resume(); else pauseMenu(); return; }
   kbuf.push(e.key); kbuf=kbuf.slice(-10);
-  if(kbuf.join()===konami.join()){ hotdog=!hotdog; quip(hotdog?"🌭 HOT DOG MODE. It flies about as well as you'd expect.":"Back to plastic. Coward."); }
-  typed=(typed+e.key.toLowerCase()).slice(-12);
+  if(kbuf.join()===konami.join()){ hotdog=!hotdog; quip(hotdog?"🌭 HOT DOG MODE. Flies about how you'd expect.":"Back to plastic. Coward."); }
+  typed=(typed+(e.key.length===1?e.key.toLowerCase():'')).slice(-12);
   if(typed.endsWith('chains')){ chains(2); flashT=1; quip("You said the magic word."); }
-  if(typed.endsWith('wind')){ wind=0; updateHud(); quip("The wind has been politely asked to leave."); }
-  if(typed.endsWith('ace') && state==='aim'){ quip("Typing 'ace' does not make it so. Nice try though."); }
+  if(typed.endsWith('wind') && state==='aim'){ wind=0; updateHud(); quip("The wind has been asked to leave. (It'll be back next hole.)"); }
+  if(typed.endsWith('rad')){ synth(); quip("TOTALLY RADICAL. ✌️"); }
+  if(typed.endsWith('squirrel') && state==='aim' && lieX < -3){ runSquirrel(); }
 });
 
-$('start').onclick = () => { ac(); $('overlay').classList.add('hidden'); newGame(); };
-// idle world so the title screen isn't empty
-hole=1; scores=[]; dist=10; wind=0; lieX=-10; resetDisc(); state='idle';
+// idle scene behind the menu
+mode='random'; course=makeCourse(12345); hole=1; scores=[]; style=0; wind=0; obs=[]; coins=[]; lieX=-9; resetDisc(); snapCam();
+showMenu();
+requestAnimationFrame(loop);
+window.__putt = { get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind}; }, start, pauseMenu, throwDisc:(vx,vy)=>throwDisc(vx,vy) };
 })();
 </script>
-<a href="/games/" style="position:fixed;top:8px;left:8px;z-index:999;font:bold 12px Verdana;background:#000;color:#ffe14d;border:2px solid #ff2e88;padding:4px 8px;text-decoration:none">« FrolfClub.com Games</a>
 </body>
 </html>
