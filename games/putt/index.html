@@ -214,7 +214,6 @@ function throwDisc(vx,vy){
   rngPlay = mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(vx*1000) ^ Math.round(vy*977));
   vx *= 1 + (rngPlay()-0.5)*0.03; vy += (rngPlay()-0.5)*0.15;
   flags = {};
-  if(rngPlay()<0.025){ vx*=0.35; vy=-1; quip("GRIP LOCK! The disc said no."); flags.quipped=true; }
   prevLie = lieX; disc.vx=vx; disc.vy=vy; disc.trail=[]; disc.treed=false; strokes++; state='fly'; noise(); updateHud();
 }
 
