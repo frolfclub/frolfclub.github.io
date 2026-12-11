@@ -1,8 +1,10 @@
 (function () {
   const ROUNDS = 10;
-  const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>';
-  const noLabels = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png", { attribution: ATTR, subdomains: "abcd", maxZoom: 12 });
-  const withLabels = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", { attribution: ATTR, subdomains: "abcd", maxZoom: 12 });
+  // Keyless tile sources. Hard mode: satellite with no labels. Easy mode: OpenStreetMap with labels.
+  const noLabels = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+    maxZoom: 12, attribution: "Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community" });
+  const withLabels = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 12, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' });
 
   const map = L.map("map", { worldCopyJump: true, minZoom: 2 }).setView([45, -45], 2);
   noLabels.addTo(map);
