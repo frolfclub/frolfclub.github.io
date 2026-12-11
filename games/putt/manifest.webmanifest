@@ -1,0 +1,14 @@
+{
+  "name": "Chain Gang Putting Challenge",
+  "short_name": "Frolf Putt",
+  "start_url": "/games/putt/",
+  "scope": "/games/putt/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#263b22",
+  "theme_color": "#263b22",
+  "icons": [
+    { "src": "/games/putt/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/games/putt/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

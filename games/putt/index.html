@@ -3,6 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Frolf Putt">
+<meta name="theme-color" content="#263b22">
+<link rel="manifest" href="/games/putt/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/games/putt/icon-180.png">
 <title>Chain Gang Putting Challenge · FrolfClub.com</title>
 <style>
   @font-face { font-family:"Permanent Marker"; src:url(/vendor/fonts/permanent-marker.woff2) format("woff2"); font-display:swap; }
@@ -17,7 +24,7 @@
     font-family:"Special Elite","Courier New",monospace; }
   canvas { display:block; }
   #grain { position:fixed; inset:0; background:var(--grain); mix-blend-mode:multiply; opacity:.55; pointer-events:none; z-index:1; }
-  #hud { position:fixed; top:6px; left:0; right:0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; padding:0 150px 0 90px; pointer-events:none; z-index:2; }
+  #hud { position:fixed; top:6px; left:0; right:0; display:flex; gap:8px; justify-content:center; flex-wrap:wrap; padding:0 150px 0 140px; pointer-events:none; z-index:2; }
   .lbl { background:var(--grain), var(--paper); border:1px solid #8a7a58; padding:3px 10px 2px; font-size:14px; box-shadow:2px 2px 0 rgba(0,0,0,.35); white-space:nowrap; }
   .lbl:nth-child(odd) { transform:rotate(-1.2deg); } .lbl:nth-child(even) { transform:rotate(1deg); }
   #quip { position:fixed; left:50%; top:46px; transform:translateX(-50%) rotate(-1deg); background:var(--grain), #fffaf0; border:1px solid #8a7a58;
@@ -26,7 +33,7 @@
   #quip::before, .card::before { content:""; position:absolute; top:-9px; left:50%; width:84px; height:18px; margin-left:-42px; background:var(--tape); opacity:.92; transform:rotate(-3deg); box-shadow:0 1px 1px rgba(0,0,0,.3); }
   #help { position:fixed; bottom:8px; left:50%; transform:translateX(-50%); font-size:13px; background:rgba(239,230,204,.85); padding:3px 10px; pointer-events:none; z-index:2; white-space:nowrap; max-width:96vw; overflow:hidden; text-overflow:ellipsis; }
   .corner { position:fixed; top:6px; z-index:4; font:14px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--cardboard); border:1px solid #7a5a32; padding:4px 9px; text-decoration:none; box-shadow:2px 2px 0 rgba(0,0,0,.4); cursor:pointer; }
-  #back { left:6px; } #mute { right:6px; font-size:15px; padding:3px 8px; } #menuBtn { right:52px; }
+  #back { left:6px; } #mute { right:6px; font-size:15px; padding:3px 8px; } #menuBtn { right:52px; } #fsBtn { left:92px; font-size:15px; padding:3px 8px; } .hide { display:none; }
   @media (max-width:640px) { #hud { top:40px; padding:0 6px; } #quip { top:84px; } }
   #overlay { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(20,30,18,.6); z-index:5; overflow:auto; padding:14px; }
   #overlay.hidden { display:none; }
@@ -68,6 +75,7 @@
 <div id="grain"></div>
 <a id="back" class="corner" href="/games/">« Games</a>
 <button id="menuBtn" class="corner" title="Menu (Esc)">☰ Menu</button>
+<button id="fsBtn" class="corner hide" title="Full screen">⛶</button>
 <button id="mute" class="corner" title="Sound">🔊</button>
 <div id="hud">
   <span class="lbl" id="hHole">Hole 1/9</span>
@@ -285,8 +293,9 @@ function makeCourse(s, champ){
   }
   return holes;
 }
-function expectedTotal(c){ return c.reduce((s,h)=> s + 2.05 + Math.max(0,h.dist-5)/9 + Math.abs(h.wind)*0.08 +
-  h.obs.reduce((a,o)=>a+(o.t==='hoop'?0.45+(o.bob?0.2:0):o.t==='pond'?0.3:0.3),0), 0); }
+// expected total for a typical player (calibrated so roughly par+4 is the middle of the pack)
+function expectedTotal(c){ return c.reduce((s,h)=> s + 2.1 + Math.max(0,h.dist-5)/30 + Math.abs(h.wind)*0.03 +
+  h.obs.reduce((a,o)=>a+(o.t==='hoop'?0.2+(o.bob?0.1:0):0.15),0), 0); }
 
 // ================= game state =================
 let mode, course, hole, strokes, scores, style, lieX, prevLie, wind, obs, coins, disc, state='idle', drag=null, particles=[], flashT=0, T=0;
@@ -448,8 +457,8 @@ function normCdf(z){ const t=1/(1+0.2316419*Math.abs(z)), d=0.3989423*Math.exp(-
 function endGame(){
   state='over';
   const tot=scores.reduce((s,v)=>s+v,0), rel=tot-HOLES*PAR;
-  const mu=expectedTotal(course), sd=3.2, better=Math.max(0,Math.min(100,Math.round(100*(1-normCdf((tot+0.5-mu)/sd)))));
-  const title = rel<=-4?"Chain Wizard": rel<=-1?"Circle 1 Assassin": rel<=1?"Weekend Warrior": rel<=4?"Tree Magnet": rel<=8?"Professional Spit-Outer":"Bag Carrier Emeritus";
+  const mu=expectedTotal(course), sd=2.8, better=Math.max(0,Math.min(100,Math.round(100*(1-normCdf((tot+0.5-mu)/sd)))));
+  const title = better>=95?"Chain Wizard": better>=80?"Circle 1 Assassin": better>=55?"Weekend Warrior": better>=30?"Tree Magnet": better>=10?"Professional Spit-Outer":"Bag Carrier Emeritus";
   const key = mode==='champ' ? 'frolf_putt_champ_'+todayKey() : 'frolf_putt_best_random';
   let best=+LS.get(key,0)||null, newBest=false; if(!best || tot<best){ LS.set(key,tot); newBest=true; best=tot; }
   const streak = mode==='champ' ? bumpStreak() : 0;
@@ -550,6 +559,31 @@ function pauseMenu(){
 function resume(){ if(state==='paused') state=pausedFrom||'aim'; pausedFrom=null; hideOverlay(); }
 function start(m){ ac(); hideOverlay(); pausedFrom=null; newGame(m); }
 $('menuBtn').onclick = e => { e.stopPropagation(); ac(); pauseMenu(); };
+// ----- full screen -----
+const docEl=document.documentElement;
+const canFS = !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
+const isIOS = /iPhone|iPod/.test(navigator.userAgent) || (/iPad/.test(navigator.userAgent));
+const standalone = window.navigator.standalone || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches;
+const isTouch = matchMedia('(pointer:coarse)').matches;
+if(!standalone && (canFS || isIOS)) $('fsBtn').classList.remove('hide');
+function fsOn(){ return document.fullscreenElement || document.webkitFullscreenElement; }
+$('fsBtn').onclick = e => { e.stopPropagation(); ac();
+  if(canFS){
+    if(fsOn()){ (document.exitFullscreen||document.webkitExitFullscreen).call(document); return; }
+    const p=(docEl.requestFullscreen||docEl.webkitRequestFullscreen).call(docEl);
+    if(p && p.then) p.then(()=>{ if(isTouch && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(()=>{}); }).catch(()=>{});
+    return;
+  }
+  // iPhone Safari can't make a web page full screen; installing to the home screen can.
+  if(state!=='idle' && state!=='over' && state!=='paused'){ pausedFrom=state; state='paused'; }
+  $('card').innerHTML = `<h1>Full screen on iPhone</h1>
+    <p>iPhone Safari doesn't let web pages go full screen. To play full screen, add the game to your home screen:</p>
+    <p style="text-align:left">1. Tap the <b>Share</b> button (square with an arrow).<br>2. Tap <b>Add to Home Screen</b>.<br>3. Open <b>Frolf Putt</b> from your home screen and turn your phone sideways.</p>
+    <div class="stack"><button class="big alt" id="fsOk">Got it</button></div>`;
+  showOverlay(); $('fsOk').onclick = () => { if(state==='paused') resume(); else showMenu(); };
+};
+document.addEventListener('fullscreenchange', ()=>{ $('fsBtn').textContent = fsOn() ? '✕' : '⛶'; });
+document.addEventListener('webkitfullscreenchange', ()=>{ $('fsBtn').textContent = fsOn() ? '✕' : '⛶'; });
 $('back').onclick = e => { if(state!=='idle' && state!=='over' && scores.length && !window.confirm('Leave mid-round? Your scorecard goes in the creek.')) e.preventDefault(); };
 
 // ================= particles =================
