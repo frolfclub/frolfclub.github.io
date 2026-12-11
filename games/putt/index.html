@@ -54,6 +54,13 @@
     .stack { grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; } button.big, a.big { font-size:15px; padding:6px 6px 4px; } #dist { height:60px; } }
   #dist { width:100%; height:90px; display:block; margin:6px 0 2px; }
   .stamp { display:inline-block; border:3px solid var(--rust); color:var(--rust); font:16px "Permanent Marker",cursive; padding:2px 10px; transform:rotate(-4deg); margin:4px 0; }
+  .discs { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:6px; margin:4px 0 6px; }
+  .disc { font:inherit; text-align:left; background:var(--grain), #f6efd9; border:1px dashed #8a7a58; padding:6px 8px; cursor:pointer; color:var(--ink); }
+  .disc.on { border:2px solid var(--rust); background:var(--grain), #fff6dc; box-shadow:2px 2px 0 rgba(0,0,0,.35); }
+  .disc i { display:inline-block; width:22px; height:9px; border-radius:50%; border:1px solid #1d1d1d; vertical-align:middle; margin-right:5px; }
+  .disc b { font:14px "Permanent Marker",cursive; } .disc small { display:block; font-size:11px; color:#5b4a30; margin-top:2px; }
+  .streak { display:inline-block; background:#1d1d1d; color:var(--mustard); padding:3px 10px; margin:4px 0; font-size:14px; transform:rotate(-1deg); }
+  @media (max-height:480px) { .discs { grid-template-columns:repeat(3,1fr); } .disc small { display:none; } }
 </style>
 </head>
 <body>
@@ -80,30 +87,44 @@ const $ = id => document.getElementById(id);
 let W, H;
 function resize(){ const d = window.devicePixelRatio||1; W = innerWidth; H = innerHeight; cv.width=W*d; cv.height=H*d; cv.style.width=W+'px'; cv.style.height=H+'px'; ctx.setTransform(d,0,0,d,0,0); }
 addEventListener('resize', resize); resize();
+const LS = { get(k,d=null){ try{ const v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} } };
 
 // ================= seeded randomness =================
 function mulberry32(a){ return function(){ a|=0; a=a+0x6D2B79F5|0; let t=Math.imul(a^a>>>15,1|a); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
-function todayKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function dayKey(off=0){ const d=new Date(); d.setDate(d.getDate()+off); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+const todayKey = () => dayKey(0);
 function hashStr(s){ let h=2166136261; for(const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,16777619); } return h>>>0; }
 let seed = 1, rngPlay = Math.random;
 
+// ================= discs =================
+const DISCS = {
+  grandpa:{ name:"Grandpa's Putter", desc:"Straight. Boring. Reliable.", grav:0.82, wind:1.0, drag:0.97, spit:1.0, wob:1.0, color:'#e05a9a' },
+  floaty: { name:"Floaty McFloatface", desc:"Hangs forever. The wind's best friend.", grav:0.70, wind:1.8, drag:0.95, spit:0.8, wob:1.0, color:'#7fd1c7' },
+  brick:  { name:"The Brick", desc:"Laughs at wind. Chains hate it.", grav:0.95, wind:0.35, drag:0.985, spit:1.7, wob:0.8, color:'#c9532b' },
+  frank:  { name:"Ballpark Frank", desc:"A hot dog. Secret menu item.", grav:0.88, wind:1.3, drag:0.96, spit:0.6, wob:4.0, color:'#e8b36a', hotdog:true, secret:true },
+};
+let discKey = LS.get('frolf_putt_disc','grandpa'); if(!DISCS[discKey] || (DISCS[discKey].secret && LS.get('frolf_putt_frank')!=='1')) discKey='grandpa';
+const DP = () => DISCS[discKey];
+
 // ================= sound (synthesized) =================
-let AC=null, muted=false;
-try { muted = localStorage.getItem('frolf_putt_muted')==='1'; } catch(e){}
+let AC=null, muted = LS.get('frolf_putt_muted')==='1';
 function ac(){ if(!AC) try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} if(AC && AC.state==='suspended') AC.resume(); return AC; }
 function tone(type,f,start,dur,vol,a=ac()){ if(!a) return; const o=a.createOscillator(), g=a.createGain(); o.type=type; o.frequency.value=f;
   g.gain.setValueAtTime(0,start); g.gain.linearRampToValueAtTime(vol,start+0.004); g.gain.exponentialRampToValueAtTime(0.0001,start+dur); o.connect(g).connect(a.destination); o.start(start); o.stop(start+dur+0.02); }
-function chains(k=1){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; for(let i=0;i<14*k;i++) tone('triangle',1800+Math.random()*3200,t+Math.random()*0.45*k,0.18,0.06,a); }
-function clank(f=420){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; [1,2.7,5.1].forEach((m,i)=>tone('square',f*m,t,0.35,0.08/(i+1),a)); }
-function thud(){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime, o=a.createOscillator(), g=a.createGain();
+const A = () => (muted ? null : ac());
+function chains(k=1){ const a=A(); if(!a) return; const t=a.currentTime; for(let i=0;i<14*k;i++) tone('triangle',1800+Math.random()*3200,t+Math.random()*0.45*k,0.18,0.06,a); }
+function clank(f=420){ const a=A(); if(!a) return; const t=a.currentTime; [1,2.7,5.1].forEach((m,i)=>tone('square',f*m,t,0.35,0.08/(i+1),a)); }
+function thud(){ const a=A(); if(!a) return; const t=a.currentTime, o=a.createOscillator(), g=a.createGain();
   o.frequency.setValueAtTime(140,t); o.frequency.exponentialRampToValueAtTime(40,t+0.15); g.gain.setValueAtTime(0.2,t); g.gain.exponentialRampToValueAtTime(0.0001,t+0.2); o.connect(g).connect(a.destination); o.start(t); o.stop(t+0.25); }
-function noise(dur=0.3,freq=900,vol=0.15){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime, n=Math.floor(a.sampleRate*dur), b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0);
+function noise(dur=0.3,freq=900,vol=0.15){ const a=A(); if(!a) return; const t=a.currentTime, n=Math.floor(a.sampleRate*dur), b=a.createBuffer(1,n,a.sampleRate), d=b.getChannelData(0);
   for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n); const s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=b; f.type='bandpass'; f.frequency.value=freq; g.gain.value=vol; s.connect(f).connect(g).connect(a.destination); s.start(t); }
-function coinSnd(){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; tone('square',988,t,0.08,0.05,a); tone('square',1319,t+0.08,0.25,0.05,a); }
-function synth(){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; [220,277,330,440].forEach((f,i)=>{ tone('sawtooth',f,t+i*0.12,1.2,0.035,a); }); }
-function buzz(){ if(muted) return; const a=ac(); if(!a) return; const t=a.currentTime; tone('sawtooth',110,t,0.5,0.08,a); tone('sawtooth',104,t,0.5,0.08,a); }
+function coinSnd(){ const a=A(); if(!a) return; const t=a.currentTime; tone('square',988,t,0.08,0.05,a); tone('square',1319,t+0.08,0.25,0.05,a); }
+function synth(){ const a=A(); if(!a) return; const t=a.currentTime; [220,277,330,440].forEach((f,i)=>tone('sawtooth',f,t+i*0.12,1.2,0.035,a)); }
+function buzz(){ const a=A(); if(!a) return; const t=a.currentTime; tone('sawtooth',110,t,0.5,0.08,a); tone('sawtooth',104,t,0.5,0.08,a); }
+function quack(){ const a=A(); if(!a) return; const t=a.currentTime; tone('sawtooth',520,t,0.12,0.06,a); tone('sawtooth',430,t+0.13,0.16,0.06,a); }
+function splashSnd(){ noise(0.6,500,0.25); setTimeout(()=>noise(0.4,1400,0.1),120); }
 $('mute').textContent = muted?'🔇':'🔊';
-$('mute').onclick = e => { e.stopPropagation(); muted=!muted; $('mute').textContent=muted?'🔇':'🔊'; try{ localStorage.setItem('frolf_putt_muted',muted?'1':'0'); }catch(e){} };
+$('mute').onclick = e => { e.stopPropagation(); muted=!muted; $('mute').textContent=muted?'🔇':'🔊'; LS.set('frolf_putt_muted',muted?'1':'0'); };
 
 // ================= quips =================
 const Q = {
@@ -116,10 +137,16 @@ const Q = {
   pole:["Pole shot. Rude.","Pole hold? No. Pole bounce."],
   short:["Short. Never up, never in.","Gave it the ol' dying quail.","That putt needed a coffee.","Did you throw that or drop it?"],
   long:["Long! Hope you like comebackers.","That's in the next county.","OB is just a state of mind."],
-  tree:["TREE'D. The oak always wins.","Leaf it to you to find the one tree.","That tree has eaten 4,819 discs now."],
+  kickF:["TREE KICK! The oak likes you today.","Lucky bounce! Tree said 'go on then'.","Forward kick. Don't say thank you, it'll get weird."],
+  kickB:["Tree'd. Spat right back at you.","Leaf it to you to find the one tree.","That tree has eaten 4,819 discs."],
+  kickD:["Tree'd. Straight down like a sad leaf.","The branches took a toll."],
+  bush:["Into the bushes. Mind the poison ivy.","Shrubbery! (Ni!)","Lost in the hedge. Found it. Barely."],
+  pine:["Pine'd! Needles everywhere.","The pine said no. Smells nice though."],
   trunk:["Straight into the trunk. Bark-tastic.","*THWACK* The tree is fine, thanks for asking."],
+  relief:["Unplayable lie. Take relief, nobody's checking.","Relief taken. The rules official is a squirrel."],
   mando:["MISSED THE MANDO. +1 and re-putt.","The tire swing is mandatory, pal. +1 stroke."],
   hoop:["Threaded the tire swing!","Through the tire! Dad would be proud."],
+  pond:["SPLASH. +1 and re-putt. The ducks are laughing.","Water hazard! Your disc is now a boat. +1.","Sploosh. That's a stroke and a wet sock."],
   squirrel:["A squirrel nudged your disc. He is not sorry.","Squirrel interference! He kicked it.","Local wildlife has opinions about your lie."],
   start:["Deep breath. Smell the chains.","Bend the knees, believe in yourself.","It's just plastic and hope.","Feel the wind. Become the wind. (Don't.)"],
 };
@@ -127,50 +154,155 @@ const pick = a => a[Math.floor(Math.random()*a.length)];
 let quipTimer, quipLock=0;
 function quip(t, ms=2200){ const q=$('quip'); q.textContent=t; q.classList.add('show'); clearTimeout(quipTimer); quipTimer=setTimeout(()=>q.classList.remove('show'),ms); quipLock=performance.now()+ms; }
 
-// ================= course generation =================
-const HOLES=9, PAR=2, G=9.8, TAPIN=2.0;
+// ================= world constants =================
+const HOLES=9, PAR=2, G=9.8, TAPIN=2.0, TEE_Y=1.0;
 const B = { trayTop:0.75, trayBot:0.55, trayHalf:0.33, chainTop:1.32, chainHalf:0.22, bandTop:1.42, bandHalf:0.30 };
+const isTree = o => o.t==='oak' || o.t==='pine' || o.t==='bush';
+function inPond(x, obs){ return obs.some(o=>o.t==='pond' && x>o.x0 && x<o.x1); }
+function hoopY(o,T){ return o.cy + (o.bob ? Math.sin(T*1.6+o.ph)*o.bob : 0); }
+function treeHit(o,x,y){
+  if(o.t==='oak') return Math.hypot(x-o.x,y-o.cy) < o.cr;
+  if(o.t==='bush'){ const dx=(x-o.x)/o.w, dy=y/o.h; return dx*dx+dy*dy < 1; }
+  if(o.t==='pine'){ if(y<o.gap || y>o.top) return false; return Math.abs(x-o.x) < o.w*(o.top-y)/(o.top-o.gap); }
+  return false;
+}
+
+// ================= physics (shared by the game and the hole checker) =================
+// d: {x,y,vx,vy,phase,treed,mandoMiss,band}; env: {wind, obs, coins, P(disc), T}; fx: callbacks
+function physStep(d, dt, env, fx){
+  const P=env.P;
+  if(d.phase==='in'){ d.vy-=G*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; d.vx*=0.9; if(d.y<B.trayBot+0.06){ d.y=B.trayBot+0.06; d.vy=0; d.vx=0; } return; }
+  if(d.phase==='roll'){
+    d.x+=d.vx*dt; d.vx*=Math.pow(0.15,dt); d.spin=(d.spin||0)+d.vx*dt*3;
+    if(inPond(d.x,env.obs)){ d.phase='splash'; return fx.splash(d); }
+    if(Math.abs(d.vx)<0.15){ d.phase='rest'; fx.rest(d); } return;
+  }
+  if(d.phase!=='fly') return;
+  const px=d.x, py=d.y;
+  d.vx += env.wind*0.12*P.wind*dt; d.vy -= G*dt*P.grav; d.vx *= Math.pow(P.drag,dt);
+  d.x += d.vx*dt; d.y += d.vy*dt; d.spin=(d.spin||0)+dt*20;
+  const cross = X => (px<X && d.x>=X) || (px>X && d.x<=X);
+  const yAt = X => py + (d.y-py)*((X-px)/((d.x-px)||1e-6));
+  if(env.coins) env.coins.forEach(c=>{ if(!c.got && Math.hypot(d.x-c.x,d.y-c.y)<0.38){ c.got=true; fx.coin(c); } });
+  for(const o of env.obs){
+    if(o.t==='hoop' && !o.passed && cross(o.x)){
+      const y=yAt(o.x);
+      if(Math.abs(y-hoopY(o,env.T)) < o.hr-0.08){ o.passed=true; fx.hoop(o); }
+      else if(!d.mandoMiss){ d.mandoMiss=true; fx.mando(o); }
+    }
+    if(isTree(o) && !d.treed && treeHit(o,d.x,d.y)){
+      d.treed=true; const r=fx.rand(), r2=fx.rand();
+      if(r<0.3){ d.vx=2+3*r2; d.vy=1+2*r2; fx.tree(o,'F'); }            // lucky forward kick
+      else if(r<0.75){ d.vx=-(1+2*r2); d.vy=0.5+r2; fx.tree(o,'B'); }   // spat back
+      else { d.vx=(r2-0.5)*1.5; d.vy=0; fx.tree(o,'D'); }               // dead drop
+    }
+    if(o.t==='oak' && d.y < o.cy-o.cr*0.5 && Math.abs(d.x-o.x)<0.18){ d.x = px<o.x ? o.x-0.19 : o.x+0.19; d.vx=-d.vx*0.3; fx.trunk(o); }
+  }
+  if(d.vx>0 && cross(-B.chainHalf)){ const y=yAt(-B.chainHalf);
+    if(y>=B.trayTop && y<=B.chainTop) return chainHit(d,env,fx);
+    if(y>B.chainTop && y<=B.bandTop) return bounce(d,'band',fx); }
+  if(d.vx>0 && cross(-B.trayHalf)){ const y=yAt(-B.trayHalf); if(y>=B.trayBot && y<B.trayTop) return bounce(d,'cage',fx); }
+  if(d.vy<0 && py>B.trayTop && d.y<=B.trayTop && Math.abs(d.x)<B.trayHalf-0.05){ d.vx*=0.2; d.vy=0; d.phase='in'; return fx.made(d,0.5); }
+  if(d.y<B.trayBot && Math.abs(d.x)<0.16){ d.x = d.vx>0?-0.17:0.17; return bounce(d,'pole',fx); }
+  if(d.vx<0 && cross(B.chainHalf)){ const y=yAt(B.chainHalf); if(y>=B.trayTop && y<=B.chainTop) return chainHit(d,env,fx); }
+  if(d.y<=0.04){ d.y=0.04;
+    if(inPond(d.x,env.obs)){ d.phase='splash'; return fx.splash(d); }
+    d.vx*=0.35; d.phase='roll'; fx.land(d); if(Math.abs(d.vx)<0.2){ d.phase='rest'; fx.rest(d); } }
+  if(d.x>60 || d.x<-80){ d.vx=0; d.x=Math.max(-40,Math.min(30,d.x)); d.phase='rest'; fx.rest(d); }
+}
+function chainHit(d,env,fx){
+  const sp=Math.hypot(d.vx,d.vy), spitChance = Math.min(0.9,(sp<9 ? 0.02 : (sp-9)*0.09)*env.P.spit);
+  if(fx.rand()<spitChance){ d.vx=-d.vx*0.4; d.vy=1.5; d.x=-B.chainHalf-0.02; return fx.spit(d,sp); }
+  d.vx=Math.min(d.vx,1.2)*0.3; d.vy=0; d.x=-0.05; d.phase='in'; fx.made(d,Math.min(1.5,sp/8));
+}
+function bounce(d,kind,fx){ d.vx = -Math.abs(d.vx)*0.35*(d.x<0?1:-1); d.vy = Math.max(d.vy,0)*0.3+0.5; fx.bounce(d,kind); }
+
+// ================= hole checker: is there a fair line from the tee? =================
+const NOOP=()=>{};
+function simShot(h, vx, vy){
+  const d={x:-h.dist,y:TEE_Y,vx,vy,phase:'fly',treed:false,mandoMiss:false};
+  const obs=h.obs.map(o=>({...o,passed:false,bob:0}));
+  let res=null;
+  const fx={ rand:()=>0.5, coin:NOOP, hoop:NOOP, mando:NOOP, tree:NOOP, trunk:NOOP, land:NOOP, bounce:NOOP,
+    spit:NOOP, made:()=>{res='in';}, rest:()=>{res='rest';}, splash:()=>{res='splash';} };
+  const env={wind:h.wind, obs, coins:null, P:DISCS.grandpa, T:0};
+  for(let i=0;i<1200 && !res;i++) physStep(d,1/120,env,fx);
+  if(d.mandoMiss || d.treed) return false;
+  return res==='in' || (res==='rest' && Math.abs(d.x)<=TAPIN);
+}
+function holeIsFair(h){
+  let good=0;
+  for(let a=4;a<=72;a+=4){ const ar=a*Math.PI/180;
+    for(let s=3;s<=20;s+=0.4){ if(simShot(h,Math.cos(ar)*s,Math.sin(ar)*s) && ++good>=5) return true; } }
+  return false;
+}
+
+// ================= course generation =================
+function makeHole(r, h, dist){
+  const wind = +((r()*2-1)*(0.4 + h*0.3)).toFixed(1);
+  const obs = [], tee=-dist;
+  const free = (x, gap) => obs.every(o => Math.abs((o.x!==undefined?o.x:(o.x0+o.x1)/2) - x) >= gap);
+  const spot = (fromTee, fromBasket) => tee + fromTee + r()*Math.max(0.3, dist-fromTee-fromBasket);
+  // trees: never within 3.5 m of the basket, 2.5 m of the tee
+  if(h>=2 && dist>=7.5 && r() < 0.35 + h*0.06){
+    const kind = r(); const x = spot(2.5, 3.5);
+    if(kind<0.45){ const cr=0.8+r()*0.5; obs.push({ t:'oak', x, cr, cy:1.5+cr*0.5+r()*0.6 }); }
+    else if(kind<0.75){ const gap=1.55+r()*0.5; obs.push({ t:'pine', x, gap, top:gap+2.4+r()*1.2, w:0.75+r()*0.35 }); }
+    else obs.push({ t:'bush', x, w:0.7+r()*0.5, h:0.8+r()*0.5 });
+  }
+  // mando: must come BEFORE any tree... i.e. a tree is never between the mando and the basket
+  if(h>=3 && dist>=7 && r() < 0.25 + h*0.06){
+    const tree = obs.find(isTree);
+    for(let i=0;i<10;i++){
+      const x = tree ? tree.x + 3.5 + r()*Math.max(0.2, (-2.5) - (tree.x+3.5)) : spot(2.2, 2.2);
+      if(x > -2.2 || x < tee+2.2 || !free(x,3)) continue;
+      obs.push({ t:'hoop', x, cy:1.3+r()*1.3, hr:0.55+r()*0.2, bob: h>=7 ? 0.3+r()*0.3 : 0, ph:r()*6 }); break;
+    }
+  }
+  // pond
+  if(h>=3 && dist>=7 && r() < 0.3){
+    for(let i=0;i<8;i++){
+      const w=1.4+r()*2, x0 = spot(1.5, 2.5+w); const x1=x0+w;
+      if(x1 > -2.5 || !obs.every(o=> o.t==='hoop' || x1 < o.x-1.2 || x0 > o.x+1.2)) continue;
+      obs.push({ t:'pond', x0, x1, x:(x0+x1)/2, duck: r()<0.5 }); break;
+    }
+  }
+  const coins=[]; const nc = r()<0.55 ? 1 + (r()<0.35?1:0) : 0;
+  for(let i=0;i<nc;i++) for(let k=0;k<6;k++){ const c={ x: tee + 1.5 + r()*(dist-2.5), y: 1.3 + r()*2.4, got:false };
+    if(!obs.some(o=>isTree(o) && treeHit(o,c.x,c.y))){ coins.push(c); break; } }
+  return { dist, wind, obs, coins };
+}
 function makeCourse(s){
   const r = mulberry32(s), holes=[];
   for(let h=1; h<=HOLES; h++){
-    const dist = +(5 + r()*(4 + h*1.4)).toFixed(1);           // ~5-21 m
-    const wind = +((r()*2-1)*(0.4 + h*0.3)).toFixed(1);
-    const obs = [];
-    const lane = (lo,hi) => -dist + lo + r()*Math.max(0.5, dist-lo-hi);
-    const wantTree = h>=2 && dist>=7 && r() < 0.35 + h*0.06;
-    const wantHoop = h>=3 && dist>=7 && r() < 0.25 + h*0.06;
-    if(wantTree){ const x = lane(2.5,3.5), cr = 0.8 + r()*0.5, cy = 1.5 + cr*0.5 + r()*0.6; obs.push({ t:'tree', x, cy, cr }); }
-    if(wantHoop){
-      let x = lane(2.2,2.2), tries=0;
-      while(obs.some(o=>Math.abs(o.x-x)<2.2) && tries++<8) x = lane(2.2,2.2);
-      if(!obs.some(o=>Math.abs(o.x-x)<2.2)) obs.push({ t:'hoop', x, cy: 1.3 + r()*1.4, hr: 0.55 + r()*0.2, bob: h>=7 ? 0.35+r()*0.35 : 0, ph: r()*6 });
-    }
-    const coins = []; const nc = r()<0.55 ? 1 + (r()<0.35?1:0) : 0;
-    for(let i=0;i<nc;i++) coins.push({ x: -dist + 1.5 + r()*(dist-2.5), y: 1.3 + r()*2.6, got:false });
-    holes.push({ dist, wind, obs, coins });
+    const dist = +(5 + r()*(4 + h*1.4)).toFixed(1);
+    let hole=null;
+    for(let tries=0; tries<12 && !hole; tries++){ const c = makeHole(r,h,dist); if(c.obs.length===0 || holeIsFair(c)) hole=c; }
+    if(!hole){ hole = makeHole(r,h,dist); hole.obs=[]; }
+    holes.push(hole);
   }
   return holes;
 }
-// expected strokes for a "simulated frolfer" (drives the percentile curve)
-function expectedTotal(c){ return c.reduce((s,h)=> s + 2.05 + Math.max(0,h.dist-5)/9 + Math.abs(h.wind)*0.08 + h.obs.reduce((a,o)=>a+(o.t==='tree'?0.3:0.45+(o.bob?0.2:0)),0), 0); }
+function expectedTotal(c){ return c.reduce((s,h)=> s + 2.05 + Math.max(0,h.dist-5)/9 + Math.abs(h.wind)*0.08 +
+  h.obs.reduce((a,o)=>a+(o.t==='hoop'?0.45+(o.bob?0.2:0):o.t==='pond'?0.3:0.3),0), 0); }
 
-// ================= state =================
-let mode, course, hole, strokes, scores, style, lieX, prevLie, wind, obs, coins, disc, state='idle', drag=null, particles=[], hotdog=false, flashT=0;
-let flags = {}, squirrel = null, pausedFrom = null, gen = 0; // gen invalidates pending timers on restart
+// ================= game state =================
+let mode, course, hole, strokes, scores, style, lieX, prevLie, wind, obs, coins, disc, state='idle', drag=null, particles=[], flashT=0, T=0;
+let squirrel=null, pausedFrom=null, gen=0, quipped=false, splashFx=null;
 const cam = { left:-11.5, ppm:60 };
 const later = (fn, ms) => { const g=gen; setTimeout(()=>{ if(g===gen) fn(); }, ms); };
 
 function newGame(m){
-  gen++; mode = m; squirrel=null; particles=[];
+  gen++; mode=m; squirrel=null; particles=[];
   seed = m==='champ' ? hashStr('frolfclub-champions-'+todayKey()) : (Math.random()*2**32)>>>0;
   course = makeCourse(seed); hole=1; scores=[]; style=0; setupHole();
 }
 function setupHole(){
-  const h = course[hole-1]; strokes=0; wind=h.wind;
+  const h=course[hole-1]; strokes=0; wind=h.wind;
   obs = h.obs.map(o=>({...o, passed:false})); coins = h.coins.map(c=>({...c}));
-  lieX = -h.dist; prevLie = lieX; resetDisc(); state='aim'; snapCam(); updateHud(); quip(pick(Q.start));
+  lieX=-h.dist; prevLie=lieX; resetDisc(); state='aim'; snapCam(); updateHud(); quip(pick(Q.start));
 }
-function resetDisc(){ disc = { x:lieX, y:1.0, vx:0, vy:0, spin:0, trail:[], treed:false }; }
+function resetDisc(){ disc = { x:lieX, y:TEE_Y, vx:0, vy:0, spin:0, trail:[], phase:'aim', treed:false, mandoMiss:false }; }
 function updateHud(){
   const rel = scores.reduce((s,v)=>s+v-PAR,0);
   $('hHole').textContent = (mode==='champ'?'★ ':'')+`Hole ${hole}/${HOLES}`;
@@ -179,24 +311,27 @@ function updateHud(){
   $('hScore').textContent = (rel===0?'E':(rel>0?'+'+rel:rel)) + (style?` · ${style} style`:'');
 }
 
-// ================= camera: re-frames every putt, so the basket grows as you get closer =================
+// ================= camera =================
 function targetCam(){
   const span = Math.max(4.5, Math.abs(lieX) + 1.4 + 1.8);
-  let maxH = 3.0; obs.forEach(o=>{ if(o.t==='tree' && o.x>lieX) maxH=Math.max(maxH,o.cy+o.cr+0.3); if(o.t==='hoop' && o.x>lieX) maxH=Math.max(maxH,o.cy+o.hr+0.6); });
+  let maxH = 3.0;
+  obs.forEach(o=>{ if((o.x??0) <= lieX) return;
+    if(o.t==='oak') maxH=Math.max(maxH,o.cy+o.cr+0.3); if(o.t==='pine') maxH=Math.max(maxH,o.top+0.3); if(o.t==='hoop') maxH=Math.max(maxH,o.cy+o.hr+0.6); });
   coins.forEach(c=>{ if(!c.got && c.x>lieX) maxH=Math.max(maxH,c.y+0.5); });
-  const ground = H*0.84, usableH = ground - (W<=640?110:78);
+  const ground=H*0.84, usableH = ground - (W<=640?110:78);
   const ppm = Math.min((W-24)/span, usableH/maxH, 160);
-  const visW = W/ppm;
-  const left = lieX - 1.4 - Math.max(0,(visW - span)/2);
+  const left = lieX - 1.4 - Math.max(0,(W/ppm - span)/2);
   return { left, ppm };
 }
 function snapCam(){ Object.assign(cam, targetCam()); }
 function view(){ const gy=H*0.84; return { ppm:cam.ppm, groundY:gy, sx:x=>(x-cam.left)*cam.ppm, sy:y=>gy-y*cam.ppm }; }
 
-// ================= input: same pull length = same power on every screen =================
+// ================= input =================
 const MAXPULL = () => Math.max(120, Math.min(210, Math.min(W,H)*0.55));
 cv.addEventListener('pointerdown', e => {
   ac();
+  const duck = obs && obs.find(o=>o.t==='pond' && o.duck);
+  if(duck){ const v=view(), dx=v.sx(duck.x0+(duck.x1-duck.x0)*(0.5+0.3*Math.sin(T*0.4))); if(Math.abs(e.clientX-dx)<22 && Math.abs(e.clientY-(v.groundY+4))<22){ quack(); quip(pick(["Quack.","The duck would like you to leave.","QUACK (that's 'nice putt' in duck)"])); return; } }
   if(state!=='aim'){ if(nearBasket(e)){ chains(0.6); quip(pick(["*jingle jingle*","Don't touch the chains, they're shy.","Free chain music, no putt required."])); } return; }
   drag = { x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY }; try{ cv.setPointerCapture(e.pointerId); }catch(_){}
 });
@@ -212,89 +347,73 @@ function dragVel(){
 }
 function throwDisc(vx,vy){
   rngPlay = mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(vx*1000) ^ Math.round(vy*977));
-  vx *= 1 + (rngPlay()-0.5)*0.03; vy += (rngPlay()-0.5)*0.15;
-  flags = {};
-  prevLie = lieX; disc.vx=vx; disc.vy=vy; disc.trail=[]; disc.treed=false; strokes++; state='fly'; noise(); updateHud();
+  const wb = DP().wob; vx *= 1 + (rngPlay()-0.5)*0.03*wb; vy += (rngPlay()-0.5)*0.15*wb;
+  quipped=false; prevLie=lieX;
+  Object.assign(disc, { vx, vy, trail:[], treed:false, mandoMiss:false, band:false, phase:'fly' });
+  strokes++; state='fly'; noise(); updateHud();
 }
 
-// ================= physics =================
-let T=0;
-function hoopY(o){ return o.cy + (o.bob ? Math.sin(T*1.6+o.ph)*o.bob : 0); }
+// ================= game-side effects =================
+const say = (arr, ms) => { if(!quipped){ quip(pick(arr), ms); quipped=true; } };
+const FX = {
+  rand: () => rngPlay(),
+  coin: c => { style+=100; coinSnd(); sparkle(c.x,c.y,'#e8c547'); updateHud(); },
+  hoop: o => { style+=50; const a=A(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } sparkle(o.x,hoopY(o,T),'#fff6dc'); updateHud(); if(!quipped) quip(pick(Q.hoop),1400); },
+  mando: () => { buzz(); quip(pick(Q.mando)); quipped=true; },
+  tree: (o,k) => { leaves(o); noise(0.4,2500,0.2); quipped=false;
+    say(o.t==='bush'?Q.bush : o.t==='pine'?Q.pine : k==='F'?Q.kickF : k==='B'?Q.kickB : Q.kickD); },
+  trunk: () => { clank(160); say(Q.trunk); },
+  land: d => { thud(); dust(d.x); },
+  bounce: (d,kind) => { clank(kind==='band'?700:kind==='pole'?300:450); if(kind==='band' && !d.band){ d.band=true; style+=50; updateHud(); } quip(pick(Q[kind])); quipped=true; },
+  spit: (d,sp) => { chains(Math.min(1.5,sp/8)); flashT=0.4; quip(pick(Q.spit)); quipped=true; },
+  made: (d,k) => { chains(k); flashT=0.4; state='in'; finishHole(false); },
+  rest: () => { state='wait'; settle(); },
+  splash: d => { state='wait'; splashSnd(); splashFx={x:d.x,t:0}; quip(pick(Q.pond)); quipped=true;
+    later(()=>{ strokes++; lieX=prevLie; nextPutt(); }, 1100); },
+};
 function step(dt){
   if(state==='paused') return;
-  T += dt;
-  const d=disc;
-  if(state==='in'){ d.vy-=G*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; d.vx*=0.9; if(d.y<B.trayBot+0.06){ d.y=B.trayBot+0.06; d.vy=0; d.vx=0; } return; }
-  if(state==='roll'){ d.x+=d.vx*dt; d.vx*=Math.pow(0.15,dt); d.spin+=d.vx*dt*3; if(Math.abs(d.vx)<0.15) settle(); return; }
-  if(state!=='fly') return;
-  const px=d.x, py=d.y;
-  d.vx += wind*0.12*dt; d.vy -= G*dt*0.82; d.vx *= Math.pow(0.97,dt);
-  d.x += d.vx*dt; d.y += d.vy*dt; d.spin += dt*20;
-  d.trail.push([d.x,d.y]); if(d.trail.length>40) d.trail.shift();
-  const cross = (X) => (px<X && d.x>=X) || (px>X && d.x<=X);
-  const yAt = (X) => py + (d.y-py)*((X-px)/((d.x-px)||1e-6));
-
-  coins.forEach(c=>{ if(!c.got && Math.hypot(d.x-c.x,d.y-c.y)<0.38){ c.got=true; style+=100; coinSnd(); sparkle(c.x,c.y,'#e8c547'); updateHud(); } });
-  for(const o of obs){
-    if(o.t==='hoop' && !o.passed && cross(o.x)){
-      const y=yAt(o.x), cy=hoopY(o);
-      if(Math.abs(y-cy) < o.hr-0.08){ o.passed=true; style+=50; chimeHoop(o); }
-      else if(!flags.mandoMiss){ flags.mandoMiss=true; buzz(); quip(pick(Q.mando)); flags.quipped=true; }
-    }
-    if(o.t==='tree' && !d.treed){
-      if(Math.hypot(d.x-o.x,d.y-o.cy) < o.cr){ d.treed=true; d.vx*=0.08; d.vy=Math.min(d.vy,0)-0.5; leaves(o); noise(0.4,2500,0.2); if(!flags.quipped){ quip(pick(Q.tree)); flags.quipped=true; } }
-      else if(d.y < o.cy-o.cr*0.5 && Math.abs(d.x-o.x)<0.18){ d.x = d.vx>0 ? o.x-0.19 : o.x+0.19; d.vx=-d.vx*0.3; clank(160); if(!flags.quipped){ quip(pick(Q.trunk)); flags.quipped=true; } }
-    }
-  }
-  if(d.vx>0 && cross(-B.chainHalf)){ const y=yAt(-B.chainHalf);
-    if(y>=B.trayTop && y<=B.chainTop) return hitChains();
-    if(y>B.chainTop && y<=B.bandTop) return bounce('band'); }
-  if(d.vx>0 && cross(-B.trayHalf)){ const y=yAt(-B.trayHalf); if(y>=B.trayBot && y<B.trayTop) return bounce('cage'); }
-  if(d.vy<0 && py>B.trayTop && d.y<=B.trayTop && Math.abs(d.x)<B.trayHalf-0.05) return drop();
-  if(d.y<B.trayBot && Math.abs(d.x)<0.16){ d.x = d.vx>0?-0.17:0.17; return bounce('pole'); }
-  if(d.vx<0 && cross(B.chainHalf)){ const y=yAt(B.chainHalf); if(y>=B.trayTop && y<=B.chainTop) return hitChains(); }
-  if(d.y<=0.04){ d.y=0.04; thud(); dust(d.x); d.vx*=0.35; state='roll'; if(Math.abs(d.vx)<0.2) settle(); }
-  if(d.x>60 || d.x<-80){ d.vx=0; d.x=Math.max(-40,Math.min(30,d.x)); state='roll'; settle(); }
-}
-function chimeHoop(o){ if(!muted){ const a=ac(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } } sparkle(o.x,hoopY(o),'#fff6dc'); if(!flags.quipped) quip(pick(Q.hoop),1400); }
-function hitChains(){
-  const d=disc, sp=Math.hypot(d.vx,d.vy), spitChance = sp<9 ? 0.02 : Math.min(0.85,(sp-9)*0.09);
-  chains(Math.min(1.5,sp/8)); flashT=0.4;
-  if(rngPlay()<spitChance){ d.vx=-d.vx*0.4; d.vy=1.5; d.x=-B.chainHalf-0.02; quip(pick(Q.spit)); flags.quipped=true; return; }
-  d.vx=Math.min(d.vx,1.2)*0.3; d.vy=0; d.x=-0.05; state='in'; finishHole(false);
-}
-function drop(){ chains(0.5); disc.vx*=0.2; disc.vy=0; state='in'; finishHole(false); }
-function bounce(kind){
-  const d=disc; clank(kind==='band'?700:kind==='pole'?300:450);
-  d.vx = -Math.abs(d.vx)*0.35*(d.x<0?1:-1); d.vy = Math.max(d.vy,0)*0.3+0.5;
-  if(kind==='band' && !flags.band){ flags.band=true; style+=50; updateHud(); }
-  quip(pick(Q[kind])); flags.quipped=true;
+  T+=dt;
+  if(!disc || (disc.phase!=='fly' && disc.phase!=='roll' && disc.phase!=='in')) return;
+  physStep(disc, dt, { wind, obs, coins, P:DP(), T }, FX);
+  if(disc.phase==='fly'){ disc.trail.push([disc.x,disc.y]); if(disc.trail.length>40) disc.trail.shift(); }
 }
 function settle(){
-  state='wait'; const d=disc;
+  const d=disc;
   later(()=>{
-    if(flags.mandoMiss){ strokes++; lieX=prevLie; return nextPutt(); } // penalty, replay from previous lie
+    if(d.mandoMiss){ strokes++; lieX=prevLie; return nextPutt(); }
     lieX = d.x;
     if(lieX < -TAPIN-0.8 && rngPlay() < 0.12) return runSquirrel();
-    if(!flags.quipped && performance.now()>quipLock-600) quip(pick(lieX<-0.4?Q.short:Q.long));
+    if(!quipped && performance.now()>quipLock-600) quip(pick(lieX<-0.4?Q.short:Q.long));
     afterLie();
   }, 600);
 }
+function relief(){
+  // free relief from trunks and bushes: step back toward the tee
+  for(const o of obs){
+    if(o.t==='oak' && Math.abs(lieX-o.x)<1.0){ lieX = o.x-1.2; return true; }
+    if(o.t==='pine' && Math.abs(lieX-o.x)<0.6){ lieX = o.x-0.8; return true; }
+    if(o.t==='bush' && Math.abs(lieX-o.x)<o.w+0.2){ lieX = o.x-o.w-0.4; return true; }
+  }
+  if(inPond(lieX,obs)){ const p=obs.find(o=>o.t==='pond' && lieX>o.x0 && lieX<o.x1); lieX=p.x0-0.4; return true; }
+  return false;
+}
 function afterLie(){
-  if(lieX>0){ lieX=-lieX; wind=-wind; obs=[]; coins=[]; } // comebacker: putt back from the far side, clear lane
-  if(Math.abs(lieX) < 0.5) lieX = -0.5;
+  if(lieX>0){ lieX=-lieX; wind=-wind; obs=[]; coins=[]; } // comebacker from the far side, clear lane
+  if(Math.abs(lieX) < 0.5) lieX=-0.5;
+  if(relief()) later(()=>quip(pick(Q.relief)),300);
   if(mercy()) return;
   if(Math.abs(lieX) <= TAPIN) return tapIn();
   nextPutt();
 }
 function mercy(){ if(strokes<8) return false; state='wait'; quip("Mercy rule. We'll call it an 8."); scores.push(8); updateHud(); later(nextHole,1400); return true; }
-function nextPutt(){ if(mercy()) return; obs.forEach(o=>{ if(o.x<=lieX) o.passed=true; }); resetDisc(); state='aim'; updateHud(); }
+function nextPutt(){ if(mercy()) return; obs.forEach(o=>{ if(o.t==='hoop' && o.x<=lieX) o.passed=true; }); resetDisc(); state='aim'; updateHud(); }
 function tapIn(){
   strokes++; state='in'; updateHud(); quip(pick(Q.tap),2000);
-  disc.trail=[]; disc.x=-0.05; disc.y=1.0; disc.vx=0; disc.vy=0; chains(0.5); finishHole(true);
+  Object.assign(disc,{ trail:[], x:-0.05, y:1.0, vx:0, vy:0, phase:'in' }); chains(0.5); finishHole(true);
 }
 function finishHole(tap){
-  if(!tap && flags.mandoMiss){ return later(()=>{ strokes++; lieX=prevLie; quip("Doesn't count, you skipped the mando. +1, re-putt."); nextPutt(); }, 900); }
+  if(!tap && disc.mandoMiss) return later(()=>{ strokes++; lieX=prevLie; quip("Doesn't count, you skipped the mando. +1, re-putt."); nextPutt(); }, 900);
   later(()=>{
     if(!tap){ if(strokes===1){ quip(pick(Q.ace),2600); style+=500; } else quip(pick(Q.make),2400); }
     confetti(); scores.push(strokes); updateHud(); later(nextHole, 1900);
@@ -307,46 +426,54 @@ function runSquirrel(){
   quip(pick(Q.squirrel), 2400);
 }
 
+// ================= champions streak =================
+function streakInfo(){ let s={last:null,n:0}; try{ s=JSON.parse(LS.get('frolf_putt_streak','{}'))||s; }catch(e){}
+  const alive = s.last===todayKey() || s.last===dayKey(-1); return { n: alive ? (s.n||0) : 0, playedToday: s.last===todayKey() }; }
+function bumpStreak(){ let s={}; try{ s=JSON.parse(LS.get('frolf_putt_streak','{}'))||{}; }catch(e){}
+  if(s.last===todayKey()) return s.n||1;
+  s.n = s.last===dayKey(-1) ? (s.n||0)+1 : 1; s.last=todayKey(); LS.set('frolf_putt_streak', JSON.stringify(s)); return s.n; }
+
 // ================= end of round =================
 function normCdf(z){ const t=1/(1+0.2316419*Math.abs(z)), d=0.3989423*Math.exp(-z*z/2); const p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274)))); return z>0?1-p:p; }
 function endGame(){
   state='over';
-  const tot = scores.reduce((s,v)=>s+v,0), rel = tot-HOLES*PAR;
-  const mu = expectedTotal(course), sd = 3.2, better = Math.max(0,Math.min(100,Math.round(100*(1-normCdf((tot+0.5-mu)/sd)))));
+  const tot=scores.reduce((s,v)=>s+v,0), rel=tot-HOLES*PAR;
+  const mu=expectedTotal(course), sd=3.2, better=Math.max(0,Math.min(100,Math.round(100*(1-normCdf((tot+0.5-mu)/sd)))));
   const title = rel<=-4?"Chain Wizard": rel<=-1?"Circle 1 Assassin": rel<=1?"Weekend Warrior": rel<=4?"Tree Magnet": rel<=8?"Professional Spit-Outer":"Bag Carrier Emeritus";
   const key = mode==='champ' ? 'frolf_putt_champ_'+todayKey() : 'frolf_putt_best_random';
-  let best=null, newBest=false; try{ best=+localStorage.getItem(key)||null; if(!best || tot<best){ localStorage.setItem(key,tot); newBest=true; best=tot; } }catch(e){}
+  let best=+LS.get(key,0)||null, newBest=false; if(!best || tot<best){ LS.set(key,tot); newBest=true; best=tot; }
+  const streak = mode==='champ' ? bumpStreak() : 0;
   const row=(lab,arr,sum)=>`<tr><th>${lab}</th>${arr.map(v=>`<td>${v}</td>`).join('')}<td><b>${sum}</b></td></tr>`;
   const relS = rel===0?'even':(rel>0?'+'+rel:rel);
-  $('card').innerHTML = `<h1>${title}<small>${mode==='champ'?'Champions Putt · '+todayKey():'Random 9'}</small></h1>
+  $('card').innerHTML = `<h1>${title}<small>${mode==='champ'?'Champions Putt · '+todayKey():'Random 9'} · ${DP().name}</small></h1>
     <p>${tot} putts (${relS}) · ${style} style points</p>
     <table>${row('Hole',[1,2,3,4,5,6,7,8,9],'Tot')}${row('Putts',scores,tot)}</table>
     <canvas id="dist"></canvas>
     <p>You beat <b>${better}%</b> of 10,000 simulated frolfers on this course.<br><span class="best">(We made them up. They wear jorts.)</span></p>
+    ${streak?`<div class="streak">🔥 ${streak}-day Champions streak${streak===1?' (come back tomorrow!)':''}</div>`:''}
     ${newBest?'<div class="stamp">Personal best!</div>':`<p class="best">Your best here: ${best}</p>`}
     <div class="row">
       <button class="big" id="again">Run it back</button>
       ${mode==='champ'?'<button class="big alt" id="share">Copy score</button>':'<button class="big alt" id="champ">Try Champions Putt</button>'}
     </div>
     <p class="best" style="margin-top:10px"><a href="#" id="toMenu" style="color:inherit">main menu</a> · <a href="/games/" style="color:inherit">more games</a></p>`;
-  showOverlay();
-  drawDist(mu, sd, tot);
+  showOverlay(); drawDist(mu, sd, tot);
   $('again').onclick = () => start(mode);
   if($('champ')) $('champ').onclick = () => start('champ');
   if($('share')) $('share').onclick = () => {
     const icons = scores.map(s=> s===1?'🎯': s===2?'⛓️': s===3?'🌳':'💀').join('');
-    const txt = `FrolfClub Champions Putt ${todayKey()}\n${tot} putts (${relS}) · beat ${better}% of fake frolfers\n${icons}\nfrolfclub.com/games/putt/`;
+    const txt = `FrolfClub Champions Putt ${todayKey()}\n${tot} putts (${relS}) · beat ${better}% of fake frolfers\n${icons}${streak>1?`\n🔥 ${streak}-day streak`:''}\nfrolfclub.com/games/putt/`;
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>{ $('share').textContent='Copied!'; }).catch(()=>{ prompt('Copy this:', txt); });
   };
   $('toMenu').onclick = e => { e.preventDefault(); showMenu(); };
 }
 function drawDist(mu, sd, tot){
-  const c=$('dist'), r=window.devicePixelRatio||1, w=c.clientWidth, h=90; c.width=w*r; c.height=h*r; const g=c.getContext('2d'); g.scale(r,r);
+  const c=$('dist'), r=window.devicePixelRatio||1, w=c.clientWidth, h=c.clientHeight||90; c.width=w*r; c.height=h*r; const g=c.getContext('2d'); g.scale(r,r);
   const lo=Math.floor(mu-3.2*sd), hi=Math.ceil(mu+3.2*sd), n=hi-lo+1, bw=w/n;
   const pdf=x=>Math.exp(-((x-mu)**2)/(2*sd*sd)); let mx=0; for(let x=lo;x<=hi;x++) mx=Math.max(mx,pdf(x));
-  const you = Math.min(hi,Math.max(lo,tot));
+  const you=Math.min(hi,Math.max(lo,tot));
   g.font='11px "Special Elite",monospace'; g.textAlign='center';
-  for(let i=0;i<n;i++){ const x=lo+i, bh=Math.max(2,(pdf(x)/mx)*(h-30)), me = x===you;
+  for(let i=0;i<n;i++){ const x=lo+i, bh=Math.max(2,(pdf(x)/mx)*(h-30)), me=x===you;
     g.fillStyle = me ? '#8a3a12' : (x<tot ? '#a89a78' : '#3a5a2e'); g.fillRect(i*bw+1, h-16-bh, bw-2, bh);
     if(me){ g.fillStyle='#1d1d1d'; g.fillText('you',i*bw+bw/2,h-20-bh); }
     if(x%2===0){ g.fillStyle='#5b4a30'; g.fillText(x,i*bw+bw/2,h-3); } }
@@ -355,57 +482,71 @@ function drawDist(mu, sd, tot){
 // ================= menus =================
 function showOverlay(){ $('overlay').classList.remove('hidden'); drag=null; }
 function hideOverlay(){ $('overlay').classList.add('hidden'); }
-function bests(){ let r='—', c='—'; try{ r=localStorage.getItem('frolf_putt_best_random')||'—'; c=localStorage.getItem('frolf_putt_champ_'+todayKey())||'—'; }catch(e){} return {r,c}; }
+function discPickerHTML(){
+  const unlocked = LS.get('frolf_putt_frank')==='1';
+  return `<div class="discs">${Object.entries(DISCS).filter(([k,d])=>!d.secret||unlocked).map(([k,d])=>
+    `<button class="disc${k===discKey?' on':''}" data-k="${k}"><i style="background:${d.color}"></i><b>${d.name}</b><small>${d.desc}</small></button>`).join('')}</div>`;
+}
+function wireDiscPicker(){ document.querySelectorAll('.disc').forEach(b=> b.onclick = () => { discKey=b.dataset.k; LS.set('frolf_putt_disc',discKey);
+  document.querySelectorAll('.disc').forEach(x=>x.classList.toggle('on', x.dataset.k===discKey)); }); }
 function showMenu(){
-  gen++; state='idle'; pausedFrom=null; const b=bests();
+  gen++; state='idle'; pausedFrom=null;
+  const bR=LS.get('frolf_putt_best_random','—'), bC=LS.get('frolf_putt_champ_'+todayKey(),'—'), st=streakInfo();
   $('card').innerHTML = `<h1>Chain Gang Putting Challenge<small>Est. 1983 · No glass bottles</small></h1>
-    <p>9 holes, par 2 each. Drag back like a slingshot and let go. Loft over the trees, go <i>through</i> the tire swings (they're mandos), grab the coins, and watch the wind.</p>
-    <p>Inside 2 m it's an automatic tap-in. You're welcome.</p>
+    <p>9 holes, par 2 each. Drag back like a slingshot and let go. Loft over oaks and bushes, punch under pines, go <i>through</i> the tire swings, stay out of the pond.</p>
+    <p class="best">Inside 2 m it's an automatic tap-in. You're welcome.</p>
+    <p style="margin:10px 0 4px"><b>Pick your putter:</b></p>
+    ${discPickerHTML()}
     <div class="modes">
-      <button class="big" id="mR">Random 9<small>new course every time · best ${b.r}</small></button>
-      <button class="big alt" id="mC">Champions Putt<small>today's course, same for everyone · best ${b.c}</small></button>
+      <button class="big" id="mR">Random 9<small>new course every time · best ${bR}</small></button>
+      <button class="big alt" id="mC">Champions Putt<small>today's course, same for everyone · best ${bC}</small></button>
     </div>
+    <p class="best">${st.n ? `🔥 Champions streak: ${st.n} day${st.n>1?'s':''}${st.playedToday?'':' · play today to keep it!'}` : 'Play Champions Putt every day to build a streak 🔥'}</p>
     <p class="rot">📱 Turn your phone sideways. This is a frolf game, not a TikTok.</p>`;
-  showOverlay();
+  showOverlay(); wireDiscPicker();
   $('mR').onclick = () => start('random');
   $('mC').onclick = () => start('champ');
 }
 function pauseMenu(){
   if(state==='idle' || state==='over') return showMenu();
   if(state==='paused') return resume();
-  pausedFrom = state; state='paused';
-  const other = mode==='champ' ? 'random' : 'champ', otherName = mode==='champ' ? 'Random 9' : "Champions Putt (today's course)";
+  pausedFrom=state; state='paused';
+  const other = mode==='champ' ? 'random' : 'champ', otherName = mode==='champ' ? 'Random 9' : "Champions Putt";
   $('card').innerHTML = `<h1>Timeout<small>${mode==='champ'?'Champions Putt':'Random 9'} · hole ${hole} of ${HOLES}</small></h1>
     <p>Go ahead, re-tie your tube socks.</p>
     <div class="stack">
       <button class="big alt" id="pResume">Resume</button>
       <button class="big" id="pRestart">Restart this round</button>
       <button class="big" id="pSwitch">Switch to ${otherName}</button>
+      <button class="big" id="pDisc">Change putter</button>
       <button class="big" id="pHow">How to play</button>
       <a class="big dark" href="/games/">Exit to Games</a>
     </div>`;
   showOverlay();
+  const back = () => { state=pausedFrom||'aim'; pausedFrom=null; pauseMenu(); };
   $('pResume').onclick = resume;
   $('pRestart').onclick = () => start(mode);
   $('pSwitch').onclick = () => start(other);
+  $('pDisc').onclick = () => { $('card').innerHTML = `<h1>Change putter</h1><p class="best">Takes effect on your next putt.</p>${discPickerHTML()}<div class="stack"><button class="big alt" id="pBack">Back</button></div>`; wireDiscPicker(); $('pBack').onclick=back; };
   $('pHow').onclick = () => { $('card').innerHTML = `<h1>How to play</h1>
-    <p><b>Putt:</b> press anywhere, drag back (away from the basket), let go. Longer pull = more power. The % and angle show while you aim.</p>
-    <p><b>Trees:</b> go over them or get tree'd. <b>Tire swings:</b> mandos, you must go through. Miss = +1 stroke and re-putt.</p>
-    <p><b>Coins & top band:</b> style points. <b>Inside 2 m:</b> automatic tap-in. <b>8 strokes:</b> mercy rule.</p>
-    <p><b>Champions Putt</b> is the same course for everyone today. Compare scores with friends.</p>
-    <p class="best">Psst: some words do things if you type them.</p>
-    <div class="stack"><button class="big alt" id="pBack">Back</button></div>`; $('pBack').onclick = () => { state=pausedFrom||'aim'; pausedFrom=null; pauseMenu(); }; };
+    <p><b>Putt:</b> press anywhere, drag back (away from the basket), let go. Longer pull = more power.</p>
+    <p><b>Oaks & bushes:</b> go over. <b>Pines:</b> go over or punch under the branches. Trees can kick you anywhere. Land next to a trunk and you get free relief.</p>
+    <p><b>Tire swings:</b> mandos, go through. <b>Ponds:</b> splash = +1 and re-putt. Both replay from where you were.</p>
+    <p><b>Coins, tire swings, top band, aces:</b> style points. <b>Inside 2 m:</b> tap-in. <b>8 strokes:</b> mercy rule.</p>
+    <p><b>Champions Putt</b> is the same course for everyone today. Play daily for a streak.</p>
+    <p class="best">Psst: some words (and one famous code) do things if you type them.</p>
+    <div class="stack"><button class="big alt" id="pBack">Back</button></div>`; $('pBack').onclick=back; };
 }
-function resume(){ if(state==='paused'){ state=pausedFrom||'aim'; } pausedFrom=null; hideOverlay(); }
+function resume(){ if(state==='paused') state=pausedFrom||'aim'; pausedFrom=null; hideOverlay(); }
 function start(m){ ac(); hideOverlay(); pausedFrom=null; newGame(m); }
 $('menuBtn').onclick = e => { e.stopPropagation(); ac(); pauseMenu(); };
-$('back').onclick = e => { if(state==='fly'||state==='aim'||state==='roll'){ if(!confirmLeave()) e.preventDefault(); } };
-function confirmLeave(){ return scores.length===0 || window.confirm('Leave mid-round? Your scorecard goes in the creek.'); }
+$('back').onclick = e => { if(state!=='idle' && state!=='over' && scores.length && !window.confirm('Leave mid-round? Your scorecard goes in the creek.')) e.preventDefault(); };
 
 // ================= particles =================
 function confetti(){ const v=view(); for(let i=0;i<90;i++) particles.push({x:v.sx(0),y:v.sy(1.1),vx:(Math.random()-0.5)*9,vy:-Math.random()*9-2,life:1.6,c:`hsl(${[10,45,95,190,330][i%5]},75%,55%)`,s:4+Math.random()*4}); }
 function dust(x){ const v=view(); for(let i=0;i<12;i++) particles.push({x:v.sx(x),y:v.groundY,vx:(Math.random()-0.5)*3,vy:-Math.random()*2,life:0.6,c:'rgba(110,80,45,.7)',s:3+Math.random()*3}); }
-function leaves(o){ const v=view(); for(let i=0;i<26;i++) particles.push({x:v.sx(o.x)+(Math.random()-0.5)*o.cr*v.ppm,y:v.sy(o.cy)+(Math.random()-0.5)*o.cr*v.ppm,vx:(Math.random()-0.5)*3,vy:-Math.random()*3,life:1.2,c:['#4f7a2e','#6b8f3a','#c9a26a'][i%3],s:3+Math.random()*4}); }
+function leaves(o){ const v=view(), cy = o.t==='oak'?o.cy : o.t==='pine'?(o.gap+o.top)/2 : o.h*0.5, rr = o.t==='oak'?o.cr : o.t==='pine'?o.w : o.w;
+  for(let i=0;i<26;i++) particles.push({x:v.sx(o.x)+(Math.random()-0.5)*rr*v.ppm,y:v.sy(cy)+(Math.random()-0.5)*rr*v.ppm,vx:(Math.random()-0.5)*3,vy:-Math.random()*3,life:1.2,c:['#4f7a2e','#6b8f3a','#c9a26a'][i%3],s:3+Math.random()*4}); }
 function sparkle(x,y,c){ const v=view(); for(let i=0;i<20;i++) particles.push({x:v.sx(x),y:v.sy(y),vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6-2,life:0.7,c,s:3+Math.random()*3}); }
 
 // ================= drawing =================
@@ -416,34 +557,50 @@ function draw(dt){
   const g=ctx.createLinearGradient(0,0,0,v.groundY); g.addColorStop(0,'#9cc3c0'); g.addColorStop(0.7,'#e9dcae'); g.addColorStop(1,'#f0c98a');
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   ctx.fillStyle='rgba(240,140,60,.55)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.22,Math.min(W,H)*0.09,0,7); ctx.fill();
-  clouds.forEach(c=>{ if(state!=='paused'){ c.x += (wind*0.00025 + 0.00002)*dt*60; } if(c.x>1.25)c.x=-0.25; if(c.x<-0.25)c.x=1.25;
+  clouds.forEach(c=>{ if(state!=='paused') c.x += (wind*0.00025 + 0.00002)*dt*60; if(c.x>1.25)c.x=-0.25; if(c.x<-0.25)c.x=1.25;
     ctx.fillStyle='rgba(255,250,235,.85)'; const x=c.x*W, y=c.y*H, s=c.s*34; ctx.beginPath(); ctx.arc(x,y,s,0,7); ctx.arc(x+s,y+5,s*0.8,0,7); ctx.arc(x-s,y+8,s*0.7,0,7); ctx.fill(); });
-  const par = -cam.left*cam.ppm*0.15;
-  ctx.fillStyle='#4a6a3a';
+  const par=-cam.left*cam.ppm*0.15; ctx.fillStyle='#4a6a3a';
   for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50); ctx.beginPath(); ctx.moveTo(x-30,v.groundY); ctx.lineTo(x,v.groundY-h-30); ctx.lineTo(x+30,v.groundY); ctx.fill(); }
   ctx.fillStyle='#6f8f3a'; ctx.fillRect(0,v.groundY,W,H-v.groundY);
   ctx.fillStyle='#5d7c30'; for(let x=((-cam.left*cam.ppm)%14+14)%14; x<W; x+=14) ctx.fillRect(x,v.groundY,2,5+((x*7)%4));
+  obs.forEach(o=> o.t==='pond' && drawPond(v,o));
   ctx.font='12px "Special Elite",monospace'; ctx.textAlign='center';
-  [2,5,10,15,20,25].forEach(m=>{
-    const x=v.sx(-m); if(x<-20 || x>W+20) return;
+  [2,5,10,15,20,25].forEach(m=>{ const x=v.sx(-m); if(x<-20||x>W+20) return;
     ctx.fillStyle = m===2?'#e8c547':(m===10?'#f0e8d0':'rgba(29,29,29,.55)'); ctx.fillRect(x-1,v.groundY+2,2,9);
-    ctx.fillStyle='rgba(29,29,29,.7)'; ctx.fillText(m===2?'tap-in':(m===10?'C1 · 10m':m+'m'),x,v.groundY+24);
-  });
+    ctx.fillStyle='rgba(29,29,29,.7)'; ctx.fillText(m===2?'tap-in':(m===10?'C1 · 10m':m+'m'),x,v.groundY+24); });
   ctx.fillStyle='rgba(232,197,71,.3)'; ctx.fillRect(v.sx(-TAPIN),v.groundY,TAPIN*v.ppm,6);
   ctx.fillStyle='#3a3a36'; ctx.fillRect(v.sx(lieX)-0.6*v.ppm, v.groundY-2, 0.9*v.ppm, 5);
-  obs.forEach(o=> o.t==='tree' && drawTree(v,o));
+  obs.forEach(o=>{ if(o.t==='oak') drawOak(v,o); else if(o.t==='pine') drawPine(v,o); });
   drawPlayer(v); drawBasket(v);
+  obs.forEach(o=> o.t==='bush' && drawBush(v,o));
   coins.forEach(c=>{ if(c.got) return; const x=v.sx(c.x), y=v.sy(c.y+Math.sin(T*3+c.x)*0.05), r=Math.max(6,0.16*v.ppm), sq=Math.abs(Math.cos(T*3+c.x));
     ctx.fillStyle='#e8c547'; ctx.strokeStyle='#7a5a32'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(x,y,r*sq+1,r,0,0,7); ctx.fill(); ctx.stroke();
     if(sq>0.5){ ctx.fillStyle='#7a5a32'; ctx.font=`${Math.round(r*1.2)}px "Permanent Marker",cursive`; ctx.textBaseline='middle'; ctx.fillText('$',x,y+1); ctx.textBaseline='alphabetic'; } });
   obs.forEach(o=> o.t==='hoop' && drawHoop(v,o));
   if(state==='aim' && drag){ const vel=dragVel(); if(vel) drawAim(v,vel); }
-  drawDisc(v);
+  if(!(splashFx && splashFx.t<1.1)) drawDisc(v);
+  if(splashFx){ splashFx.t+=dt; drawSplash(v); if(splashFx.t>1.2) splashFx=null; }
   if(squirrel) drawSquirrel(v, state==='paused'?0:dt);
   particles = particles.filter(p=>{ p.life-=dt; p.vy+=12*dt; p.x+=p.vx*dt*38; p.y+=p.vy*dt*38; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.s,p.s); return p.life>0; });
   if(flashT>0) flashT-=dt;
 }
-function drawTree(v,o){
+function drawPond(v,o){
+  const x0=v.sx(o.x0), x1=v.sx(o.x1), y=v.groundY, d=Math.max(8,0.18*v.ppm);
+  ctx.fillStyle='#5f8fa0'; ctx.beginPath(); ctx.moveTo(x0-4,y); ctx.quadraticCurveTo((x0+x1)/2,y+d*2.2,x1+4,y); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#4b7788'; ctx.fillRect(x0-4,y-1,x1-x0+8,3);
+  ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=1.5;
+  for(let i=0;i<3;i++){ const xx=x0+(x1-x0)*((i+0.5)/3)+Math.sin(T*1.5+i)*4; ctx.beginPath(); ctx.moveTo(xx-6,y+4+i%2*3); ctx.lineTo(xx+6,y+4+i%2*3); ctx.stroke(); }
+  // reeds
+  ctx.strokeStyle='#4a6a3a'; ctx.lineWidth=2; [x0-6,x0-2,x1+3,x1+7].forEach((rx,i)=>{ ctx.beginPath(); ctx.moveTo(rx,y); ctx.lineTo(rx+(i%2?2:-2),y-10-(i*3)%8); ctx.stroke(); });
+  if(o.duck){ const dx=o.x0+(o.x1-o.x0)*(0.5+0.3*Math.sin(T*0.4)), px=v.sx(dx), dir=Math.cos(T*0.4)>0?1:-1;
+    ctx.save(); ctx.translate(px,y+1); ctx.scale(dir,1); ctx.fillStyle='#f4ead0'; ctx.beginPath(); ctx.ellipse(0,-5,9,5,0,0,7); ctx.fill();
+    ctx.beginPath(); ctx.arc(7,-11,4,0,7); ctx.fill(); ctx.fillStyle='#e8a33d'; ctx.fillRect(10,-11,5,2); ctx.fillStyle='#1d1d1d'; ctx.fillRect(8,-13,1.5,1.5); ctx.restore(); }
+  if(Math.abs(o.x-lieX) < 30){ ctx.fillStyle='#2b4a5a'; ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('NO SWIMMING',(x0+x1)/2,y+d*2.2+14); }
+}
+function drawSplash(v){ const s=splashFx, x=v.sx(s.x), y=v.groundY; ctx.strokeStyle=`rgba(255,255,255,${1-s.t})`; ctx.lineWidth=2;
+  for(let i=1;i<=3;i++){ ctx.beginPath(); ctx.ellipse(x,y+3,s.t*30*i,s.t*6*i,0,0,7); ctx.stroke(); }
+  ctx.fillStyle=`rgba(180,215,230,${1-s.t})`; for(let i=-3;i<=3;i++){ ctx.fillRect(x+i*5, y-Math.sin(Math.min(1,s.t*2)*Math.PI)*(25-Math.abs(i)*5), 3, 3); } }
+function drawOak(v,o){
   const x=v.sx(o.x), p=v.ppm, top=v.sy(o.cy);
   ctx.fillStyle='#5e3a1c'; ctx.fillRect(x-0.14*p, top, 0.28*p, v.groundY-top);
   ctx.strokeStyle='#3d2412'; ctx.lineWidth=1; ctx.strokeRect(x-0.14*p, top, 0.28*p, v.groundY-top);
@@ -452,8 +609,26 @@ function drawTree(v,o){
   ctx.fillStyle='#3f6b35'; blobs.slice(0,4).forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*o.cr*p-3, top+b[1]*o.cr*p-4, b[2]*o.cr*p*0.55, 0, 7); ctx.fill(); });
   ctx.fillStyle='#3fa7c9'; ctx.beginPath(); ctx.ellipse(x+o.cr*p*0.4, top-o.cr*p*0.2, 0.1*p, 0.04*p, 0.4, 0, 7); ctx.fill(); // someone else's disc, forever
 }
+function drawPine(v,o){
+  const x=v.sx(o.x), p=v.ppm, gy=v.groundY;
+  // trunk sits beside the fairway (drawn faded): you can punch under the branches
+  ctx.fillStyle='rgba(94,58,28,.55)'; ctx.fillRect(x-0.08*p, v.sy(o.gap+0.3), 0.16*p, gy-v.sy(o.gap+0.3));
+  const tiers=3;
+  for(let i=0;i<tiers;i++){
+    const b=o.gap+(o.top-o.gap)*(i/tiers)*0.85, tp=o.top-(o.top-o.gap)*(0.25*(tiers-1-i)/tiers), hw=o.w*(o.top-b)/(o.top-o.gap);
+    ctx.fillStyle = i%2 ? '#2a5230' : '#24472a';
+    ctx.beginPath(); ctx.moveTo(x-hw*p, v.sy(b)); ctx.lineTo(x, v.sy(tp)); ctx.lineTo(x+hw*p, v.sy(b)); ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle='rgba(29,29,29,.6)'; ctx.font='11px "Special Elite",monospace'; ctx.textAlign='center'; ctx.fillText('↓ gap ↓', x, v.sy(o.gap)+14);
+}
+function drawBush(v,o){
+  const x=v.sx(o.x), p=v.ppm, gy=v.groundY, w=o.w*p, h=o.h*p;
+  ctx.fillStyle='#3a6a30';
+  [[0,0.45,1],[-0.5,0.3,0.6],[0.5,0.32,0.62],[-0.2,0.7,0.55],[0.25,0.68,0.55]].forEach(b=>{ ctx.beginPath(); ctx.ellipse(x+b[0]*w, gy-b[1]*h, w*b[2]*0.75, h*b[2]*0.6, 0, 0, 7); ctx.fill(); });
+  ctx.fillStyle='#c0392b'; [[-0.3,0.5],[0.2,0.7],[0.45,0.35]].forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*w, gy-b[1]*h, Math.max(2,0.03*p), 0, 7); ctx.fill(); });
+}
 function drawHoop(v,o){
-  const x=v.sx(o.x), y=v.sy(hoopY(o)), r=o.hr*v.ppm;
+  const x=v.sx(o.x), y=v.sy(hoopY(o,T)), r=o.hr*v.ppm;
   ctx.strokeStyle='#8a7a58'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,y-r); ctx.stroke();
   ctx.lineWidth=Math.max(5,0.14*v.ppm); ctx.strokeStyle= o.passed ? '#3a5a2e' : '#1d1d1d';
   ctx.beginPath(); ctx.ellipse(x,y,r*0.32,r,0,0,7); ctx.stroke();
@@ -497,25 +672,26 @@ function drawBasket(v){
   ctx.restore();
 }
 function drawDisc(v){
-  const d=disc; if(!d) return; const x=v.sx(d.x), y=v.sy(d.y), r=Math.max(7,0.11*v.ppm);
+  const d=disc; if(!d) return; const P=DP(), x=v.sx(d.x), y=v.sy(d.y), r=Math.max(7,0.11*v.ppm);
   ctx.strokeStyle='rgba(138,58,18,.35)'; ctx.lineWidth=3; ctx.beginPath();
   d.trail.forEach((t,i)=>{ const px=v.sx(t[0]), py=v.sy(t[1]); i?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.stroke();
   ctx.save(); ctx.translate(x,y);
-  if(hotdog){
-    ctx.rotate(Math.sin(d.spin)*0.3);
+  if(P.hotdog){
+    ctx.rotate(Math.sin(d.spin||0)*0.3);
     ctx.fillStyle='#e8b36a'; ctx.beginPath(); ctx.ellipse(0,0,r*1.6,r*0.7,0,0,7); ctx.fill();
     ctx.fillStyle='#b23a2a'; ctx.beginPath(); ctx.ellipse(0,-1,r*1.8,r*0.35,0,0,7); ctx.fill();
     ctx.strokeStyle='#e8c547'; ctx.lineWidth=2; ctx.beginPath(); for(let i=-3;i<=3;i++) ctx.lineTo(i*r*0.45,-1+(i%2?3:-3)); ctx.stroke();
   } else {
-    ctx.fillStyle='#e05a9a'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5;
-    ctx.beginPath(); ctx.ellipse(0,0,r,r*0.38,Math.sin(d.spin)*0.15,0,7); ctx.fill(); ctx.stroke();
-    ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(-r*0.3,-r*0.08,r*0.35,r*0.1,0,0,7); ctx.fill();
+    const rr = discKey==='brick' ? r*1.05 : r, th = discKey==='brick' ? 0.5 : discKey==='floaty' ? 0.28 : 0.38;
+    ctx.fillStyle=P.color; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.ellipse(0,0,rr,rr*th,Math.sin(d.spin||0)*0.15,0,7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(-rr*0.3,-rr*0.08,rr*0.35,rr*0.1,0,0,7); ctx.fill();
   }
   ctx.restore();
 }
 function drawAim(v,vel){
-  let x=disc.x, y=disc.y, vx=vel.vx, vy=vel.vy; ctx.fillStyle='rgba(29,29,29,.55)';
-  for(let i=0;i<16;i++){ const dt=0.016; vx+=wind*0.12*dt; vy-=G*dt*0.82; x+=vx*dt; y+=vy*dt; if(i%3===0){ ctx.beginPath(); ctx.arc(v.sx(x),v.sy(y),3,0,7); ctx.fill(); } }
+  const P=DP(); let x=disc.x, y=disc.y, vx=vel.vx, vy=vel.vy; ctx.fillStyle='rgba(29,29,29,.55)';
+  for(let i=0;i<16;i++){ const dt=0.016; vx+=wind*0.12*P.wind*dt; vy-=G*dt*P.grav; vx*=Math.pow(P.drag,dt); x+=vx*dt; y+=vy*dt; if(i%3===0){ ctx.beginPath(); ctx.arc(v.sx(x),v.sy(y),3,0,7); ctx.fill(); } }
   const w=130, h=12, mx=Math.max(6, Math.min(W-w-6, v.sx(lieX)-w/2)), my=Math.min(H-44, v.groundY+34);
   ctx.fillStyle='#efe6cc'; ctx.fillRect(mx,my,w,h); ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5; ctx.strokeRect(mx,my,w,h);
   ctx.fillStyle = vel.p>0.75?'#8a3a12':vel.p>0.45?'#e8c547':'#3a5a2e'; ctx.fillRect(mx+2,my+2,(w-4)*vel.p,h-4);
@@ -546,20 +722,27 @@ let kbuf=[], typed='';
 addEventListener('keydown', e=>{
   if(e.key==='Escape'){ if(!$('overlay').classList.contains('hidden') && state==='paused') resume(); else pauseMenu(); return; }
   kbuf.push(e.key); kbuf=kbuf.slice(-10);
-  if(kbuf.join()===konami.join()){ hotdog=!hotdog; quip(hotdog?"🌭 HOT DOG MODE. Flies about how you'd expect.":"Back to plastic. Coward."); }
+  if(kbuf.join()===konami.join()){
+    LS.set('frolf_putt_frank','1');
+    if(discKey==='frank'){ discKey='grandpa'; quip("Back to plastic. Coward."); } else { discKey='frank'; quip("🌭 Ballpark Frank unlocked! Flies about how you'd expect."); }
+    LS.set('frolf_putt_disc',discKey); if(state==='idle') showMenu();
+  }
   typed=(typed+(e.key.length===1?e.key.toLowerCase():'')).slice(-12);
   if(typed.endsWith('chains')){ chains(2); flashT=1; quip("You said the magic word."); }
   if(typed.endsWith('wind') && state==='aim'){ wind=0; updateHud(); quip("The wind has been asked to leave. (It'll be back next hole.)"); }
   if(typed.endsWith('rad')){ synth(); quip("TOTALLY RADICAL. ✌️"); }
   if(typed.endsWith('squirrel') && state==='aim' && lieX < -3){ runSquirrel(); }
+  if(typed.endsWith('quack')){ quack(); quip("🦆"); }
 });
 
 // idle scene behind the menu
 mode='random'; course=makeCourse(12345); hole=1; scores=[]; style=0; wind=0; obs=[]; coins=[]; lieX=-9; resetDisc(); snapCam();
 showMenu();
 requestAnimationFrame(loop);
-window.__putt = { get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind}; }, start, pauseMenu, throwDisc:(vx,vy)=>throwDisc(vx,vy) };
+window.__putt = { get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind, discKey}; }, start, pauseMenu,
+  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, holeIsFair, simShot, makeCourse };
 })();
+
 </script>
 </body>
 </html>
