@@ -30,11 +30,10 @@
       ["/interactive/hall-of-fame/", "Hall of Fame"],
     ],
   };
-  const TICKER = [
-    "NEW: Guess the Course · Daily Course Check",
-    "Chain Gang Putting",
-    "More games and tools coming soon",
-  ].join("   ✦   ");
+  const C = window.SITE_COPY || {};
+  const TICKER = (C.ticker || []).join("   ✦   ");
+  const DOD = C.discOfTheDay || [];
+  const dod = DOD.length ? DOD[Math.floor(Date.now() / 86400000) % DOD.length] : null;
 
   const section = document.body.dataset.section || "home";
   const qp = new URLSearchParams(location.search);
@@ -94,7 +93,7 @@
       </g>
     </svg>
     <a class="title" href="/" id="logo">FROLFCLUB.COM</a>
-    <div class="sub">Disc golf games, tools &amp; quizzes</div>
+    <div class="sub">${C.tagline || ""}</div>${C.est ? `<div class="est">${C.est}</div>` : ""}
   </div>`;
 
   const banner70 = `
@@ -112,7 +111,7 @@
       <text x="850" y="40" text-anchor="middle" font-family="Georgia" font-weight="bold" font-size="11" fill="#3b2414">POLE HOLE</text>
     </svg>
     <a class="title" href="/" id="logo">frolfclub.com</a>
-    <div class="sub" style="color:#3b2414;text-shadow:none">Disc golf games, tools &amp; quizzes</div>
+    <div class="sub" style="color:#3b2414;text-shadow:none">${C.tagline || ""}</div>${C.est ? `<div class="est">${C.est}</div>` : ""}
   </div>`;
 
   const banner90 = `
@@ -136,7 +135,7 @@
       </g>
     </svg>
     <a class="title" href="/" id="logo">FROLFCLUB.COM</a>
-    <div class="sub">Disc golf games, tools &amp; quizzes</div>
+    <div class="sub">${C.tagline || ""}</div>${C.est ? `<div class="est">${C.est}</div>` : ""}
   </div>`;
   const bannerPark = `
   <div id="banner" style="border-bottom:4px solid #5e3a1c">
@@ -163,6 +162,7 @@
         <animateMotion dur="5s" repeatCount="indefinite" keyPoints="0;1;1" keyTimes="0;.55;1" calcMode="linear" path="M471 136 C 520 60, 640 30, 760 40 S 900 90, 958 52"/>
         <animate attributeName="ry" values="3.5;1.5;3.5" dur=".35s" repeatCount="indefinite"/></ellipse></g>
       <path d="M440 100 L 520 70 L 540 10" fill="none" stroke="#c0392b" stroke-width="2.5" stroke-dasharray="8 5"/>
+      <text x="520" y="30" font-family="Permanent Marker, cursive" font-size="12" fill="#222" opacity=".5" transform="rotate(4 520 30)">dave was here</text>
       <rect width="1000" height="150" filter="url(#dirt)" opacity=".3"/>
       <rect x="0" y="0" width="455" height="150" fill="url(#pw)"/>
       <rect x="0" y="0" width="455" height="150" filter="url(#dirt)" opacity=".45"/>
@@ -170,7 +170,8 @@
       <circle cx="26" cy="26" r="4" fill="#3d2412"/><circle cx="429" cy="26" r="4" fill="#3d2412"/><circle cx="26" cy="124" r="4" fill="#3d2412"/><circle cx="429" cy="124" r="4" fill="#3d2412"/>
     </svg>
     <a class="title" href="/" id="logo" style="font:42px 'Permanent Marker',cursive;letter-spacing:1px;background:none;color:#efe4c8;-webkit-text-stroke:0;filter:url(#rough);transform:rotate(-2deg);opacity:.92;left:34px;top:30px">FROLFCLUB.COM</a>
-    <div class="sub" style="color:#efe4c8;font-family:'Special Elite',monospace;left:36px;top:92px;text-shadow:1px 1px 0 #3d2412">Disc golf games, tools &amp; quizzes</div>
+    <div class="sub" style="color:#efe4c8;font-family:'Special Elite',monospace;left:36px;top:92px;text-shadow:1px 1px 0 #3d2412">${C.tagline || ""}</div>${C.est ? `<div class="est" style="color:#efe4c8;font-family:'Special Elite',monospace;left:36px;top:112px;letter-spacing:2px">${C.est.toUpperCase()}</div>` : ""}
+    ${C.sticker ? `<div class="sticker">${C.sticker[0]}<br><small>${C.sticker[1]}</small></div>` : ""}
   </div>`;
   const banner = { "70s": banner70, "90s": banner90, park: bannerPark }[theme] || banner80;
 
@@ -187,13 +188,14 @@
       <li><a href="/games/guess-the-course/">Guess the Course</a></li>
       <li><a href="/games/putt/">Chain Gang Putting</a></li>
     </ul></div></div>
+    ${dod ? `<div class="box"><h3>Disc of the Day</h3><div class="in"><b class="dod">${dod[0]}</b><br><small>${dod[1]}</small></div></div>` : ""}
     <div class="box"><h3>Daily Course Check</h3><div class="in">
       Same 10 courses for everyone today. <a href="/games/guess-the-course/">Play it</a> and compare scores with friends.</div></div>`;
 
   const footer = `
     <div id="footer">
       <a href="/">Home</a>|<a href="/games/">Games</a>|<a href="/tools/">Tools</a>|<a href="/quizzes/">Quizzes</a>|<a href="/interactive/">Interactive</a>|<a href="/world/">Frolf World</a><br><br>
-      © ${new Date().getFullYear()} FrolfClub.com
+      © ${new Date().getFullYear()} FrolfClub.com${C.footer ? " · " + C.footer : ""}
     </div>`;
 
   const wrap = document.createElement("div");

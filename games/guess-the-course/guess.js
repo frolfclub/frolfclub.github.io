@@ -38,12 +38,13 @@
   }
 
   function quip(mi) {
-    if (mi < 15) return "🎯 Ace!";
-    if (mi < 75) return "Parked it.";
-    if (mi < 250) return "Circle 2.";
-    if (mi < 600) return "Close.";
-    if (mi < 1500) return "Right continent, wrong region.";
-    return "Way off.";
+    if (mi < 15) return "🎯 ACE! Were you there?";
+    if (mi < 75) return "Parked it. Tap-in birdie.";
+    if (mi < 250) return "Circle 2. Solid par.";
+    if (mi < 600) return "Scramble par.";
+    if (mi < 1500) return "Bogey. Right continent, wrong region.";
+    if (mi < 3000) return "OB. Re-tee.";
+    return "That one's in the ocean.";
   }
 
   function start(m) {
@@ -116,7 +117,7 @@
     $("result").innerHTML = `<b style="font-size:15px;color:var(--yellow)">${quip(mi)}</b><br>
       <b>${c[0]}</b> is in ${c[1]}, ${c[2]}. Home of the <i>${c[3]}</i> (${c[4]}).<br>
       You were <b>${Math.round(mi).toLocaleString()} miles</b> off in <b>${secs.toFixed(1)}s</b>.
-      ${base} distance pts × ${Math.round(mult * 100)}% speed${tabbed ? " × 50% 🕵️ (left the page)" : ""} = <b>+${pts}</b>`;
+      ${base} distance pts × ${Math.round(mult * 100)}% speed${tabbed ? " × 50% 🕵️ (left the page. Googling?)" : ""} = <b>+${pts}</b>`;
     if (mi < 15) window.Frolf && Frolf.discRain(30);
     $("next").disabled = false;
   });
@@ -139,8 +140,8 @@
     // 10,000 simulated players for the percentile and histogram.
     const mu = 3800, sd = 1400;
     const better = Math.max(0, Math.min(100, Math.round(100 * normCdf((score - mu) / sd))));
-    const title = score > 8500 ? "Tour Expert" : score > 6500 ? "Tour Regular" :
-      score > 4500 ? "Casual Fan" : score > 2500 ? "Rookie" : "Beginner";
+    const title = score > 8500 ? "Certified Tour Nerd" : score > 6500 ? "Touring Pro" :
+      score > 4500 ? "Weekend Warrior" : score > 2500 ? "Lost in the Rough" : "Needs a Map";
     const key = mode === "daily" ? "fc_guess_daily_" + todayKey() : "fc_guess_best_random";
     let best = null, newBest = false;
     try { best = +localStorage.getItem(key) || null; if (!best || score > best) { localStorage.setItem(key, score); best = score; newBest = true; } } catch (e) {}
@@ -157,7 +158,7 @@
         ${results.map((r, i) => `<tr><td>${icon(r.mi)} ${i + 1}</td><td>${r.name}</td><td>${r.where}</td><td>${r.mi === null ? "—" : Math.round(r.mi).toLocaleString()}</td><td>${r.secs.toFixed(1)}s${r.tabbed ? " 🕵️" : ""}</td><td>${r.pts}</td></tr>`).join("")}
         <tr><th colspan="5" style="text-align:right">TOTAL · avg ${avgSecs.toFixed(1)}s per course${googled ? ` · left the page ${googled}x` : ""}</th><th>${score.toLocaleString()}</th></tr></table>
       <canvas id="dist" style="width:100%;height:100px;margin-top:10px"></canvas>
-            <p>You beat <b>${better}%</b> of 10,000 simulated frolfers.<br><small>(Simulated players, not real scores.)</small></p>
+            <p>You beat <b>${better}%</b> of 10,000 simulated frolfers.<br><small>(Simulated players. They wear jorts.)</small></p>
       ${newBest ? '<p class="stamp">PERSONAL BEST!</p>' : `<p><small>Your best ${mode === "daily" ? "today" : "in Random 10"}: ${(+best).toLocaleString()}</small></p>`}
       <p style="text-align:center">
         <button class="btn" id="again">Run it back</button>
