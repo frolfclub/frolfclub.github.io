@@ -62,8 +62,8 @@
   #dist { width:100%; height:90px; display:block; margin:6px 0 2px; }
   .stamp { display:inline-block; border:3px solid var(--rust); color:var(--rust); font:16px "Permanent Marker",cursive; padding:2px 10px; transform:rotate(-4deg); margin:4px 0; }
   .discs { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:6px; margin:4px 0 6px; }
-  .disc { font:inherit; text-align:left; background:var(--grain), #f6efd9; border:1px dashed #8a7a58; padding:6px 8px; cursor:pointer; color:var(--ink); }
-  .disc.on { border:2px solid var(--rust); background:var(--grain), #fff6dc; box-shadow:2px 2px 0 rgba(0,0,0,.35); }
+  .disc, .glowbtn { font:inherit; text-align:left; background:var(--grain), #f6efd9; border:1px dashed #8a7a58; padding:6px 8px; cursor:pointer; color:var(--ink); }
+  .disc.on, .glowbtn.on { border:2px solid var(--rust); background:var(--grain), #fff6dc; box-shadow:2px 2px 0 rgba(0,0,0,.35); }
   .disc i { display:inline-block; width:22px; height:9px; border-radius:50%; border:1px solid #1d1d1d; vertical-align:middle; margin-right:5px; }
   .disc b { font:14px "Permanent Marker",cursive; } .disc small { display:block; font-size:11px; color:#5b4a30; margin-top:2px; }
   .streak { display:inline-block; background:#1d1d1d; color:var(--mustard); padding:3px 10px; margin:4px 0; font-size:14px; transform:rotate(-1deg); }
@@ -165,25 +165,36 @@ function quip(t, ms=2200){ const q=$('quip'); q.textContent=t; q.classList.add('
 // ================= world constants =================
 const HOLES=9, PAR=2, G=9.8, TAPIN=2.0, TEE_Y=1.0;
 const B = { trayTop:0.75, trayBot:0.55, trayHalf:0.33, chainTop:1.32, chainHalf:0.22, bandTop:1.42, bandHalf:0.30 };
+const GRANNY_H=1.55, GRANNY_HW=0.25;
 const isTree = o => o.t==='oak' || o.t==='pine' || o.t==='bush';
 function inPond(x, obs){ return obs.some(o=>o.t==='pond' && x>o.x0 && x<o.x1); }
 function hoopY(o,T){ return o.cy + (o.bob ? Math.sin(T*1.6+o.ph)*o.bob : 0); }
-function treeHit(o,x,y){
+function treeHit(o,x,y){ // y is height above the ground at the tree
   if(o.t==='oak') return Math.hypot(x-o.x,y-o.cy) < o.cr;
   if(o.t==='bush'){ const dx=(x-o.x)/o.w, dy=y/o.h; return dx*dx+dy*dy < 1; }
   if(o.t==='pine'){ if(y<o.gap || y>o.top) return false; return Math.abs(x-o.x) < o.w*(o.top-y)/(o.top-o.gap); }
   return false;
 }
+// terrain: a sum of smooth hills (an elevated basket is a hill centred on the basket)
+function groundAt(t,x){ if(!t) return 0; let g=0; for(const k of t.hills){ const u=(x-k.c)/k.w; g+=k.a*Math.exp(-u*u); } return g; }
+function slopeAt(t,x){ return (groundAt(t,x+0.05)-groundAt(t,x-0.05))/0.1; }
+// granny walks back and forth at a fixed pace
+function grannyX(gr,T){ const L=gr.x1-gr.x0, p=((T*gr.sp+gr.ph)%(2*L)+2*L)%(2*L); return gr.x0 + (p<L?p:2*L-p); }
+function grannyDir(gr,T){ const L=gr.x1-gr.x0, p=((T*gr.sp+gr.ph)%(2*L)+2*L)%(2*L); return p<L?1:-1; }
 
 // ================= physics (shared by the game and the hole checker) =================
-// d: {x,y,vx,vy,phase,treed,mandoMiss,band}; env: {wind, obs, coins, P(disc), T}; fx: callbacks
+// d: {x,y,vx,vy,phase,...}; env: {wind, obs, coins, P(disc), T, terr, granny}; fx: callbacks
 function physStep(d, dt, env, fx){
-  const P=env.P;
-  if(d.phase==='in'){ d.vy-=G*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; d.vx*=0.9; if(d.y<B.trayBot+0.06){ d.y=B.trayBot+0.06; d.vy=0; d.vx=0; } return; }
+  const P=env.P, t=env.terr, bz=t?t.bz:0;
+  const K = { trayTop:B.trayTop+bz, trayBot:B.trayBot+bz, chainTop:B.chainTop+bz, bandTop:B.bandTop+bz };
+  if(d.phase==='in'){ d.vy-=G*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; d.vx*=0.9; if(d.y<K.trayBot+0.06){ d.y=K.trayBot+0.06; d.vy=0; d.vx=0; } return; }
   if(d.phase==='roll'){
-    d.x+=d.vx*dt; d.vx*=Math.pow(0.15,dt); d.spin=(d.spin||0)+d.vx*dt*3;
+    const s=slopeAt(t,d.x);
+    d.vx += -G*0.5*s/Math.sqrt(1+s*s)*dt; d.vx -= Math.sign(d.vx)*Math.min(Math.abs(d.vx), 2.2*dt); d.vx*=Math.pow(0.35,dt); // grass friction: stops on gentle slopes
+    d.x+=d.vx*dt; d.y=groundAt(t,d.x)+0.04; d.spin=(d.spin||0)+d.vx*dt*3; d.rollT=(d.rollT||0)+dt;
     if(inPond(d.x,env.obs)){ d.phase='splash'; return fx.splash(d); }
-    if(Math.abs(d.vx)<0.15){ d.phase='rest'; fx.rest(d); } return;
+    if(Math.abs(d.x)<0.3 && bz>0.2){ d.vx=-Math.sign(d.x||1)*Math.abs(d.vx)*0.3; d.x=Math.sign(d.x||-1)*0.3; } // pole base on a mound
+    if((Math.abs(d.vx)<0.2 && Math.abs(s)<0.4) || d.rollT>8 || d.x>40 || d.x<-60){ d.phase='rest'; fx.rest(d); } return;
   }
   if(d.phase!=='fly') return;
   const px=d.x, py=d.y;
@@ -193,48 +204,60 @@ function physStep(d, dt, env, fx){
   const yAt = X => py + (d.y-py)*((X-px)/((d.x-px)||1e-6));
   if(env.coins) env.coins.forEach(c=>{ if(!c.got && Math.hypot(d.x-c.x,d.y-c.y)<0.38){ c.got=true; fx.coin(c); } });
   for(const o of env.obs){
+    const gy=o.gy||0;
     if(o.t==='hoop' && !o.passed && cross(o.x)){
       const y=yAt(o.x);
-      if(Math.abs(y-hoopY(o,env.T)) < o.hr-0.08){ o.passed=true; fx.hoop(o); }
+      if(Math.abs(y-gy-hoopY(o,env.T)) < o.hr-0.08){ o.passed=true; fx.hoop(o); }
       else if(!d.mandoMiss){ d.mandoMiss=true; fx.mando(o); }
     }
-    if(isTree(o) && !d.treed && treeHit(o,d.x,d.y)){
+    if(isTree(o) && !d.treed && treeHit(o,d.x,d.y-gy)){
       d.treed=true; const r=fx.rand(), r2=fx.rand();
       if(r<0.3){ d.vx=2+3*r2; d.vy=1+2*r2; fx.tree(o,'F'); }            // lucky forward kick
       else if(r<0.75){ d.vx=-(1+2*r2); d.vy=0.5+r2; fx.tree(o,'B'); }   // spat back
       else { d.vx=(r2-0.5)*1.5; d.vy=0; fx.tree(o,'D'); }               // dead drop
     }
-    if(o.t==='oak' && d.y < o.cy-o.cr*0.5 && Math.abs(d.x-o.x)<0.18){ d.x = px<o.x ? o.x-0.19 : o.x+0.19; d.vx=-d.vx*0.3; fx.trunk(o); }
+    if(o.t==='oak' && d.y-gy < o.cy-o.cr*0.5 && Math.abs(d.x-o.x)<0.18){ d.x = px<o.x ? o.x-0.19 : o.x+0.19; d.vx=-d.vx*0.3; fx.trunk(o); }
   }
+  const gr=env.granny;
+  if(gr && !d.grannyHit){ const gx=grannyX(gr,env.T), gg=groundAt(t,gx);
+    if(Math.abs(d.x-gx)<GRANNY_HW && d.y>gg && d.y<gg+GRANNY_H){ d.grannyHit=true; d.vx=-d.vx*0.25; d.vy=Math.max(d.vy,0)*0.2+0.8; d.x = px<gx ? gx-GRANNY_HW-0.01 : gx+GRANNY_HW+0.01; fx.granny(d); } }
+  // basket, from the front (left) ...
   if(d.vx>0 && cross(-B.chainHalf)){ const y=yAt(-B.chainHalf);
-    if(y>=B.trayTop && y<=B.chainTop) return chainHit(d,env,fx);
-    if(y>B.chainTop && y<=B.bandTop) return bounce(d,'band',fx); }
-  if(d.vx>0 && cross(-B.trayHalf)){ const y=yAt(-B.trayHalf); if(y>=B.trayBot && y<B.trayTop) return bounce(d,'cage',fx); }
-  if(d.vy<0 && py>B.trayTop && d.y<=B.trayTop && Math.abs(d.x)<B.trayHalf-0.05){ d.vx*=0.2; d.vy=0; d.phase='in'; return fx.made(d,0.5); }
-  if(d.y<B.trayBot && Math.abs(d.x)<0.16){ d.x = d.vx>0?-0.17:0.17; return bounce(d,'pole',fx); }
-  if(d.vx<0 && cross(B.chainHalf)){ const y=yAt(B.chainHalf); if(y>=B.trayTop && y<=B.chainTop) return chainHit(d,env,fx); }
-  if(d.y<=0.04){ d.y=0.04;
+    if(y>=K.trayTop && y<=K.chainTop) return chainHit(d,env,fx);
+    if(y>K.chainTop && y<=K.bandTop) return bounce(d,'band',fx); }
+  if(d.vx>0 && cross(-B.trayHalf)){ const y=yAt(-B.trayHalf); if(y>=K.trayBot && y<K.trayTop) return bounce(d,'cage',fx); }
+  // ... and from behind (comebackers)
+  if(d.vx<0 && cross(B.chainHalf)){ const y=yAt(B.chainHalf);
+    if(y>=K.trayTop && y<=K.chainTop) return chainHit(d,env,fx);
+    if(y>K.chainTop && y<=K.bandTop) return bounce(d,'band',fx); }
+  if(d.vx<0 && cross(B.trayHalf)){ const y=yAt(B.trayHalf); if(y>=K.trayBot && y<K.trayTop) return bounce(d,'cage',fx); }
+  if(d.vy<0 && py>K.trayTop && d.y<=K.trayTop && Math.abs(d.x)<B.trayHalf-0.05){ d.vx*=0.2; d.vy=0; d.phase='in'; return fx.made(d,0.5); }
+  if(d.y<K.trayBot && d.y>bz && Math.abs(d.x)<0.16){ d.x = d.vx>0?-0.17:0.17; return bounce(d,'pole',fx); }
+  const gy=groundAt(t,d.x);
+  if(d.y<=gy+0.04){ d.y=gy+0.04;
     if(inPond(d.x,env.obs)){ d.phase='splash'; return fx.splash(d); }
-    d.vx*=0.35; d.phase='roll'; fx.land(d); if(Math.abs(d.vx)<0.2){ d.phase='rest'; fx.rest(d); } }
-  if(d.x>60 || d.x<-80){ d.vx=0; d.x=Math.max(-40,Math.min(30,d.x)); d.phase='rest'; fx.rest(d); }
+    d.vx*=0.35; d.phase='roll'; d.rollT=0; fx.land(d); }
+  if(d.x>60 || d.x<-80){ d.vx=0; d.x=Math.max(-40,Math.min(30,d.x)); d.y=groundAt(t,d.x)+0.04; d.phase='rest'; fx.rest(d); }
 }
 function chainHit(d,env,fx){
   const sp=Math.hypot(d.vx,d.vy), spitChance = Math.min(0.9,(sp<9 ? 0.02 : (sp-9)*0.09)*env.P.spit);
-  if(fx.rand()<spitChance){ d.vx=-d.vx*0.4; d.vy=1.5; d.x=-B.chainHalf-0.02; return fx.spit(d,sp); }
-  d.vx=Math.min(d.vx,1.2)*0.3; d.vy=0; d.x=-0.05; d.phase='in'; fx.made(d,Math.min(1.5,sp/8));
+  const side = d.vx>0 ? -1 : 1;
+  if(fx.rand()<spitChance){ d.vx=-d.vx*0.4; d.vy=1.5; d.x=side*(B.chainHalf+0.02); return fx.spit(d,sp); }
+  d.vx=Math.sign(d.vx)*Math.min(Math.abs(d.vx),1.2)*0.3; d.vy=0; d.x=side*0.05; d.phase='in'; fx.made(d,Math.min(1.5,sp/8));
 }
 function bounce(d,kind,fx){ d.vx = -Math.abs(d.vx)*0.35*(d.x<0?1:-1); d.vy = Math.max(d.vy,0)*0.3+0.5; fx.bounce(d,kind); }
 
 // ================= hole checker: is there a fair line from the tee? =================
 const NOOP=()=>{};
-function simShot(h, vx, vy){
-  const d={x:-h.dist,y:TEE_Y,vx,vy,phase:'fly',treed:false,mandoMiss:false};
-  const obs=h.obs.map(o=>({...o,passed:false,bob:0}));
+function simShot(h, vx, vy, fromX){
+  const x0 = fromX===undefined ? -h.dist : fromX;
+  const d={x:x0,y:groundAt(h.terr,x0)+TEE_Y,vx,vy,phase:'fly',treed:false,mandoMiss:false};
+  const obs=h.obs.map(o=>({...o,passed:o.passed||false,bob:0}));
   let res=null;
-  const fx={ rand:()=>0.5, coin:NOOP, hoop:NOOP, mando:NOOP, tree:NOOP, trunk:NOOP, land:NOOP, bounce:NOOP,
+  const fx={ rand:()=>0.5, coin:NOOP, hoop:NOOP, mando:NOOP, tree:NOOP, trunk:NOOP, land:NOOP, bounce:NOOP, granny:NOOP,
     spit:NOOP, made:()=>{res='in';}, rest:()=>{res='rest';}, splash:()=>{res='splash';} };
-  const env={wind:h.wind, obs, coins:null, P:DISCS.grandpa, T:0};
-  for(let i=0;i<1200 && !res;i++) physStep(d,1/120,env,fx);
+  const env={wind:h.wind, obs, coins:null, P:DISCS.grandpa, T:0, terr:h.terr, granny:null}; // granny is about timing, not lines
+  for(let i=0;i<2000 && !res;i++) physStep(d,1/120,env,fx);
   if(d.mandoMiss || d.treed) return false;
   return res==='in' || (res==='rest' && Math.abs(d.x)<=TAPIN);
 }
@@ -247,7 +270,7 @@ function holeIsFair(h){
 
 // ================= course generation =================
 function makeHole(r, h, dist, force){
-  const f = force ? ['tree','hoop','pond'][Math.floor(r()*3)] : null;
+  const f = force ? ['tree','hoop','pond','elev','granny'][Math.floor(r()*5)] : null;
   const wind = +((r()*2-1)*(0.4 + h*0.3)).toFixed(1);
   const obs = [], tee=-dist;
   const free = (x, gap) => obs.every(o => Math.abs((o.x!==undefined?o.x:(o.x0+o.x1)/2) - x) >= gap);
@@ -259,7 +282,7 @@ function makeHole(r, h, dist, force){
     else if(kind<0.75){ const gap=1.55+r()*0.5; obs.push({ t:'pine', x, gap, top:gap+2.4+r()*1.2, w:0.75+r()*0.35 }); }
     else obs.push({ t:'bush', x, w:0.7+r()*0.5, h:0.8+r()*0.5 });
   }
-  // mando: must come BEFORE any tree... i.e. a tree is never between the mando and the basket
+  // mando: a tree is never between the mando and the basket
   if((h>=3 && dist>=7 && r() < 0.25 + h*0.06) || f==='hoop'){
     const tree = obs.find(isTree);
     for(let i=0;i<10;i++){
@@ -276,10 +299,27 @@ function makeHole(r, h, dist, force){
       obs.push({ t:'pond', x0, x1, x:(x0+x1)/2, duck: r()<0.5 }); break;
     }
   }
+  // terrain: rolling hills (kept away from ponds) and sometimes an elevated basket
+  const hills=[]; const pond=obs.find(o=>o.t==='pond');
+  const nh = h>=2 ? Math.floor(r()*3) : (r()<0.5?1:0);
+  for(let i=0;i<nh;i++){
+    const w=1.8+r()*1.7, c=tee+0.5+r()*Math.max(0.5,dist-2.5), a=(r()<0.5?-1:1)*(0.2+r()*0.4);
+    if(c > -1.5-w*0.6) continue;
+    if(pond && Math.abs(c-pond.x) < w*1.8+(pond.x1-pond.x0)/2) continue;
+    hills.push({c,a,w});
+  }
+  let elev=false;
+  if((h>=3 && r()<0.35) || f==='elev'){ const bz=0.6+r()*0.9; hills.push({c:0,a:bz,w:1.3+bz*0.7}); elev=true; }
+  const terr={hills}; terr.bz=groundAt(terr,0);
+  obs.forEach(o=>{ o.gy = o.t==='pond' ? groundAt(terr,o.x) : groundAt(terr,o.x); });
+  // granny: walks the fairway between the tee and the basket
+  let granny=null;
+  if(((h>=2 && r()<0.3) || f==='granny') && dist>=6.5){ granny={ x0:tee+2.5, x1:-2.8, sp:0.45+r()*0.35, ph:r()*30 }; }
   const coins=[]; const nc = r()<0.55 ? 1 + (r()<0.35?1:0) : 0;
-  for(let i=0;i<nc;i++) for(let k=0;k<6;k++){ const c={ x: tee + 1.5 + r()*(dist-2.5), y: 1.3 + r()*2.4, got:false };
-    if(!obs.some(o=>isTree(o) && treeHit(o,c.x,c.y))){ coins.push(c); break; } }
-  return { dist, wind, obs, coins };
+  for(let i=0;i<nc;i++) for(let k=0;k<6;k++){ const cx=tee + 1.5 + r()*(dist-2.5), cy=1.3 + r()*2.4, g=groundAt(terr,cx);
+    if(!obs.some(o=>isTree(o) && treeHit(o,cx,g+cy-(o.gy||0)))){ coins.push({x:cx, y:g+cy, got:false}); break; } }
+  const plain = obs.length===0 && !elev && !granny;
+  return { dist, wind, obs, coins, terr, granny, elev, plain, flat: hills.length===0 };
 }
 function makeCourse(s, champ){
   const r = mulberry32(s), holes=[];
@@ -287,69 +327,78 @@ function makeCourse(s, champ){
     const force = champ && h>=2;  // Champions: a feature on every hole after the warm-up
     let dist = +(5 + r()*(4 + h*1.4)).toFixed(1); if(force) dist = Math.max(dist, +(7.5 + r()*1.5).toFixed(1));
     let hole=null;
-    for(let tries=0; tries<12 && !hole; tries++){ const c = makeHole(r,h,dist,force); if(c.obs.length===0 ? !force : holeIsFair(c)) hole=c; }
-    if(!hole){ hole = makeHole(r,h,dist); hole.obs=[]; }
+    for(let tries=0; tries<12 && !hole; tries++){ const c = makeHole(r,h,dist,force);
+      if(force && c.plain) continue;
+      if((c.plain && c.flat) || holeIsFair(c)) hole=c; }
+    if(!hole){ hole = makeHole(r,h,dist); hole.obs=[]; hole.terr={hills:[],bz:0}; hole.granny=null; hole.coins=[]; hole.elev=false; }
     holes.push(hole);
   }
   return holes;
 }
 // expected total for a typical player (calibrated so roughly par+4 is the middle of the pack)
 function expectedTotal(c){ return c.reduce((s,h)=> s + 2.1 + Math.max(0,h.dist-5)/30 + Math.abs(h.wind)*0.03 +
-  h.obs.reduce((a,o)=>a+(o.t==='hoop'?0.2+(o.bob?0.1:0):0.15),0), 0); }
+  h.obs.reduce((a,o)=>a+(o.t==='hoop'?0.2+(o.bob?0.1:0):0.15),0) + h.terr.bz*0.25 + (h.granny?0.15:0) + h.terr.hills.length*0.04, 0); }
 
 // ================= game state =================
 let mode, course, hole, strokes, scores, style, lieX, prevLie, wind, obs, coins, disc, state='idle', drag=null, particles=[], flashT=0, T=0;
-let squirrel=null, pausedFrom=null, gen=0, quipped=false, splashFx=null;
-const cam = { left:-11.5, ppm:60 };
+let squirrel=null, pausedFrom=null, gen=0, quipped=false, splashFx=null, terr={hills:[],bz:0}, granny=null, grannyOof=0;
+let glowPref = LS.get('frolf_putt_glow')==='1', night = glowPref;
+const isFriday = () => new Date().getDay()===5;
+const cam = { left:-11.5, ppm:60, yb:0 };
 const later = (fn, ms) => { const g=gen; setTimeout(()=>{ if(g===gen) fn(); }, ms); };
+const gnd = x => groundAt(terr,x);
 
 function newGame(m){
   gen++; mode=m; squirrel=null; particles=[];
+  night = glowPref || (m==='champ' && isFriday());
   seed = m==='champ' ? hashStr('frolfclub-champions-'+todayKey()) : (Math.random()*2**32)>>>0;
   course = makeCourse(seed, m==='champ'); hole=1; scores=[]; style=0; setupHole();
 }
 function setupHole(){
-  const h=course[hole-1]; strokes=0; wind=h.wind;
+  const h=course[hole-1]; strokes=0; wind=h.wind; terr=h.terr; granny=h.granny;
   obs = h.obs.map(o=>({...o, passed:false})); coins = h.coins.map(c=>({...c}));
   lieX=-h.dist; prevLie=lieX; resetDisc(); state='aim'; snapCam(); updateHud(); quip(pick(Q.start));
 }
-function resetDisc(){ disc = { x:lieX, y:TEE_Y, vx:0, vy:0, spin:0, trail:[], phase:'aim', treed:false, mandoMiss:false }; }
+function resetDisc(){ disc = { x:lieX, y:gnd(lieX)+TEE_Y, vx:0, vy:0, spin:0, trail:[], phase:'aim', treed:false, mandoMiss:false, grannyHit:false }; }
 function updateHud(){
   const rel = scores.reduce((s,v)=>s+v-PAR,0);
-  $('hHole').textContent = (mode==='champ'?'★ ':'')+`Hole ${hole}/${HOLES}`;
-  $('hDist').textContent = `${Math.abs(lieX).toFixed(1)} m · Putt ${state==='aim'||state==='idle'?strokes+1:strokes}`;
+  $('hHole').textContent = (night?'🌙 ':'')+(mode==='champ'?'★ ':'')+`Hole ${hole}/${HOLES}`;
+  $('hDist').textContent = `${Math.abs(lieX).toFixed(1)} m${terr.bz>0.3?` · ↑${terr.bz.toFixed(1)} m`:''} · Putt ${state==='aim'||state==='idle'?strokes+1:strokes}`;
   $('hWind').textContent = wind===0 ? 'Calm' : `Wind ${wind>0?'→':'←'} ${Math.abs(wind).toFixed(1)}`;
   $('hScore').textContent = (rel===0?'E':(rel>0?'+'+rel:rel)) + (style?` · ${style} style`:'');
 }
 
-// ================= camera =================
+// ================= camera: frames the player, the basket and everything in between =================
 function targetCam(){
-  const span = Math.max(4.5, Math.abs(lieX) + 1.4 + 1.8);
-  let maxH = 3.0;
-  obs.forEach(o=>{ if((o.x??0) <= lieX) return;
-    if(o.t==='oak') maxH=Math.max(maxH,o.cy+o.cr+0.3); if(o.t==='pine') maxH=Math.max(maxH,o.top+0.3); if(o.t==='hoop') maxH=Math.max(maxH,o.cy+o.hr+0.6); });
-  coins.forEach(c=>{ if(!c.got && c.x>lieX) maxH=Math.max(maxH,c.y+0.5); });
+  const L = Math.min(lieX-1.4, -1.2), R = Math.max(lieX+1.4, 1.8), span = Math.max(4.5, R-L);
+  let top = Math.max(3.0, terr.bz+B.bandTop+0.6, gnd(lieX)+2.3), bot = 0;
+  for(let x=L; x<=R; x+=0.25){ const g=gnd(x); if(g<bot) bot=g; if(g+0.6>top) top=g+0.6; }
+  obs.forEach(o=>{ if((o.x??0) < L || (o.x??0) > R) return; const gy=o.gy||0;
+    if(o.t==='oak') top=Math.max(top,gy+o.cy+o.cr+0.3); if(o.t==='pine') top=Math.max(top,gy+o.top+0.3); if(o.t==='hoop') top=Math.max(top,gy+o.cy+o.hr+0.6); });
+  coins.forEach(c=>{ if(!c.got && c.x>L && c.x<R) top=Math.max(top,c.y+0.5); });
+  bot -= 0.05;
   const ground=H*0.84, usableH = ground - (W<=640?110:78);
-  const ppm = Math.min((W-24)/span, usableH/maxH, 160);
-  const left = lieX - 1.4 - Math.max(0,(W/ppm - span)/2);
-  return { left, ppm };
+  const ppm = Math.min((W-24)/span, usableH/(top-bot), 160);
+  const left = L - Math.max(0,(W/ppm - span)/2);
+  return { left, ppm, yb:bot };
 }
 function snapCam(){ Object.assign(cam, targetCam()); }
-function view(){ const gy=H*0.84; return { ppm:cam.ppm, groundY:gy, sx:x=>(x-cam.left)*cam.ppm, sy:y=>gy-y*cam.ppm }; }
+function view(){ const gy=H*0.84; return { ppm:cam.ppm, groundY:gy, sx:x=>(x-cam.left)*cam.ppm, sy:y=>gy-(y-cam.yb)*cam.ppm }; }
+
 
 // ================= input =================
 const MAXPULL = () => Math.max(120, Math.min(210, Math.min(W,H)*0.55));
 cv.addEventListener('pointerdown', e => {
   ac();
   const duck = obs && obs.find(o=>o.t==='pond' && o.duck);
-  if(duck){ const v=view(), dx=v.sx(duck.x0+(duck.x1-duck.x0)*(0.5+0.3*Math.sin(T*0.4))); if(Math.abs(e.clientX-dx)<22 && Math.abs(e.clientY-(v.groundY+4))<22){ quack(); quip(pick(["Quack.","The duck would like you to leave.","QUACK (that's 'nice putt' in duck)"])); return; } }
+  if(duck){ const v=view(), dx=v.sx(duck.x0+(duck.x1-duck.x0)*(0.5+0.3*Math.sin(T*0.4))); if(Math.abs(e.clientX-dx)<22 && Math.abs(e.clientY-(v.sy(duck.gy||0)+4))<22){ quack(); quip(pick(["Quack.","The duck would like you to leave.","QUACK (that's 'nice putt' in duck)"])); return; } }
   if(state!=='aim'){ if(nearBasket(e)){ chains(0.6); quip(pick(["*jingle jingle*","Don't touch the chains, they're shy.","Free chain music, no putt required."])); } return; }
   drag = { x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY }; try{ cv.setPointerCapture(e.pointerId); }catch(_){}
 });
 cv.addEventListener('pointermove', e => { if(drag){ drag.x=e.clientX; drag.y=e.clientY; } });
 cv.addEventListener('pointerup', () => { if(!drag) return; const v=dragVel(); drag=null; if(!v || v.p<0.04 || state!=='aim') return; throwDisc(v.vx, v.vy); });
 cv.addEventListener('pointercancel', ()=>{ drag=null; });
-function nearBasket(e){ const v=view(); return Math.abs(e.clientX-v.sx(0)) < Math.max(20,0.4*v.ppm) && e.clientY<v.groundY && e.clientY>v.sy(1.7); }
+function nearBasket(e){ const v=view(); return Math.abs(e.clientX-v.sx(0)) < Math.max(20,0.4*v.ppm) && e.clientY<v.sy(terr.bz) && e.clientY>v.sy(terr.bz+1.7); }
 function dragVel(){
   if(!drag) return null;
   const dx=drag.x0-drag.x, dy=drag.y0-drag.y, len=Math.hypot(dx,dy); if(len<5) return null;
@@ -360,17 +409,19 @@ function throwDisc(vx,vy){
   rngPlay = mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(vx*1000) ^ Math.round(vy*977));
   const wb = DP().wob; vx *= 1 + (rngPlay()-0.5)*0.03*wb; vy += (rngPlay()-0.5)*0.15*wb;
   quipped=false; prevLie=lieX;
-  Object.assign(disc, { vx, vy, trail:[], treed:false, mandoMiss:false, missedHoop:null, band:false, phase:'fly' });
+  Object.assign(disc, { vx, vy, trail:[], treed:false, mandoMiss:false, missedHoop:null, grannyHit:false, band:false, phase:'fly', rollT:0 });
   strokes++; state='fly'; noise(); updateHud();
 }
 
 // ================= game-side effects =================
 const say = (arr, ms) => { if(!quipped){ quip(pick(arr), ms); quipped=true; } };
+function oof(){ const a=A(); if(!a) return; const t=a.currentTime; tone('triangle',330,t,0.18,0.08,a); tone('triangle',250,t+0.16,0.25,0.08,a); }
 const FX = {
   rand: () => rngPlay(),
   coin: c => { style+=100; coinSnd(); sparkle(c.x,c.y,'#e8c547'); updateHud(); },
-  hoop: o => { style+=50; const a=A(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } sparkle(o.x,hoopY(o,T),'#fff6dc'); updateHud(); if(!quipped) quip(pick(Q.hoop),1400); },
+  hoop: o => { style+=50; const a=A(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } sparkle(o.x,(o.gy||0)+hoopY(o,T),'#fff6dc'); updateHud(); if(!quipped) quip(pick(Q.hoop),1400); },
   mando: o => { disc.missedHoop=o; buzz(); quip(pick(Q.mando)); quipped=true; },
+  granny: () => { oof(); grannyOof=1.2; quip("You hit a spectator. +1 and re-putt."); quipped=true; },
   tree: (o,k) => { leaves(o); noise(0.4,2500,0.2); quipped=false;
     say(o.t==='bush'?Q.bush : o.t==='pine'?Q.pine : k==='F'?Q.kickF : k==='B'?Q.kickB : Q.kickD); },
   trunk: () => { clank(160); say(Q.trunk); },
@@ -384,14 +435,16 @@ const FX = {
 };
 function step(dt){
   if(state==='paused') return;
-  T+=dt;
+  T+=dt; if(grannyOof>0) grannyOof-=dt;
   if(!disc || (disc.phase!=='fly' && disc.phase!=='roll' && disc.phase!=='in')) return;
-  physStep(disc, dt, { wind, obs, coins, P:DP(), T }, FX);
+  physStep(disc, dt, { wind, obs, coins, P:DP(), T, terr, granny }, FX);
   if(disc.phase==='fly'){ disc.trail.push([disc.x,disc.y]); if(disc.trail.length>40) disc.trail.shift(); }
 }
+function grannyPenalty(){ strokes++; lieX=prevLie; afterLie(); }
 function settle(){
   const d=disc;
   later(()=>{
+    if(d.grannyHit) return grannyPenalty();
     if(d.mandoMiss) return mandoPenalty();
     lieX = d.x;
     if(lieX < -TAPIN-0.8 && rngPlay() < 0.12) return runSquirrel();
@@ -418,8 +471,8 @@ function relief(){
   return false;
 }
 function afterLie(){
-  if(lieX>0){ lieX=-lieX; wind=-wind; obs=[]; coins=[]; } // comebacker from the far side, clear lane
-  if(Math.abs(lieX) < 0.5) lieX=-0.5;
+  // comebackers are now putted back from wherever they stop (the course isn't mirrored any more)
+  if(Math.abs(lieX) < 0.5) lieX = lieX<0 ? -0.5 : 0.5;
   if(relief()) later(()=>quip(pick(Q.relief)),300);
   if(mercy()) return;
   if(Math.abs(lieX) <= TAPIN) return tapIn();
@@ -429,9 +482,10 @@ function mercy(){ if(strokes<8) return false; state='wait'; quip("Mercy rule. We
 function nextPutt(){ if(mercy()) return; obs.forEach(o=>{ if(o.t==='hoop' && o.x<=lieX) o.passed=true; }); resetDisc(); state='aim'; updateHud(); }
 function tapIn(){
   strokes++; state='in'; updateHud(); quip(pick(Q.tap),2000);
-  Object.assign(disc,{ trail:[], x:-0.05, y:1.0, vx:0, vy:0, phase:'in' }); chains(0.5); finishHole(true);
+  Object.assign(disc,{ trail:[], x:-0.05, y:terr.bz+1.0, vx:0, vy:0, phase:'in' }); chains(0.5); finishHole(true);
 }
 function finishHole(tap){
+  if(!tap && disc.grannyHit) return later(()=>{ quip("Doesn't count. You hit a spectator. +1, re-putt."); grannyPenalty(); }, 900);
   if(!tap && disc.mandoMiss) return later(()=>{ quip("Doesn't count, you skipped the mando."); mandoPenalty(); }, 900);
   later(()=>{
     if(!tap){ if(strokes===1){ quip(pick(Q.ace),2600); style+=500; } else quip(pick(Q.make),2400); }
@@ -509,20 +563,22 @@ function discPickerHTML(){
 function wireDiscPicker(){ document.querySelectorAll('.disc').forEach(b=> b.onclick = () => { discKey=b.dataset.k; LS.set('frolf_putt_disc',discKey);
   document.querySelectorAll('.disc').forEach(x=>x.classList.toggle('on', x.dataset.k===discKey)); }); }
 function showMenu(){
-  gen++; state='idle'; pausedFrom=null;
+  gen++; state='idle'; pausedFrom=null; night=glowPref;
   const bR=LS.get('frolf_putt_best_random','—'), bC=LS.get('frolf_putt_champ_'+todayKey(),'—'), st=streakInfo();
   $('card').innerHTML = `<h1>Chain Gang Putting Challenge<small>Est. 1983 · No glass bottles</small></h1>
     <p>9 holes, par 2 each. Drag back like a slingshot and let go. Loft over oaks and bushes, punch under pines, go <i>through</i> the tire swings, stay out of the pond.</p>
     <p class="best">Inside 2 m it's an automatic tap-in. You're welcome.</p>
     <p style="margin:10px 0 4px"><b>Pick your putter:</b></p>
     ${discPickerHTML()}
+    <button class="glowbtn${glowPref?' on':''}" id="glowT" style="width:100%;text-align:center;margin-bottom:6px"><b>🌙 Glow round: ${glowPref?'On':'Off'}</b></button>
     <div class="modes">
       <button class="big" id="mR">Random 9<small>new course every time · best ${bR}</small></button>
-      <button class="big alt" id="mC">Champions Putt<small>today's course, same for everyone · best ${bC}</small></button>
+      <button class="big alt" id="mC">Champions Putt<small>today's course, same for everyone · best ${bC}${isFriday()?' · Friday glow round':''}</small></button>
     </div>
     <p class="best">${st.n ? `🔥 Champions streak: ${st.n} day${st.n>1?'s':''}${st.playedToday?'':' · play today to keep it!'}` : 'Play Champions Putt every day to build a streak 🔥'}</p>
     <p class="rot">📱 Turn your phone sideways. This is a frolf game, not a TikTok.</p>`;
   showOverlay(); wireDiscPicker();
+  $('glowT').onclick = () => { glowPref=!glowPref; night=glowPref; LS.set('frolf_putt_glow',glowPref?'1':'0'); $('glowT').classList.toggle('on',glowPref); $('glowT').innerHTML=`<b>🌙 Glow round: ${glowPref?'On':'Off'}</b>`; };
   $('mR').onclick = () => start('random');
   $('mC').onclick = () => start('champ');
 }
@@ -587,103 +643,145 @@ document.addEventListener('webkitfullscreenchange', ()=>{ $('fsBtn').textContent
 $('back').onclick = e => { if(state!=='idle' && state!=='over' && scores.length && !window.confirm('Leave mid-round? Your scorecard goes in the creek.')) e.preventDefault(); };
 
 // ================= particles =================
-function confetti(){ const v=view(); for(let i=0;i<90;i++) particles.push({x:v.sx(0),y:v.sy(1.1),vx:(Math.random()-0.5)*9,vy:-Math.random()*9-2,life:1.6,c:`hsl(${[10,45,95,190,330][i%5]},75%,55%)`,s:4+Math.random()*4}); }
-function dust(x){ const v=view(); for(let i=0;i<12;i++) particles.push({x:v.sx(x),y:v.groundY,vx:(Math.random()-0.5)*3,vy:-Math.random()*2,life:0.6,c:'rgba(110,80,45,.7)',s:3+Math.random()*3}); }
-function leaves(o){ const v=view(), cy = o.t==='oak'?o.cy : o.t==='pine'?(o.gap+o.top)/2 : o.h*0.5, rr = o.t==='oak'?o.cr : o.t==='pine'?o.w : o.w;
+function confetti(){ const v=view(); for(let i=0;i<90;i++) particles.push({x:v.sx(0),y:v.sy(terr.bz+1.1),vx:(Math.random()-0.5)*9,vy:-Math.random()*9-2,life:1.6,c:`hsl(${[10,45,95,190,330][i%5]},75%,55%)`,s:4+Math.random()*4}); }
+function dust(x){ const v=view(); for(let i=0;i<12;i++) particles.push({x:v.sx(x),y:v.sy(gnd(x)),vx:(Math.random()-0.5)*3,vy:-Math.random()*2,life:0.6,c:'rgba(110,80,45,.7)',s:3+Math.random()*3}); }
+function leaves(o){ const v=view(), cy = (o.gy||0) + (o.t==='oak'?o.cy : o.t==='pine'?(o.gap+o.top)/2 : o.h*0.5), rr = o.t==='oak'?o.cr : o.w;
   for(let i=0;i<26;i++) particles.push({x:v.sx(o.x)+(Math.random()-0.5)*rr*v.ppm,y:v.sy(cy)+(Math.random()-0.5)*rr*v.ppm,vx:(Math.random()-0.5)*3,vy:-Math.random()*3,life:1.2,c:['#4f7a2e','#6b8f3a','#c9a26a'][i%3],s:3+Math.random()*4}); }
 function sparkle(x,y,c){ const v=view(); for(let i=0;i<20;i++) particles.push({x:v.sx(x),y:v.sy(y),vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6-2,life:0.7,c,s:3+Math.random()*3}); }
 
 // ================= drawing =================
 const clouds = Array.from({length:5},()=>({x:Math.random(),y:0.06+Math.random()*0.22,s:0.6+Math.random()*0.8}));
+const stars = Array.from({length:70},()=>({x:Math.random(),y:Math.random()*0.6,r:Math.random()*1.4+0.4,tw:Math.random()*6}));
 function draw(dt){
-  const t=targetCam(), k=Math.min(1,dt*3.2); cam.left+=(t.left-cam.left)*k; cam.ppm+=(t.ppm-cam.ppm)*k;
+  const t=targetCam(), k=Math.min(1,dt*3.2); cam.left+=(t.left-cam.left)*k; cam.ppm+=(t.ppm-cam.ppm)*k; cam.yb+=(t.yb-cam.yb)*k;
   const v=view();
-  const g=ctx.createLinearGradient(0,0,0,v.groundY); g.addColorStop(0,'#9cc3c0'); g.addColorStop(0.7,'#e9dcae'); g.addColorStop(1,'#f0c98a');
+  // sky
+  const g=ctx.createLinearGradient(0,0,0,v.groundY);
+  if(night){ g.addColorStop(0,'#070b1c'); g.addColorStop(0.7,'#141d3a'); g.addColorStop(1,'#26304f'); }
+  else { g.addColorStop(0,'#9cc3c0'); g.addColorStop(0.7,'#e9dcae'); g.addColorStop(1,'#f0c98a'); }
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
-  ctx.fillStyle='rgba(240,140,60,.55)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.22,Math.min(W,H)*0.09,0,7); ctx.fill();
+  if(night){
+    stars.forEach(s=>{ ctx.fillStyle=`rgba(255,250,230,${0.5+0.4*Math.sin(T*1.3+s.tw)})`; ctx.fillRect(s.x*W, s.y*v.groundY, s.r, s.r); });
+    ctx.fillStyle='#f4ead0'; ctx.beginPath(); ctx.arc(W*0.8,H*0.2,Math.min(W,H)*0.06,0,7); ctx.fill();
+    ctx.fillStyle='#141d3a'; ctx.beginPath(); ctx.arc(W*0.8+Math.min(W,H)*0.025,H*0.2-Math.min(W,H)*0.012,Math.min(W,H)*0.055,0,7); ctx.fill();
+  } else {
+    ctx.fillStyle='rgba(240,140,60,.55)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.22,Math.min(W,H)*0.09,0,7); ctx.fill();
+  }
   clouds.forEach(c=>{ if(state!=='paused') c.x += (wind*0.00025 + 0.00002)*dt*60; if(c.x>1.25)c.x=-0.25; if(c.x<-0.25)c.x=1.25;
-    ctx.fillStyle='rgba(255,250,235,.85)'; const x=c.x*W, y=c.y*H, s=c.s*34; ctx.beginPath(); ctx.arc(x,y,s,0,7); ctx.arc(x+s,y+5,s*0.8,0,7); ctx.arc(x-s,y+8,s*0.7,0,7); ctx.fill(); });
-  const par=-cam.left*cam.ppm*0.15; ctx.fillStyle='#4a6a3a';
-  for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50); ctx.beginPath(); ctx.moveTo(x-30,v.groundY); ctx.lineTo(x,v.groundY-h-30); ctx.lineTo(x+30,v.groundY); ctx.fill(); }
-  ctx.fillStyle='#6f8f3a'; ctx.fillRect(0,v.groundY,W,H-v.groundY);
-  ctx.fillStyle='#5d7c30'; for(let x=((-cam.left*cam.ppm)%14+14)%14; x<W; x+=14) ctx.fillRect(x,v.groundY,2,5+((x*7)%4));
+    ctx.fillStyle= night ? 'rgba(60,70,100,.5)' : 'rgba(255,250,235,.85)'; const x=c.x*W, y=c.y*H, s=c.s*34; ctx.beginPath(); ctx.arc(x,y,s,0,7); ctx.arc(x+s,y+5,s*0.8,0,7); ctx.arc(x-s,y+8,s*0.7,0,7); ctx.fill(); });
+  const par=-cam.left*cam.ppm*0.15, horizon=v.sy(0); ctx.fillStyle= night ? '#111a26' : '#4a6a3a';
+  for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50); ctx.beginPath(); ctx.moveTo(x-30,horizon+40); ctx.lineTo(x,horizon-h-30); ctx.lineTo(x+30,horizon+40); ctx.fill(); }
+  // terrain
+  ctx.fillStyle = night ? '#24331f' : '#6f8f3a'; ctx.beginPath(); ctx.moveTo(0,H);
+  for(let px=0; px<=W+6; px+=6){ ctx.lineTo(px, v.sy(gnd(cam.left+px/cam.ppm))); } ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = night ? '#1c2a18' : '#5d7c30';
+  for(let px=((-cam.left*cam.ppm)%14+14)%14; px<W; px+=14){ ctx.fillRect(px, v.sy(gnd(cam.left+px/cam.ppm)), 2, 5+((px*7)%4)); }
+  if(terr.bz>0.3){ // stone steps up the basket mound
+    ctx.fillStyle = night ? '#3a3a3a' : '#8a8478';
+    for(let i=1;i<=3;i++){ const x=-0.6-i*0.45; ctx.fillRect(v.sx(x)-0.15*v.ppm, v.sy(gnd(x))-2, 0.3*v.ppm, 4); }
+  }
   obs.forEach(o=> o.t==='pond' && drawPond(v,o));
   ctx.font='12px "Special Elite",monospace'; ctx.textAlign='center';
-  [2,5,10,15,20,25].forEach(m=>{ const x=v.sx(-m); if(x<-20||x>W+20) return;
-    ctx.fillStyle = m===2?'#e8c547':(m===10?'#f0e8d0':'rgba(29,29,29,.55)'); ctx.fillRect(x-1,v.groundY+2,2,9);
-    ctx.fillStyle='rgba(29,29,29,.7)'; ctx.fillText(m===2?'tap-in':(m===10?'C1 · 10m':m+'m'),x,v.groundY+24); });
-  ctx.fillStyle='rgba(232,197,71,.3)'; ctx.fillRect(v.sx(-TAPIN),v.groundY,TAPIN*v.ppm,6);
-  ctx.fillStyle='#3a3a36'; ctx.fillRect(v.sx(lieX)-0.6*v.ppm, v.groundY-2, 0.9*v.ppm, 5);
+  [2,5,10,15,20,25].forEach(m=>{ const x=v.sx(-m); if(x<-20||x>W+20) return; const y=v.sy(gnd(-m));
+    ctx.fillStyle = m===2?'#e8c547':(m===10?'#f0e8d0':'rgba(29,29,29,.55)'); ctx.fillRect(x-1,y+2,2,9);
+    ctx.fillStyle= night ? 'rgba(239,230,204,.6)' : 'rgba(29,29,29,.7)'; ctx.fillText(m===2?'tap-in':(m===10?'C1 · 10m':m+'m'),x,y+24); });
+  ctx.strokeStyle='rgba(232,197,71,.45)'; ctx.lineWidth=5; ctx.beginPath();
+  for(let x=-TAPIN; x<=TAPIN+0.01; x+=0.1){ const px=v.sx(x), py=v.sy(gnd(x))+3; x===-TAPIN?ctx.moveTo(px,py):ctx.lineTo(px,py); } ctx.stroke();
   obs.forEach(o=>{ if(o.t==='oak') drawOak(v,o); else if(o.t==='pine') drawPine(v,o); });
   drawPlayer(v); drawBasket(v);
   obs.forEach(o=> o.t==='bush' && drawBush(v,o));
-  coins.forEach(c=>{ if(c.got) return; const x=v.sx(c.x), y=v.sy(c.y+Math.sin(T*3+c.x)*0.05), r=Math.max(6,0.16*v.ppm), sq=Math.abs(Math.cos(T*3+c.x));
-    ctx.fillStyle='#e8c547'; ctx.strokeStyle='#7a5a32'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(x,y,r*sq+1,r,0,0,7); ctx.fill(); ctx.stroke();
-    if(sq>0.5){ ctx.fillStyle='#7a5a32'; ctx.font=`${Math.round(r*1.2)}px "Permanent Marker",cursive`; ctx.textBaseline='middle'; ctx.fillText('$',x,y+1); ctx.textBaseline='alphabetic'; } });
+  if(granny) drawGranny(v);
+  drawCoins(v);
   obs.forEach(o=> o.t==='hoop' && drawHoop(v,o));
   if(state==='aim' && drag){ const vel=dragVel(); if(vel) drawAim(v,vel); }
-  if(!(splashFx && splashFx.t<1.1)) drawDisc(v);
+  const discHidden = splashFx && splashFx.t<1.1;
+  if(!discHidden) drawDisc(v);
   if(splashFx){ splashFx.t+=dt; drawSplash(v); if(splashFx.t>1.2) splashFx=null; }
   if(squirrel) drawSquirrel(v, state==='paused'?0:dt);
   particles = particles.filter(p=>{ p.life-=dt; p.vy+=12*dt; p.x+=p.vx*dt*38; p.y+=p.vy*dt*38; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.s,p.s); return p.life>0; });
+  if(night) drawGlowPass(v, discHidden);
   if(flashT>0) flashT-=dt;
 }
+// night: dim the whole scene, then light up the things that glow
+function drawGlowPass(v, discHidden){
+  ctx.save();
+  ctx.fillStyle='rgba(6,10,30,.55)'; ctx.fillRect(0,0,W,H);
+  ctx.globalCompositeOperation='lighter';
+  const glow=(x,y,r,c)=>{ const gr=ctx.createRadialGradient(x,y,0,x,y,r); gr.addColorStop(0,c); gr.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); };
+  const bx=v.sx(0), by=v.sy(terr.bz+1.1);
+  glow(bx, by, 1.3*v.ppm, 'rgba(232,197,71,.35)');
+  glow(bx, v.sy(terr.bz+B.bandTop), 0.5*v.ppm, 'rgba(255,240,180,.45)');
+  coins.forEach(c=>{ if(!c.got) glow(v.sx(c.x), v.sy(c.y), Math.max(14,0.4*v.ppm), 'rgba(232,197,71,.35)'); });
+  obs.forEach(o=>{ if(o.t==='hoop' && !o.passed) glow(v.sx(o.x), v.sy((o.gy||0)+hoopY(o,T)), o.hr*v.ppm*1.3, 'rgba(120,255,200,.18)'); });
+  if(granny){ const gx=grannyX(granny,T), dir=grannyDir(granny,T); glow(v.sx(gx+dir*0.9), v.sy(gnd(gx)+0.4), 0.9*v.ppm, 'rgba(255,245,200,.25)'); }
+  if(!discHidden && disc){ const c=DP().color;
+    disc.trail.forEach((p,i)=>{ if(i%2===0) glow(v.sx(p[0]), v.sy(p[1]), Math.max(6,0.12*v.ppm)*(i/disc.trail.length), hexA(c,.35)); });
+    glow(v.sx(disc.x), v.sy(disc.y), Math.max(22,0.55*v.ppm), hexA(c,.7)); }
+  ctx.restore();
+  // redraw the glowing objects crisp on top
+  drawBasket(v); obs.forEach(o=> o.t==='hoop' && drawHoop(v,o)); drawCoins(v);
+  if(!discHidden) drawDisc(v);
+}
+function hexA(hex,a){ const n=parseInt(hex.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+function drawCoins(v){
+  coins.forEach(c=>{ if(c.got) return; const x=v.sx(c.x), y=v.sy(c.y+Math.sin(T*3+c.x)*0.05), r=Math.max(6,0.16*v.ppm), sq=Math.abs(Math.cos(T*3+c.x));
+    ctx.fillStyle='#e8c547'; ctx.strokeStyle='#7a5a32'; ctx.lineWidth=2; ctx.beginPath(); ctx.ellipse(x,y,r*sq+1,r,0,0,7); ctx.fill(); ctx.stroke();
+    if(sq>0.5){ ctx.fillStyle='#7a5a32'; ctx.font=`${Math.round(r*1.2)}px "Permanent Marker",cursive`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('$',x,y+1); ctx.textBaseline='alphabetic'; } });
+}
 function drawPond(v,o){
-  const x0=v.sx(o.x0), x1=v.sx(o.x1), y=v.groundY, d=Math.max(8,0.18*v.ppm);
-  ctx.fillStyle='#5f8fa0'; ctx.beginPath(); ctx.moveTo(x0-4,y); ctx.quadraticCurveTo((x0+x1)/2,y+d*2.2,x1+4,y); ctx.closePath(); ctx.fill();
-  ctx.fillStyle='#4b7788'; ctx.fillRect(x0-4,y-1,x1-x0+8,3);
+  const x0=v.sx(o.x0), x1=v.sx(o.x1), y=v.sy(o.gy||0), d=Math.max(8,0.18*v.ppm);
+  ctx.fillStyle= night ? '#2a4a63' : '#5f8fa0'; ctx.beginPath(); ctx.moveTo(x0-4,y); ctx.quadraticCurveTo((x0+x1)/2,y+d*2.2,x1+4,y); ctx.closePath(); ctx.fill();
+  ctx.fillStyle= night ? '#1f3a50' : '#4b7788'; ctx.fillRect(x0-4,y-1,x1-x0+8,3);
   ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=1.5;
   for(let i=0;i<3;i++){ const xx=x0+(x1-x0)*((i+0.5)/3)+Math.sin(T*1.5+i)*4; ctx.beginPath(); ctx.moveTo(xx-6,y+4+i%2*3); ctx.lineTo(xx+6,y+4+i%2*3); ctx.stroke(); }
-  // reeds
   ctx.strokeStyle='#4a6a3a'; ctx.lineWidth=2; [x0-6,x0-2,x1+3,x1+7].forEach((rx,i)=>{ ctx.beginPath(); ctx.moveTo(rx,y); ctx.lineTo(rx+(i%2?2:-2),y-10-(i*3)%8); ctx.stroke(); });
   if(o.duck){ const dx=o.x0+(o.x1-o.x0)*(0.5+0.3*Math.sin(T*0.4)), px=v.sx(dx), dir=Math.cos(T*0.4)>0?1:-1;
     ctx.save(); ctx.translate(px,y+1); ctx.scale(dir,1); ctx.fillStyle='#f4ead0'; ctx.beginPath(); ctx.ellipse(0,-5,9,5,0,0,7); ctx.fill();
     ctx.beginPath(); ctx.arc(7,-11,4,0,7); ctx.fill(); ctx.fillStyle='#e8a33d'; ctx.fillRect(10,-11,5,2); ctx.fillStyle='#1d1d1d'; ctx.fillRect(8,-13,1.5,1.5); ctx.restore(); }
-  if(Math.abs(o.x-lieX) < 30){ ctx.fillStyle='#2b4a5a'; ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('NO SWIMMING',(x0+x1)/2,y+d*2.2+14); }
+  if(Math.abs(o.x-lieX) < 30){ ctx.fillStyle= night ? '#9fc3d6' : '#2b4a5a'; ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('NO SWIMMING',(x0+x1)/2,y+d*2.2+14); }
 }
-function drawSplash(v){ const s=splashFx, x=v.sx(s.x), y=v.groundY; ctx.strokeStyle=`rgba(255,255,255,${1-s.t})`; ctx.lineWidth=2;
+function drawSplash(v){ const s=splashFx, x=v.sx(s.x), y=v.sy(gnd(s.x)); ctx.strokeStyle=`rgba(255,255,255,${1-s.t})`; ctx.lineWidth=2;
   for(let i=1;i<=3;i++){ ctx.beginPath(); ctx.ellipse(x,y+3,s.t*30*i,s.t*6*i,0,0,7); ctx.stroke(); }
   ctx.fillStyle=`rgba(180,215,230,${1-s.t})`; for(let i=-3;i<=3;i++){ ctx.fillRect(x+i*5, y-Math.sin(Math.min(1,s.t*2)*Math.PI)*(25-Math.abs(i)*5), 3, 3); } }
 function drawOak(v,o){
-  const x=v.sx(o.x), p=v.ppm, top=v.sy(o.cy);
-  ctx.fillStyle='#5e3a1c'; ctx.fillRect(x-0.14*p, top, 0.28*p, v.groundY-top);
-  ctx.strokeStyle='#3d2412'; ctx.lineWidth=1; ctx.strokeRect(x-0.14*p, top, 0.28*p, v.groundY-top);
+  const x=v.sx(o.x), p=v.ppm, base=v.sy(o.gy||0), top=v.sy((o.gy||0)+o.cy);
+  ctx.fillStyle='#5e3a1c'; ctx.fillRect(x-0.14*p, top, 0.28*p, base-top);
+  ctx.strokeStyle='#3d2412'; ctx.lineWidth=1; ctx.strokeRect(x-0.14*p, top, 0.28*p, base-top);
   const blobs=[[0,0,1],[-.55,.2,.7],[.55,.15,.72],[-.25,-.45,.7],[.3,-.4,.68],[0,.35,.6]];
   ctx.fillStyle='#2f5a2a'; blobs.forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*o.cr*p, top+b[1]*o.cr*p, b[2]*o.cr*p*0.85, 0, 7); ctx.fill(); });
   ctx.fillStyle='#3f6b35'; blobs.slice(0,4).forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*o.cr*p-3, top+b[1]*o.cr*p-4, b[2]*o.cr*p*0.55, 0, 7); ctx.fill(); });
   ctx.fillStyle='#3fa7c9'; ctx.beginPath(); ctx.ellipse(x+o.cr*p*0.4, top-o.cr*p*0.2, 0.1*p, 0.04*p, 0.4, 0, 7); ctx.fill(); // someone else's disc, forever
 }
 function drawPine(v,o){
-  const x=v.sx(o.x), p=v.ppm, gy=v.groundY;
-  // trunk sits beside the fairway (drawn faded): you can punch under the branches
-  ctx.fillStyle='rgba(94,58,28,.55)'; ctx.fillRect(x-0.08*p, v.sy(o.gap+0.3), 0.16*p, gy-v.sy(o.gap+0.3));
+  const x=v.sx(o.x), p=v.ppm, gy=o.gy||0, base=v.sy(gy);
+  ctx.fillStyle='rgba(94,58,28,.55)'; ctx.fillRect(x-0.08*p, v.sy(gy+o.gap+0.3), 0.16*p, base-v.sy(gy+o.gap+0.3));
   const tiers=3;
   for(let i=0;i<tiers;i++){
     const b=o.gap+(o.top-o.gap)*(i/tiers)*0.85, tp=o.top-(o.top-o.gap)*(0.25*(tiers-1-i)/tiers), hw=o.w*(o.top-b)/(o.top-o.gap);
     ctx.fillStyle = i%2 ? '#2a5230' : '#24472a';
-    ctx.beginPath(); ctx.moveTo(x-hw*p, v.sy(b)); ctx.lineTo(x, v.sy(tp)); ctx.lineTo(x+hw*p, v.sy(b)); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x-hw*p, v.sy(gy+b)); ctx.lineTo(x, v.sy(gy+tp)); ctx.lineTo(x+hw*p, v.sy(gy+b)); ctx.closePath(); ctx.fill();
   }
-  ctx.fillStyle='rgba(29,29,29,.6)'; ctx.font='11px "Special Elite",monospace'; ctx.textAlign='center'; ctx.fillText('↓ gap ↓', x, v.sy(o.gap)+14);
+  ctx.fillStyle= night ? 'rgba(239,230,204,.6)' : 'rgba(29,29,29,.6)'; ctx.font='11px "Special Elite",monospace'; ctx.textAlign='center'; ctx.fillText('↓ gap ↓', x, v.sy(gy+o.gap)+14);
 }
 function drawBush(v,o){
-  const x=v.sx(o.x), p=v.ppm, gy=v.groundY, w=o.w*p, h=o.h*p;
+  const x=v.sx(o.x), p=v.ppm, gy=v.sy(o.gy||0), w=o.w*p, h=o.h*p;
   ctx.fillStyle='#3a6a30';
   [[0,0.45,1],[-0.5,0.3,0.6],[0.5,0.32,0.62],[-0.2,0.7,0.55],[0.25,0.68,0.55]].forEach(b=>{ ctx.beginPath(); ctx.ellipse(x+b[0]*w, gy-b[1]*h, w*b[2]*0.75, h*b[2]*0.6, 0, 0, 7); ctx.fill(); });
   ctx.fillStyle='#c0392b'; [[-0.3,0.5],[0.2,0.7],[0.45,0.35]].forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*w, gy-b[1]*h, Math.max(2,0.03*p), 0, 7); ctx.fill(); });
 }
 function drawHoop(v,o){
-  const x=v.sx(o.x), y=v.sy(hoopY(o,T)), r=o.hr*v.ppm;
-  ctx.fillStyle='rgba(239,230,204,.9)'; ctx.fillRect(x-0.35*v.ppm, v.groundY-1, 0.7*v.ppm, 4);
-  ctx.fillStyle='#1d1d1d'; ctx.font='10px "Special Elite",monospace'; ctx.textAlign='center'; ctx.fillText('DZ', x, v.groundY+36);
+  const gy=o.gy||0, x=v.sx(o.x), y=v.sy(gy+hoopY(o,T)), r=o.hr*v.ppm, base=v.sy(gy);
+  ctx.fillStyle='rgba(239,230,204,.9)'; ctx.fillRect(x-0.35*v.ppm, base-1, 0.7*v.ppm, 4);
+  ctx.fillStyle= night ? '#efe6cc' : '#1d1d1d'; ctx.font='10px "Special Elite",monospace'; ctx.textAlign='center'; ctx.fillText('DZ', x, base+36);
   ctx.strokeStyle='#8a7a58'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,y-r); ctx.stroke();
-  ctx.lineWidth=Math.max(5,0.14*v.ppm); ctx.strokeStyle= o.passed ? '#3a5a2e' : '#1d1d1d';
+  ctx.lineWidth=Math.max(5,0.14*v.ppm); ctx.strokeStyle= o.passed ? '#3a5a2e' : (night ? '#2a2a2a' : '#1d1d1d');
   ctx.beginPath(); ctx.ellipse(x,y,r*0.32,r,0,0,7); ctx.stroke();
-  ctx.lineWidth=1.5; ctx.strokeStyle='#555'; ctx.beginPath(); ctx.ellipse(x,y,r*0.32,r,0,0,7); ctx.stroke();
-  if(!o.passed){ ctx.fillStyle='#8a3a12'; ctx.font='13px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('MANDO',x,y+r+16); }
+  ctx.lineWidth=1.5; ctx.strokeStyle= night && !o.passed ? '#7dffd0' : '#555'; ctx.beginPath(); ctx.ellipse(x,y,r*0.32,r,0,0,7); ctx.stroke();
+  if(!o.passed){ ctx.fillStyle= night ? '#ffb38a' : '#8a3a12'; ctx.font='13px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('MANDO',x,y+r+16); }
 }
 function drawPlayer(v){
-  const x=v.sx(lieX)-0.45*v.ppm, s=Math.max(0.3, v.ppm*1.8/126);
-  ctx.save(); ctx.translate(x,v.groundY); ctx.scale(s,s); ctx.lineCap='round';
+  const face = lieX>0 ? -1 : 1, x=v.sx(lieX)-face*0.45*v.ppm, s=Math.max(0.3, v.ppm*1.8/126);
+  ctx.save(); ctx.translate(x,v.sy(gnd(lieX))); ctx.scale(s*face,s); ctx.lineCap='round';
   ctx.lineWidth=6; ctx.strokeStyle='#d9a066'; ctx.beginPath(); ctx.moveTo(-3,-48); ctx.lineTo(-12,-18); ctx.moveTo(3,-48); ctx.lineTo(14,-18); ctx.stroke();
   ctx.strokeStyle='#fffaf0'; ctx.beginPath(); ctx.moveTo(-12,-18); ctx.lineTo(-13,0); ctx.moveTo(14,-18); ctx.lineTo(15,0); ctx.stroke();
   ctx.strokeStyle='#c0392b'; ctx.lineWidth=2; [-16,-12].forEach(yy=>{ ctx.beginPath(); ctx.moveTo(-16,yy); ctx.lineTo(-9,yy); ctx.moveTo(11,yy); ctx.lineTo(18,yy); ctx.stroke(); });
@@ -697,8 +795,41 @@ function drawPlayer(v){
   ctx.fillStyle='#1d1d1d'; ctx.fillRect(7,-110,2,2);
   ctx.restore();
 }
+const MUTTERS=["Frisbee golfers. Low lifes, the lot of you.","Bunch of frisbee-flinging low lifes.","Frisbee golf. Honestly. Low lifes.","Low lifes, every one of 'em."];
+function drawGranny(v){
+  const gx=grannyX(granny,T), dir=grannyDir(granny,T), base=v.sy(gnd(gx)), s=v.ppm*GRANNY_H/120;
+  const walk = state==='paused' ? 0 : Math.sin(T*granny.sp*14), oofT=Math.max(0,grannyOof);
+  ctx.save(); ctx.translate(v.sx(gx), base); ctx.scale(dir*s, s); ctx.lineCap='round';
+  if(oofT>0) ctx.rotate(-0.15*Math.sin(oofT*12));
+  // legs + sensible shoes
+  ctx.strokeStyle='#d8b89a'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(-4,-40); ctx.lineTo(-4-walk*6,-4); ctx.moveTo(4,-40); ctx.lineTo(4+walk*6,-4); ctx.stroke();
+  ctx.fillStyle='#3d2412'; ctx.fillRect(-9-walk*6,-5,10,5); ctx.fillRect(0+walk*6,-5,10,5);
+  // skirt + cardigan
+  ctx.fillStyle='#6b4f7a'; ctx.beginPath(); ctx.moveTo(-14,-40); ctx.lineTo(14,-40); ctx.lineTo(10,-68); ctx.lineTo(-10,-68); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#b56b8a'; ctx.fillRect(-11,-96,22,30);
+  ctx.fillStyle='#efe6cc'; for(let i=0;i<3;i++) ctx.fillRect(-1,-90+i*8,2,2);
+  // purse
+  ctx.fillStyle='#8a3a12'; ctx.fillRect(-16,-74,9,8); ctx.strokeStyle='#8a3a12'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(-11.5,-74,4,Math.PI,0); ctx.stroke();
+  // arm + cane
+  ctx.strokeStyle='#b56b8a'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(6,-90); ctx.lineTo(16,-70); ctx.stroke();
+  ctx.strokeStyle='#5e3a1c'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(17,-70); ctx.lineTo(19+walk*3,0); ctx.moveTo(17,-70); ctx.quadraticCurveTo(17,-76,12,-74); ctx.stroke();
+  // head, bun, glasses
+  ctx.fillStyle='#e2c2a4'; ctx.beginPath(); ctx.arc(2,-106,10,0,7); ctx.fill();
+  ctx.fillStyle='#cfcfcf'; ctx.beginPath(); ctx.arc(-3,-112,9,Math.PI*0.9,Math.PI*2.1); ctx.fill(); ctx.beginPath(); ctx.arc(-9,-116,5,0,7); ctx.fill();
+  ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.arc(7,-107,3,0,7); ctx.stroke();
+  ctx.restore();
+  // muttering: a few seconds on, a few off; something sharper right after being hit
+  const cyc=(T+granny.ph)%9, text = grannyOof>0 ? "Watch it, you low life!" : cyc<3.5 ? MUTTERS[Math.floor((T+granny.ph)/9)%MUTTERS.length] : null;
+  if(text){
+    ctx.font='12px "Special Elite",monospace'; const tw=ctx.measureText(text).width+14, bx=Math.max(6,Math.min(W-tw-6, v.sx(gx)-tw/2)), by=base-GRANNY_H*v.ppm-34;
+    ctx.fillStyle='rgba(255,250,240,.95)'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.rect(bx,by,tw,20); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(v.sx(gx)-4,by+20); ctx.lineTo(v.sx(gx)+2,by+28); ctx.lineTo(v.sx(gx)+6,by+20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#1d1d1d'; ctx.textAlign='left'; ctx.fillText(text, bx+7, by+14);
+  }
+}
 function drawBasket(v){
-  const sx=v.sx, sy=v.sy, p=v.ppm; ctx.save(); ctx.lineCap='round';
+  const bz=terr.bz, sx=v.sx, sy=y=>v.sy(y+bz), p=v.ppm; ctx.save(); ctx.lineCap='round';
   ctx.strokeStyle='#7d7d78'; ctx.lineWidth=Math.max(3,0.05*p); ctx.beginPath(); ctx.moveTo(sx(0),sy(0)); ctx.lineTo(sx(0),sy(B.bandTop+0.05)); ctx.stroke();
   const shake = flashT>0 ? Math.sin(performance.now()/20)*flashT*6 : 0;
   ctx.strokeStyle='#bfc3c0'; ctx.lineWidth=Math.max(1.5,0.012*p);
@@ -719,7 +850,7 @@ function drawBasket(v){
 }
 function drawDisc(v){
   const d=disc; if(!d) return; const P=DP(), x=v.sx(d.x), y=v.sy(d.y), r=Math.max(7,0.11*v.ppm);
-  ctx.strokeStyle='rgba(138,58,18,.35)'; ctx.lineWidth=3; ctx.beginPath();
+  ctx.strokeStyle= night ? hexA(P.color,.6) : 'rgba(138,58,18,.35)'; ctx.lineWidth=3; ctx.beginPath();
   d.trail.forEach((t,i)=>{ const px=v.sx(t[0]), py=v.sy(t[1]); i?ctx.lineTo(px,py):ctx.moveTo(px,py); }); ctx.stroke();
   ctx.save(); ctx.translate(x,y);
   if(P.hotdog){
@@ -729,26 +860,26 @@ function drawDisc(v){
     ctx.strokeStyle='#e8c547'; ctx.lineWidth=2; ctx.beginPath(); for(let i=-3;i<=3;i++) ctx.lineTo(i*r*0.45,-1+(i%2?3:-3)); ctx.stroke();
   } else {
     const rr = discKey==='brick' ? r*1.05 : r, th = discKey==='brick' ? 0.5 : discKey==='floaty' ? 0.28 : 0.38;
-    ctx.fillStyle=P.color; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5;
+    ctx.fillStyle=P.color; ctx.strokeStyle= night ? '#ffffff' : '#1d1d1d'; ctx.lineWidth=1.5;
     ctx.beginPath(); ctx.ellipse(0,0,rr,rr*th,Math.sin(d.spin||0)*0.15,0,7); ctx.fill(); ctx.stroke();
     ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(-rr*0.3,-rr*0.08,rr*0.35,rr*0.1,0,0,7); ctx.fill();
   }
   ctx.restore();
 }
 function drawAim(v,vel){
-  const P=DP(); let x=disc.x, y=disc.y, vx=vel.vx, vy=vel.vy; ctx.fillStyle='rgba(29,29,29,.55)';
+  const P=DP(); let x=disc.x, y=disc.y, vx=vel.vx, vy=vel.vy; ctx.fillStyle= night ? 'rgba(239,230,204,.75)' : 'rgba(29,29,29,.55)';
   for(let i=0;i<16;i++){ const dt=0.016; vx+=wind*0.12*P.wind*dt; vy-=G*dt*P.grav; vx*=Math.pow(P.drag,dt); x+=vx*dt; y+=vy*dt; if(i%3===0){ ctx.beginPath(); ctx.arc(v.sx(x),v.sy(y),3,0,7); ctx.fill(); } }
-  const w=130, h=12, mx=Math.max(6, Math.min(W-w-6, v.sx(lieX)-w/2)), my=Math.min(H-44, v.groundY+34);
+  const w=130, h=12, mx=Math.max(6, Math.min(W-w-6, v.sx(lieX)-w/2)), my=Math.min(H-44, v.sy(gnd(lieX))+34);
   ctx.fillStyle='#efe6cc'; ctx.fillRect(mx,my,w,h); ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5; ctx.strokeRect(mx,my,w,h);
   ctx.fillStyle = vel.p>0.75?'#8a3a12':vel.p>0.45?'#e8c547':'#3a5a2e'; ctx.fillRect(mx+2,my+2,(w-4)*vel.p,h-4);
-  ctx.fillStyle='#1d1d1d'; ctx.font='12px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillText(`${Math.round(vel.p*100)}% · ${vel.deg}°`, mx, my-4);
-  ctx.strokeStyle='rgba(29,29,29,.35)'; ctx.setLineDash([6,6]); ctx.beginPath(); ctx.moveTo(drag.x0,drag.y0); ctx.lineTo(drag.x,drag.y); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle= night ? '#efe6cc' : '#1d1d1d'; ctx.font='12px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillText(`${Math.round(vel.p*100)}% · ${vel.deg}°`, mx, my-4);
+  ctx.strokeStyle= night ? 'rgba(239,230,204,.4)' : 'rgba(29,29,29,.35)'; ctx.setLineDash([6,6]); ctx.beginPath(); ctx.moveTo(drag.x0,drag.y0); ctx.lineTo(drag.x,drag.y); ctx.stroke(); ctx.setLineDash([]);
 }
 function drawSquirrel(v,dt){
   const s=squirrel; s.t+=dt; const speed=6;
-  if(!s.kicked){ s.x += s.dir*speed*dt; if((s.dir>0 && s.x>=s.tx) || (s.dir<0 && s.x<=s.tx)){ s.kicked=true; disc.x += s.dir*s.amt; thud(); dust(disc.x); } }
+  if(!s.kicked){ s.x += s.dir*speed*dt; if((s.dir>0 && s.x>=s.tx) || (s.dir<0 && s.x<=s.tx)){ s.kicked=true; disc.x += s.dir*s.amt; disc.y=gnd(disc.x)+0.04; thud(); dust(disc.x); } }
   else s.x += s.dir*speed*dt;
-  const x=v.sx(s.x), y=v.groundY, k=Math.max(0.5, v.ppm/60), hop=Math.abs(Math.sin(s.t*18))*6*k;
+  const x=v.sx(s.x), y=v.sy(gnd(s.x)), k=Math.max(0.5, v.ppm/60), hop=Math.abs(Math.sin(s.t*18))*6*k;
   ctx.save(); ctx.translate(x,y-hop); ctx.scale(s.dir*k,k);
   ctx.fillStyle='#8a5a32'; ctx.beginPath(); ctx.ellipse(0,-8,11,7,0,0,7); ctx.fill();
   ctx.beginPath(); ctx.arc(10,-14,5,0,7); ctx.fill();
@@ -782,11 +913,11 @@ addEventListener('keydown', e=>{
 });
 
 // idle scene behind the menu
-mode='random'; course=makeCourse(12345); hole=1; scores=[]; style=0; wind=0; obs=[]; coins=[]; lieX=-9; resetDisc(); snapCam();
+mode='random'; course=makeCourse(12345); hole=1; scores=[]; style=0; wind=0; obs=[]; coins=[]; terr=course[0].terr; granny=null; lieX=-9; resetDisc(); snapCam();
 showMenu();
 requestAnimationFrame(loop);
-window.__putt = { get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind, discKey}; }, start, pauseMenu,
-  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, holeIsFair, simShot, makeCourse };
+window.__putt = { get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind, discKey, terr, granny, night, T, dx:disc.x, dy:disc.y, dph:disc.phase}; }, start, pauseMenu,
+  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, holeIsFair, simShot, makeCourse, groundAt, grannyX, physStep };
 })();
 
 </script>
