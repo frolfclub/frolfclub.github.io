@@ -1,0 +1,16 @@
+Putting game sound effects. All recordings are from Freesound.org under
+Creative Commons 0 (public domain, no attribution required). Credited anyway.
+Trimmed, loudness-normalized and re-encoded as mono MP3.
+
+chains1-6.mp3  "Frisbee Hitting Chain Basket" by WavJunction.com  https://freesound.org/s/512684/
+release.mp3    "Swish Swipe Short" by Qvantor                     https://freesound.org/s/877976/
+land1.mp3      "object falling on grass" by F3ather               https://freesound.org/s/711443/
+land2.mp3      "Stone Drop on Grass 3.wav" by dichardson          https://freesound.org/s/570976/
+pole1.mp3      "Metal Pole Hit" by Ev-Dawg                        https://freesound.org/s/336000/
+pole2.mp3      "Metal Pole Hit" by alegemaate                     https://freesound.org/s/667282/
+band.mp3       "Metal Pole Smack" by adh.dreaming                 https://freesound.org/s/617148/
+trunk.mp3      "WOODHit_Kick-Tree-Trunk-Solid-Impact" by Dakenber  https://freesound.org/s/845997/
+leaves.mp3     "The Rustle of a Bush" by Montacue                 https://freesound.org/s/178615/
+splash.mp3     "water splash 2" by swordofkings128                https://freesound.org/s/398039/
+
+License: https://creativecommons.org/publicdomain/zero/1.0/
