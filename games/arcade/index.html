@@ -378,7 +378,7 @@ function newGame(m){
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
   course = tdMakeCourse(seed); hole=1; scores=[]; style=0; setupHole();
 }
-function setupHole(){ tdSetupHole(); state='aim'; tdSnapCam(); updateHud(); quip(`Hole ${hole} · Par ${tdHole.par} · ${Math.round(tdHole.len)} m`, 2000); }
+function setupHole(){ tdSetupHole(); if(tdHole.spec) later(()=>grumble(tdHole.spec.k),1600); state='aim'; tdSnapCam(); updateHud(); quip(`Hole ${hole} · Par ${tdHole.par} · ${Math.round(tdHole.len)} m`, 2000); }
 function resetDisc(){ disc = { x:lieX, y:gnd(lieX)+TEE_Y, vx:0, vy:0, spin:0, trail:[], phase:'aim', treed:false, mandoMiss:false, grannyHit:false }; }
 function updateHud(){
   const rel = scores.reduce((s,v,i)=>s+v-course[i].par,0), th = state==='aim'||state==='idle'?strokes+1:strokes;
@@ -449,7 +449,7 @@ const FX = {
   coin: c => { style+=100; coinSnd(); sparkle(c.x,c.y,'#e8c547'); updateHud(); },
   hoop: o => { style+=50; const a=A(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } sparkle(o.x,(o.gy||0)+hoopY(o,T),'#fff6dc'); updateHud(); if(!quipped) quip(pick(Q.hoop),1400); },
   mando: o => { disc.missedHoop=o; buzz(); quip(pick(Q.mando)); quipped=true; },
-  granny: () => { const k=granny&&granny.k; oof(k==='phone'?0.6:k==='yoga'?1.25:1); grannyOof=1.2; quip("You hit a spectator. +1 and re-putt."); quipped=true; },
+  granny: () => { playerLine={text:pick(["Sorry! You were in the way though.","My bad! ...Kind of your bad too.","FORE! (Too late.)"]), until:T+3}; const k=granny&&granny.k; oof(k==='phone'?0.6:k==='yoga'?1.25:1); grannyOof=1.2; quip("You hit a spectator. +1 and re-putt."); quipped=true; },
   tree: (o,k) => { leaves(o); treeSnd(); quipped=false;
     say(o.t==='bush'?Q.bush : o.t==='pine'?Q.pine : k==='F'?Q.kickF : k==='B'?Q.kickB : Q.kickD); },
   trunk: () => { clank('trunk'); say(Q.trunk); },
@@ -602,6 +602,7 @@ function pauseMenu(){
   $('pHow').onclick = () => { $('card').innerHTML = `<h1>How to play</h1>
     <p><b>Aim:</b> drag on the course (or use ← →). The dotted line is a perfect full-power throw with that disc.</p>
     <p><b>Throw:</b> hit THROW (or Space). Tap once to set power, then tap again when the needle is back on the line. Early = pulled left, late = pushed right.</p>
+    <p><b>Forehand:</b> the toggle next to the bag (or F) flips the flight: turn and fade go the other way.</p>
     <p><b>Discs:</b> Driver goes far and fades hard at the end. Mid is in between. Putter is short and straight. Lies in the rough lose a bit of distance.</p>
     <p><b>Trees</b> can kick you anywhere. <b>Water</b> and <b>OB</b> (past the rope): +1 and play from where it went out. <b>Spectators:</b> +1 and rethrow.</p>
     <p><b>Inside 20 m:</b> putting view. Drag back, let go. Inside 2 m is a tap-in.</p>
@@ -705,6 +706,7 @@ function draw(dt){
   if(splashFx){ splashFx.t+=dt; drawSplash(v); if(splashFx.t>1.2) splashFx=null; }
   if(squirrel) drawSquirrel(v, state==='paused'?0:dt);
   particles = particles.filter(p=>{ p.life-=dt; p.vy+=12*dt; p.x+=p.vx*dt*38; p.y+=p.vy*dt*38; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.s,p.s); return p.life>0; });
+  drawPlayerLine(v.sx(lieX), v.sy(gnd(lieX))-1.9*v.ppm-34);
   if(night) drawGlowPass(v, discHidden);
   if(flashT>0) flashT-=dt;
 }
@@ -960,6 +962,7 @@ const BAG = {
 const BAG_KEYS=['driver','mid','putter'];
 const SPEC_LEN=22;
 let scene='td', tdHole=null, lie={x:0,y:0}, prevLie2={x:0,y:0}, aim={x:1,y:0}, tdWind={x:0,y:0}, bagKey='driver';
+let shot='bh', playerLine=null;
 let meter=null, fl=null, tdDrag=false, tdLine=null, tdPv=null, tdSplashFx=null;
 const tcam={cx:60,cy:0,ppm:4,my:200};
 const sstep=(a,b,u)=>{ const t=Math.max(0,Math.min(1,(u-a)/(b-a))); return t*t*(3-2*t); };
@@ -1043,11 +1046,20 @@ function tdMakeCourse(sd){
 }
 function scoreName(n,par){ if(n===1) return 'ACE'; const r=n-par; return ({'-3':'Albatross','-2':'Eagle','-1':'Birdie','0':'Par','1':'Bogey','2':'Double bogey','3':'Triple bogey'})[r] || ('+'+r); }
 
+// ----- the player grumbles about whoever's in the way (so people know who the spectators are) -----
+const GRUMBLE = {
+  granny:["Oh great. Cane lady's back.","Ma'am, we're playing through!","Not her again. She hates us.","Careful. Granny's on patrol."],
+  phone:["Buddy. You're on the fairway.","Phone guy's taking a call. On the course. Of course.","Sir, this is a disc golf course.","Hang up and look up, pal."],
+  yoga:["Yoga class on the fairway. Again.","Can you namaste somewhere else?","Who holds yoga on a fairway?","Downward dog, right in my line."],
+};
+function grumble(k){ if(k && GRUMBLE[k]) playerLine={text:pick(GRUMBLE[k]), until:T+3.8}; }
+function drawPlayerLine(x,y){ if(playerLine && T<playerLine.until && state!=='paused') bubble(x,y,playerLine.text); }
+
 // ----- hole setup, disc choice, aiming -----
 function tdSetupHole(){
   tdHole=course[hole-1]; scene='td'; strokes=0; tdWind={...tdHole.wind}; lie={x:0,y:0}; prevLie2={...lie};
   fl=null; meter=null; particles=[]; tdSplashFx=null; granny=null; squirrel=null; obs=[]; coins=[]; terr={hills:[],bz:0};
-  bagKey=tdAutoDisc(); aim=tdDefaultAim(); tdRenderBag();
+  bagKey=tdAutoDisc(); aim=tdDefaultAim(); tdRenderBag(); playerLine=null;
 }
 function tdAutoDisc(){ const d=tdDistPin(lie)/(tdInRough(lie)?0.88:1); return d>98?'driver': d>66?'mid':'putter'; }
 function tdDefaultAim(){
@@ -1066,9 +1078,9 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
   const hd=tdHole, gl=disc.fn[1], tu=disc.fn[2], fa=disc.fn[3];
   const wa=Math.cos(th0)*tdWind.x+Math.sin(th0)*tdWind.y, wc=-Math.sin(th0)*tdWind.x+Math.cos(th0)*tdWind.y;  // tailwind +, push-right +
   const off=Math.max(-0.2,Math.min(0.2,e)), rough=tdInRough(from)?0.88:1;
-  const D=Math.max(4, disc.max*p*rough*(1+wa*0.035*gl/5)*(Math.abs(off)>0.08?0.93:1));
+  const fh=shot==='fh', D=Math.max(4, (fh?0.95:1)*disc.max*p*rough*(1+wa*0.035*gl/5)*(Math.abs(off)>0.08?0.93:1));
   const th=th0-off*1.4;                                                    // early = pulled left, late = pushed right
-  const aT=(-tu)*0.15*p*p*(1+Math.max(0,-wa)*0.15), aF=fa*0.12*(1.25-0.45*p)*(1+Math.max(0,-wa)*0.1);
+  const mir=fh?-1:1, aT=mir*(-tu)*0.15*p*p*(1+Math.max(0,-wa)*0.15), aF=mir*fa*0.12*(1.25-0.45*p)*(1+Math.max(0,-wa)*0.1); // forehand: turn and fade go the other way
   const peak=disc.peak*(0.3+0.7*p), Tf=0.7+D/38, N=Math.max(24,Math.ceil(D/0.35)), nx=-Math.sin(th0), ny=Math.cos(th0);
   const under=hd.trees.filter(t=>dist2(t,from)<t.R+0.3);                   // starting under a canopy: it doesn't count on the way out
   const pts=[{x:from.x,y:from.y,h:1.4,t:0}], ev=[]; let x=from.x, y=from.y, uPrev=0, hit=null, hdg=th;
@@ -1141,7 +1153,7 @@ function meterTap(){ if(!meter) return;
   else tdThrow(meter.p, meter.v); }
 function tdMeterStep(dt){ const m=meter; if(!m) return;
   if(m.ph===1){ m.v+=dt/1.0; if(m.v>=1){ m.v=1; m.p=1; m.ph=2; } }
-  else { m.v-=dt/0.7; if(m.v<=METER_LO){ m.v=METER_LO; tdThrow(m.p, METER_LO); } } }
+  else { m.v-=dt/0.95; if(m.v<=METER_LO){ m.v=METER_LO; tdThrow(m.p, METER_LO); } } }
 function tdThrow(p,e){
   meter=null; const disc=BAG[bagKey];
   rngPlay=mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(p*1000) ^ (Math.round(e*977)*31));
@@ -1176,7 +1188,7 @@ function tdResolve(){
   const r=fl.res, par=tdHole.par;
   if(r.outcome==='in'){ state='in'; tdConfetti(); scores.push(strokes); if(strokes===1) style+=500;
     quip(`${strokes===1?'ACE! ':'CHAINS from '+Math.round(dist2(prevLie2,tdHole.bk))+' m! '}${scoreName(strokes,par)}.`,2600); updateHud(); later(nextHole,2400); return; }
-  if(r.outcome==='spec'){ strokes++; quip("You hit a spectator. +1 and rethrow.",1800); quipped=true; later(()=>{ lie={...prevLie2}; tdAfterLie(); },1300); return; }
+  if(r.outcome==='spec'){ playerLine={text:pick(["Sorry! You were in the way though.","My bad! ...Kind of your bad too.","FORE! (Too late.)"]), until:T+3}; strokes++; quip("You hit a spectator. +1 and rethrow.",1800); quipped=true; later(()=>{ lie={...prevLie2}; tdAfterLie(); },1300); return; }
   if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; strokes++;
     quip(pick(["SPLASH. +1, drop where it went in.","Water hazard! Your disc is now a boat. +1.","Sploosh. That's a stroke and a wet sock."])); quipped=true;
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
@@ -1222,6 +1234,7 @@ function enterPutt(){
   wind=+(tdWind.x*ux+tdWind.y*uy).toFixed(1); coins=[]; squirrel=null; particles=[];
   lieX=-d; prevLie=lieX; scene='putt'; resetDisc(); snapCam(); updateHud();
   afterLie(); snapCam();
+  if(granny) later(()=>{ if(scene==='putt') grumble(granny.k); },500); else playerLine=null;
 }
 function leavePutt(){
   const L=tdLine; lie={x:L.ox+L.ux*lieX, y:L.oy+L.uy*lieX}; scene='td'; granny=null; squirrel=null; particles=[];
@@ -1242,9 +1255,12 @@ function tdKey(e){
   if(state!=='aim') return;
   if(e.key==='ArrowLeft' || e.key==='ArrowRight'){ e.preventDefault(); const a=aimAngle()+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?6:1.5)*Math.PI/180, r=Math.max(10,dist2(aim,lie)); aim={x:lie.x+Math.cos(a)*r, y:lie.y+Math.sin(a)*r}; }
   const i=['1','2','3'].indexOf(e.key); if(i>=0){ bagKey=BAG_KEYS[i]; tdRenderBag(); }
+  if(e.key==='f' || e.key==='F'){ shot=shot==='fh'?'bh':'fh'; tdRenderBag(); }
 }
 function tdRenderBag(){
-  $('bagBtns').innerHTML = BAG_KEYS.map(k=>{ const b=BAG[k]; return `<button class="bagb${k===bagKey?' on':''}" data-k="${k}" title="${b.name}"><b><i style="background:${b.color}"></i>${b.short}</b><small>${b.fn.join(' | ')} · ${b.max} m</small></button>`; }).join('');
+  $('bagBtns').innerHTML = BAG_KEYS.map(k=>{ const b=BAG[k]; return `<button class="bagb${k===bagKey?' on':''}" data-k="${k}" title="${b.name}"><b><i style="background:${b.color}"></i>${b.short}</b><small>${b.fn.join(' | ')} · ${b.max} m</small></button>`; }).join('')
+    + `<button class="bagb shot" id="shotT" title="Backhand or forehand (F)"><b>${shot==='fh'?'Forehand':'Backhand'}</b><small>${shot==='fh'?'fades right':'fades left'} · tap to switch</small></button>`;
+  $('shotT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; shot=shot==='fh'?'bh':'fh'; tdRenderBag(); };
   document.querySelectorAll('.bagb').forEach(x=>{ x.onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; bagKey=x.dataset.k; tdRenderBag(); x.blur(); }; });
 }
 $('throwBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); ac(); tdThrowBtn(); });
@@ -1332,6 +1348,7 @@ function tdDraw(dt){
   if(tdSplashFx){ const f=tdSplashFx; f.t+=dt; ctx.strokeStyle=`rgba(255,255,255,${Math.max(0,1-f.t)})`; ctx.lineWidth=2; for(let i=1;i<=3;i++){ ctx.beginPath(); ctx.arc(sx(f.x),sy(f.y),f.t*14*i,0,7); ctx.stroke(); } if(f.t>1.2) tdSplashFx=null; }
   particles = particles.filter(q=>{ q.life-=dt; q.vy+=12*dt; q.x+=q.vx*dt*38; q.y+=q.vy*dt*38; ctx.fillStyle=q.c; ctx.fillRect(q.x,q.y,q.s,q.s); return q.life>0; });
   if(flashT>0) flashT-=dt;
+  if(state!=='idle' && state!=='over'){ const q=fl?fl.res.pts[0]:lie; drawPlayerLine(sx(q.x), sy(q.y)-Math.max(1.4,p/6)*9-34); }
   if(state==='aim'||state==='meter') tdDrawMeter();
 }
 function tdDrawTree(v,t){
@@ -1407,8 +1424,10 @@ function tdDrawMeter(){
   if(meter && meter.ph===2){ ctx.fillStyle='rgba(29,29,29,.35)'; ctx.fillRect(X(meter.p)-2,y-2,4,h+4); }
   if(meter){ const nx=X(meter.v); ctx.fillStyle='#fffaf0'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(nx-6,y-12); ctx.lineTo(nx+6,y-12); ctx.lineTo(nx,y-2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle='#1d1d1d'; ctx.fillRect(nx-1,y-2,2,h+4); }
   ctx.font='12px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillStyle='#1d1d1d';
-  const msg = !meter ? (isTouch?'Drag to aim, then THROW':'Drag or ←/→ to aim · Space to throw') : meter.ph===1 ? 'Tap to set power' : 'Tap on the line!';
-  ctx.fillText(msg, x0, y-16); ctx.textAlign='right'; ctx.fillText(`${disc.name} · ${disc.fn.join('|')}`, x0+mw, y-16);
+  const msg = !meter ? (isTouch?'Drag to aim, then THROW':'Drag or ←/→ to aim · F: forehand · Space') : meter.ph===1 ? 'Tap to set power' : 'Tap on the line!';
+  ctx.fillText(msg, x0, y-16); ctx.textAlign='right';
+  let rt=`${shot==='fh'?'FH':'BH'} · ${disc.name} · ${disc.fn.join('|')}`; if(ctx.measureText(msg).width+ctx.measureText(rt).width+14>mw) rt=`${shot==='fh'?'FH':'BH'} · ${disc.fn.join('|')}`;
+  if(ctx.measureText(msg).width+ctx.measureText(rt).width+14<=mw) ctx.fillText(rt, x0+mw, y-16);
 }
 
 // ================= loop =================
