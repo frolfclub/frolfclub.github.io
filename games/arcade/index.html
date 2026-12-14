@@ -998,6 +998,10 @@ const tdInPond = p => tdHole.ponds.some(q=>inEllipse(q,p));
 const tdDistPin = p => dist2(p,tdHole.bk);
 const tdInRough = p => dist2(p,{x:0,y:0})>3 && nearest(tdHole.li,p).d > tdHole.fw/2;
 const tdIsOB = p => nearest(tdHole.li,p).d > tdHole.OB;
+const ROLL_G=9.8, ROLL_MU=1.0, ROLL_MU_ROUGH=2.0;
+// ground slope at a point (box decks don't count: discs just stop against them)
+function tdSlope(x,y){ const hs=tdHole.hills.filter(k=>!k.box), e=0.1;
+  return {x:(height2D(hs,{x:x+e,y})-height2D(hs,{x:x-e,y}))/(2*e), y:(height2D(hs,{x,y:y+e})-height2D(hs,{x,y:y-e}))/(2*e)}; }
 function height2D(hills,p){ let g=0; for(const k of hills){ const d=dist2(k,p);
   if(k.box){ const e=d-k.w; g += e<=0 ? k.a : e>=0.1 ? 0 : k.a*(1-e/0.1); } else g+=k.a*Math.exp(-(d*d)/(k.w*k.w)); } return g; }
 
@@ -1031,8 +1035,11 @@ function tdMakeHole(r, h, par, specs){
   for(let i=0,n=0;i<20 && n<ng;i++){ const a=r()*Math.PI*2, d=6+r()*12, p={x:bk.x+Math.cos(a)*d, y:bk.y+Math.sin(a)*d}; if(mk(p,kind())) n++; }
   // rolling ground, kept off the basket
   const hills=[];
-  for(let i=0,n=Math.floor(r()*3);i<n;i++){ const c=pointAt(li,r()*li.len), w=5+r()*8, p={...norm(c,(r()*2-1)*fw*0.6), a:(r()<0.5?-1:1)*(0.2+r()*0.5), w};
-    if(dist2(p,bk) < w*0.8+2 || ponds.some(q=>inEllipse(q,p,w))) continue; hills.push(p); }
+  for(let i=0,n=2+Math.floor(r()*3);i<12 && hills.length<n;i++){ const c=pointAt(li,12+r()*(li.len-20)), w=7+r()*10, p={...norm(c,(r()*2-1)*fw*0.7), a:(r()<0.62?1:-1)*(0.7+r()*1.3), w};
+    if(dist2(p,bk) < w*0.6+3 || dist2(p,tee) < w+4 || ponds.some(q=>inEllipse(q,p,w*0.8)) || hills.some(q=>dist2(q,p)<(q.w+w)*0.6)) continue; hills.push(p); }
+  // most greens sit on a slope, so putts break and short misses roll away
+  if(r()<0.75){ for(let i=0;i<8;i++){ const a=r()*Math.PI*2, dd=4+r()*7, p={x:bk.x+Math.cos(a)*dd, y:bk.y+Math.sin(a)*dd, a:(r()<0.6?1:-1)*(0.6+r()*1.1), w:5+r()*5};
+    if(ponds.some(q=>inEllipse(q,p,p.w*0.6))) continue; hills.push(p); break; } }
   // raised basket: grassy mound, wooden deck or tall pole
   let kindB='', lift=0;
   if(r()<0.4){ const k=r();
@@ -1138,10 +1145,18 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
     ev.push({t:landT, k:'land'});
     // skip and slide along the ground
     const a=pts[pts.length-1], b=pts[pts.length-2]||a, dl=Math.hypot(a.x-b.x,a.y-b.y)||1, sx=hit?0:(a.x-b.x)/dl, sy=hit?0:(a.y-b.y)/dl;
-    const sk=hit?0:(1.2+3.5*p)*(tdInRough(a)?0.45:1)*(disc===BAG.putter?0.7:1);
-    for(let k=1;k<=12 && sk>0;k++){ const f=1-(1-k/12)*(1-k/12), q={x:a.x+sx*sk*f, y:a.y+sy*sk*f, h:0, t:landT+0.6*k/12};
-      if(hd.trees.some(t=>t.k!=='bush' && dist2(t,q)<0.45)) break; pts.push(q); if(tdInPond(q)) break;
+    const sk=hit?0:(1.2+3.5*p)*(disc===BAG.putter?0.7:1);
+    // skid, then roll: slopes speed it up, slow it down or send it sideways (rough grabs harder)
+    let vx=sx*Math.sqrt(2*ROLL_MU*sk), vy=sy*Math.sqrt(2*ROLL_MU*sk), qx=a.x, qy=a.y, tt=landT, moved=0; const DT=0.05;
+    for(let k=0;k<100;k++){ const g=tdSlope(qx,qy), mu=tdInRough({x:qx,y:qy})?ROLL_MU_ROUGH:ROLL_MU, sp=Math.hypot(vx,vy);
+      let ax=-ROLL_G*g.x, ay=-ROLL_G*g.y;
+      if(sp<0.12){ if(Math.hypot(ax,ay)<=mu*1.15) break; vx+=ax*DT; vy+=ay*DT; }
+      else { ax-=mu*vx/sp; ay-=mu*vy/sp; const nvx=vx+ax*DT, nvy=vy+ay*DT; if(nvx*vx+nvy*vy<=0 && Math.hypot(-ROLL_G*g.x,-ROLL_G*g.y)<=mu){ vx=0; vy=0; break; } vx=nvx; vy=nvy; }
+      qx+=vx*DT; qy+=vy*DT; tt+=DT; moved+=Math.hypot(vx,vy)*DT; const q={x:qx, y:qy, h:0, t:tt};
+      if(hd.trees.some(t=>t.k!=='bush' && dist2(t,q)<0.45)) break; pts.push(q); if(tdInPond(q) || tdIsOB(q)) break;
       if(tdSpecHit(q,T0+q.t)){ res.outcome='spec'; ev.push({t:q.t, k:'spec'}); break; } }
+    const rl=dist2(pts[pts.length-1], a);
+    if(rl > sk+3 || (sk===0 && rl>2.5)) res.rolled=rl;
     const end=pts[pts.length-1];
     if(res.outcome==='spec'){}
     else if(tdInPond(end)){ res.outcome='water'; res.drop=tdDropBack(pts,from,q=>!tdInPond(q)); }
@@ -1224,6 +1239,7 @@ function tdResolve(){
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
   if(r.outcome==='ob'){ buzz(); strokes++; quip(pick(["OB. +1, play it from where it went out.","Out of bounds. The parking lot thanks you. +1.","Past the rope. +1."])); quipped=true;
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
+  if(r.rolled && !quipped){ quip(pick(["And it's rolling... downhill. Of course.","Gravity has opinions about that one.","Rolled "+Math.round(r.rolled)+" m. The hill giveth and the hill taketh."]),1500); quipped=true; }
   later(()=>{ lie={x:r.end.x,y:r.end.y}; tdAfterLie(); },500);
 }
 function tdAfterLie(){
@@ -1358,8 +1374,17 @@ function tdDraw(dt){
   ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillStyle='rgba(239,230,204,.8)';
   [0.25,0.75].forEach(f=>{ const c=pointAt(hd.li,hd.len*f); [-1,1].forEach(sd=>{ const q={x:c.x-c.uy*sd*(hd.OB+3), y:c.y+c.ux*sd*(hd.OB+3)}; ctx.fillText('OB',sx(q.x),sy(q.y)+4); }); });
   // hills: lighter on top, darker in hollows
-  hd.hills.forEach(k=>{ if(k.box) return; const x=sx(k.x), y=sy(k.y), r=k.w*1.6*p, g=ctx.createRadialGradient(x,y,0,x,y,r);
-    g.addColorStop(0, k.a>0 ? `rgba(240,240,190,${Math.min(0.3,k.a*0.25)})` : `rgba(20,40,10,${Math.min(0.3,-k.a*0.35)})`); g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); });
+  hd.hills.forEach(k=>{ if(k.box) return; const x=sx(k.x), y=sy(k.y), r=k.w*1.8*p, up=k.a>0, A=Math.abs(k.a);
+    // light from the top-left: hills get a bright cap and a shaded far side, hollows the opposite
+    const off=k.w*0.35*p*(up?-1:1), g=ctx.createRadialGradient(x+off,y+off,0,x,y,r);
+    g.addColorStop(0, up ? `rgba(245,240,185,${Math.min(0.42,0.14+A*0.16)})` : `rgba(15,35,10,${Math.min(0.45,0.16+A*0.18)})`);
+    g.addColorStop(0.55, up ? 'rgba(245,240,185,0.06)' : 'rgba(15,35,10,0.08)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+    const sh=ctx.createRadialGradient(x-off,y-off,0,x,y,r); sh.addColorStop(0, up?`rgba(10,30,5,${Math.min(0.3,0.08+A*0.1)})`:`rgba(245,240,185,${Math.min(0.25,0.06+A*0.08)})`); sh.addColorStop(0.6,'rgba(0,0,0,0)');
+    ctx.fillStyle=sh; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+    // contour rings every 0.4 m of height
+    ctx.lineWidth=1; ctx.strokeStyle= up ? 'rgba(60,80,30,.35)' : 'rgba(20,40,15,.4)';
+    for(let lv=0.5; lv<A; lv+=0.5){ const rr=k.w*Math.sqrt(Math.log(A/lv))*p; if(rr<3) continue; ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.stroke(); } });
   // ponds
   hd.ponds.forEach(q=>{ ctx.save(); ctx.translate(sx(q.x),sy(q.y)); ctx.rotate(q.rot);
     ctx.fillStyle='#4b7788'; ctx.beginPath(); ctx.ellipse(0,0,q.rx*p+3,q.ry*p+3,0,0,7); ctx.fill();
