@@ -71,10 +71,12 @@
   /* arcade: bottom bar with the bag and the throw button (top-down view only) */
   #bar { position:fixed; left:6px; right:6px; bottom:6px; display:flex; justify-content:space-between; align-items:flex-end; z-index:3; pointer-events:none; }
   #bar.hide { display:none; }
-  #bagBtns { display:flex; gap:5px; pointer-events:auto; }
+  #bagBtns { display:flex; flex-direction:column; align-items:flex-start; gap:4px; pointer-events:auto; } .brow { display:flex; gap:5px; }
+  .brow:first-child .bagb { padding-top:2px; padding-bottom:2px; } .brow:first-child .bagb b { font-size:13px; }
   .bagb { font:inherit; text-align:left; background:var(--grain), #f6efd9; border:1px dashed #8a7a58; padding:4px 7px; cursor:pointer; color:var(--ink); box-shadow:2px 2px 0 rgba(0,0,0,.35); min-width:76px; }
   .bagb.on { border:2px solid var(--rust); background:var(--grain), #fff6dc; }
-  .bagb.shot { border-style:solid; } .bagb.shot.fh { background:var(--grain), var(--mustard); border:2px solid var(--rust); }
+  .bagb.shot { border-style:solid; }
+  .angb { display:flex; align-items:center; gap:4px; padding:2px 3px; cursor:default; } .angb span { text-align:center; min-width:62px; } .angb button { font:18px "Permanent Marker",cursive; background:var(--cardboard); border:1px solid #7a5a32; width:26px; height:34px; cursor:pointer; padding:0; color:var(--ink); } .bagb.shot.fh { background:var(--grain), var(--mustard); border:2px solid var(--rust); }
   .bagb b { font:14px "Permanent Marker",cursive; display:block; } .bagb small { font-size:10px; color:#5b4a30; display:block; white-space:nowrap; }
   .bagb i { display:inline-block; width:16px; height:7px; border-radius:50%; border:1px solid #1d1d1d; vertical-align:middle; margin-right:4px; }
   #throwBtn { pointer-events:auto; font:22px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--mustard); border:1px solid #7a5a32; padding:12px 18px 9px; box-shadow:3px 3px 0 rgba(0,0,0,.45); cursor:pointer; touch-action:none; }
@@ -604,6 +606,7 @@ function pauseMenu(){
     <p><b>Aim:</b> drag on the course (or use ← →). The dotted line is a perfect full-power throw with that disc.</p>
     <p><b>Throw:</b> hit THROW (or Space). Tap once to set power, then tap again when the needle is back on the line. Early = pulled left, late = pushed right.</p>
     <p><b>Shot height</b> (button or H): Low stays under about 2 m to punch under branches, High clears small trees. Both go a bit shorter.</p>
+    <p><b>Release angle</b> (‹ › or Q / E): hyzer bends the flight toward the fade side, anhyzer toward the turn side. Big = more bend.</p>
     <p><b>Forehand:</b> the toggle next to the bag (or F) flips the flight: turn and fade go the other way.</p>
     <p><b>Discs:</b> Driver goes far and fades hard at the end. Mid is in between. Putter is short and straight. Lies in the rough lose a bit of distance.</p>
     <p><b>Trees</b> can kick you anywhere. <b>Water</b> and <b>OB</b> (past the rope): +1 and play from where it went out. <b>Spectators:</b> +1 and rethrow.</p>
@@ -964,7 +967,8 @@ const BAG = {
 const BAG_KEYS=['driver','mid','putter'];
 const SPEC_LEN=22;
 let scene='td', tdHole=null, lie={x:0,y:0}, prevLie2={x:0,y:0}, aim={x:1,y:0}, tdWind={x:0,y:0}, bagKey='driver';
-let shot='bh', shotH='normal', playerLine=null;
+let shot='bh', shotH='normal', ang=0,  // release angle: -2 big hyzer .. 0 flat .. +2 big anhyzer
+    playerLine=null;
 const SHOT_H={ normal:{label:'Normal', note:'regular height', peak:1, dist:1, wind:1}, low:{label:'Low', note:'stays under ~2 m', peak:0, dist:0.85, wind:0.8}, high:{label:'High', note:'clears small trees', peak:1.7, dist:0.88, wind:1.3} };
 let meter=null, fl=null, tdDrag=false, tdLine=null, tdPv=null, tdSplashFx=null;
 const tcam={cx:60,cy:0,ppm:4,my:200};
@@ -1065,7 +1069,7 @@ function drawPlayerLine(x,y){ if(playerLine && T<playerLine.until && state!=='pa
 function tdSetupHole(){
   tdHole=course[hole-1]; scene='td'; strokes=0; tdWind={...tdHole.wind}; lie={x:0,y:0}; prevLie2={...lie};
   fl=null; meter=null; particles=[]; tdSplashFx=null; granny=null; squirrel=null; obs=[]; coins=[]; terr={hills:[],bz:0};
-  bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; tdRenderBag(); playerLine=null;
+  bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; ang=0; tdRenderBag(); playerLine=null;
 }
 function tdAutoDisc(){ const d=tdDistPin(lie)/(tdInRough(lie)?0.88:1); return d>98?'driver': d>66?'mid':'putter'; }
 function tdDefaultAim(){
@@ -1092,7 +1096,7 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
   const leak=new Map(), pts=[{x:from.x,y:from.y,h:1.4,t:0}], ev=[]; let x=from.x, y=from.y, uPrev=0, hit=null, hdg=th;
   for(let i=1;i<=N;i++){
     const tau=i/N, u=0.55*tau+0.45*(1-(1-tau)*(1-tau)), ds=(u-uPrev)*D; uPrev=u;
-    hdg=th+aT*sstep(0.08,0.6,u)-aF*Math.pow(sstep(0.5,1,u),1.4);
+    hdg=th+aT*sstep(0.08,0.6,u)-aF*Math.pow(sstep(0.5,1,u),1.4)+mir*ang*0.13*sstep(0.05,0.9,u);  // anhyzer bends toward the turn side, hyzer toward the fade side
     x+=Math.cos(hdg)*ds+nx*wc*SH.wind*0.014*ds*gl/5; y+=Math.sin(hdg)*ds+ny*wc*SH.wind*0.014*ds*gl/5;
     const h=1.4*(1-u)+peak*Math.sin(Math.PI*Math.pow(u,0.85)), t=Tf*tau;
     pts.push({x,y,h:Math.max(0,h),t});
@@ -1220,7 +1224,7 @@ function tdAfterLie(){
   if(strokes>=cap){ state='wait'; quip(`Mercy rule. We'll call it a ${cap}.`); scores.push(cap); updateHud(); later(nextHole,1400); return; }
   const d=tdDistPin(lie);
   if(d<=C2){ state='wait'; updateHud(); if(performance.now()>quipLock-800) quip(d<=C1?"Parked! Putter time.":"Circle 2. Putter time.",1300); later(enterPutt,1000); return; }
-  bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; state='aim'; tdRenderBag(); updateHud();
+  bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; ang=0; state='aim'; tdRenderBag(); updateHud();
 }
 
 // ----- switching to and from the side-view putting -----
@@ -1273,16 +1277,26 @@ function tdKey(e){
   if(e.key==='ArrowLeft' || e.key==='ArrowRight'){ e.preventDefault(); const a=aimAngle()+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?6:1.5)*Math.PI/180, r=Math.max(10,dist2(aim,lie)); aim={x:lie.x+Math.cos(a)*r, y:lie.y+Math.sin(a)*r}; }
   const i=['1','2','3'].indexOf(e.key); if(i>=0){ bagKey=BAG_KEYS[i]; tdRenderBag(); }
   if(e.key==='h' || e.key==='H') cycleH();
+  if(e.key==='q' || e.key==='Q') setAng(ang-1);
+  if(e.key==='e' || e.key==='E') setAng(ang+1);
   if(e.key==='f' || e.key==='F'){ shot=shot==='fh'?'bh':'fh'; tdRenderBag(); }
 }
+const ANG_NAMES={'-2':'Big hyzer','-1':'Hyzer','0':'Flat','1':'Anhyzer','2':'Big anhyzer'};
+function setAng(a){ ang=Math.max(-2,Math.min(2,a)); tdRenderBag(); }
 function cycleH(){ shotH = shotH==='normal'?'low':shotH==='low'?'high':'normal'; tdRenderBag(); quip(shotH==='low'?'Low punch. Stays under the branches.':shotH==='high'?'High shot. Over the small stuff.':'Normal height.',1000); }
 function tdRenderBag(){
   $('bagBtns').innerHTML = BAG_KEYS.map(k=>{ const b=BAG[k]; return `<button class="bagb${k===bagKey?' on':''}" data-k="${k}" title="${b.name}"><b><i style="background:${b.color}"></i>${b.short}</b><small>${b.fn.join(' | ')} · ${b.max} m</small></button>`; }).join('')
     + `<button class="bagb shot${shot==='fh'?' fh':''}" id="shotT" title="Backhand or forehand (F)"><b>${shot==='fh'?'Forehand':'Backhand'}</b><small>${shot==='fh'?'fades right':'fades left'} · tap to switch</small></button>`;
   $('bagBtns').insertAdjacentHTML('beforeend', `<button class="bagb shot${shotH!=='normal'?' fh':''}" id="htT" title="Shot height (H)"><b>${SHOT_H[shotH].label}</b><small>${SHOT_H[shotH].note}</small></button>`);
+  $('bagBtns').insertAdjacentHTML('beforeend', `<div class="bagb angb${ang?' fh':''}" title="Release angle (Q / E)"><button id="angL" aria-label="More hyzer">‹</button><span><b>${ANG_NAMES[ang]}</b><small>${ang<0?'curves '+(shot==='fh'?'right':'left'):ang>0?'curves '+(shot==='fh'?'left':'right'):'release angle'}</small></span><button id="angR" aria-label="More anhyzer">›</button></div>`);
+  $('angL').onclick=e=>{ e.stopPropagation(); if(state==='aim') setAng(ang-1); };
+  $('angR').onclick=e=>{ e.stopPropagation(); if(state==='aim') setAng(ang+1); };
   $('htT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; cycleH(); };
   $('shotT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; shot=shot==='fh'?'bh':'fh'; tdRenderBag(); quip(shot==='fh'?'Forehand. Fades right.':'Backhand. Fades left.',1000); };
   document.querySelectorAll('.bagb[data-k]').forEach(x=>{ x.onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; bagKey=x.dataset.k; tdRenderBag(); x.blur(); }; });
+  // two rows: shot controls on top, discs below
+  const bb=$('bagBtns'), r1=document.createElement('div'), r2=document.createElement('div'); r1.className='brow'; r2.className='brow';
+  [...bb.children].forEach(c=>(c.dataset.k?r2:r1).appendChild(c)); bb.append(r1,r2);
 }
 $('throwBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); ac(); tdThrowBtn(); });
 function tdSndDisc(){ if(!fl || state!=='fly') return null; return {phase: fl.pos.h>0.05 ? 'fly' : 'roll', vx: fl.pos.h>0.05 ? 12 : 2, vy:0}; }
@@ -1295,7 +1309,7 @@ function tdCamTarget(){
   if(fl){ pts.push(fl.pos, fl.res.end); }
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; pts.forEach(p=>{ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); y0=Math.min(y0,p.y); y1=Math.max(y1,p.y); });
   const pad=10; let bw=x1-x0+pad*2, bh=y1-y0+pad*2; bw=Math.max(bw,50); bh=Math.max(bh,30);
-  const top=W<=640?84:46, bot=H-(state==='idle'||state==='over'?20:96);
+  const top=W<=640?84:46, bot=H-(state==='idle'||state==='over'?20:118);
   const ppm=Math.min((W-30)/bw, Math.max(60,bot-top)/bh, 14);
   return {cx:(x0+x1)/2, cy:(y0+y1)/2, ppm, my:(top+bot)/2};
 }
@@ -1451,7 +1465,7 @@ function tdDrawMeter(){
   if(meter && meter.ph===2){ ctx.fillStyle='rgba(29,29,29,.35)'; ctx.fillRect(X(meter.p)-2,y-2,4,h+4); }
   if(meter){ const nx=X(meter.v); ctx.fillStyle='#fffaf0'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(nx-6,y-12); ctx.lineTo(nx+6,y-12); ctx.lineTo(nx,y-2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle='#1d1d1d'; ctx.fillRect(nx-1,y-2,2,h+4); }
   ctx.font='12px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillStyle='#1d1d1d';
-  const msg = !meter ? (isTouch?'Drag to aim, then THROW':'Drag or ←/→ to aim · F/H: shot · Space') : meter.ph===1 ? 'Tap to set power' : 'Tap on the line!';
+  const msg = !meter ? (isTouch?'Drag to aim, then THROW':'Drag or ←/→ to aim · F/H/Q/E: shot · Space') : meter.ph===1 ? 'Tap to set power' : 'Tap on the line!';
   ctx.fillText(msg, x0, y-16); ctx.textAlign='right';
   let rt=`${shot==='fh'?'FH':'BH'} · ${disc.name} · ${disc.fn.join('|')}`; if(ctx.measureText(msg).width+ctx.measureText(rt).width+14>mw) rt=`${shot==='fh'?'FH':'BH'} · ${disc.fn.join('|')}`;
   if(ctx.measureText(msg).width+ctx.measureText(rt).width+14<=mw) ctx.fillText(rt, x0+mw, y-16);
