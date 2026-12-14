@@ -1096,7 +1096,7 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
     x+=Math.cos(hdg)*ds+nx*wc*SH.wind*0.014*ds*gl/5; y+=Math.sin(hdg)*ds+ny*wc*SH.wind*0.014*ds*gl/5;
     const h=1.4*(1-u)+peak*Math.sin(Math.PI*Math.pow(u,0.85)), t=Tf*tau;
     pts.push({x,y,h:Math.max(0,h),t});
-    if(collide && (hit=tdCollide(pts[pts.length-1],under,T0+t,rnd,leak))){ hit.t=t; break; }
+    if(collide && (hit=tdCollide(pts[pts.length-1],under,T0+t,rnd,leak))){ hit.t=t; hit.u=u; break; }
   }
   const res={pts, ev, D, outcome:'lie', drop:null};
   if(!collide) { res.end=pts[pts.length-1]; return res; }
@@ -1107,7 +1107,9 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
     ev.push({t:hit.t, k:hit.kind, tree:hit.tree});
     const r1=rnd(), r2=rnd();
     if(hit.kind==='chains'){
-      if(r1<0.3){ ev[0].k='spit'; const d=rot(Math.PI+(r2-0.5)*2); fall(hd.bk.x+d.x*(0.8+r2*1.5), hd.bk.y+d.y*(0.8+r2*1.5), 0, 0.6, 0.4); }
+      // spit chance follows speed: still flying hard (early in the flight) = 45%, dying into the chains at the end = 15%
+      const spit=0.45-0.30*sstep(0.5,0.85,hit.u);
+      if(r1<spit){ ev[0].k='spit'; const d=rot(Math.PI+(r2-0.5)*2); fall(hd.bk.x+d.x*(0.8+r2*1.5), hd.bk.y+d.y*(0.8+r2*1.5), 0, 0.6, 0.4); }
       else { res.outcome='in'; fall(hd.bk.x, hd.bk.y, hd.bz+0.62, 0.35); }
     } else if(hit.kind==='pole'){ fall(last.x-cx*(0.5+r2), last.y-cy*(0.5+r2), 0, 0.5, 0.3); }
     else if(hit.kind==='spec'){ res.outcome='spec'; fall(last.x-cx*(0.6+r2), last.y-cy*(0.6+r2), 0, 0.5, 0.4); }
