@@ -1151,10 +1151,11 @@ function tdThrowBtn(){ if(scene!=='td' || !$('overlay').classList.contains('hidd
 function tick(f){ const a=A(); if(a) tone('square',f,a.currentTime,0.04,0.03,a); }
 function meterTap(){ if(!meter) return;
   if(meter.ph===1){ meter.p=Math.max(0.05,meter.v); meter.ph=2; tick(880); }
+  else if(meter.grace>0){ meter.grace=0; }   // late power tap after the needle topped out: counts as 100%, not as the accuracy tap
   else tdThrow(meter.p, meter.v); }
 function tdMeterStep(dt){ const m=meter; if(!m) return;
-  if(m.ph===1){ m.v+=dt/1.0; if(m.v>=1){ m.v=1; m.p=1; m.ph=2; } }
-  else { m.v-=dt/0.95; if(m.v<=METER_LO){ m.v=METER_LO; tdThrow(m.p, METER_LO); } } }
+  if(m.ph===1){ m.v+=dt/1.0; if(m.v>=1){ m.v=1; m.p=1; m.ph=2; m.grace=0.35; } }
+  else { if(m.grace>0) m.grace-=dt; m.v-=dt/0.95; if(m.v<=METER_LO){ m.v=METER_LO; tdThrow(m.p, METER_LO); } } }
 function tdThrow(p,e){
   meter=null; const disc=BAG[bagKey];
   rngPlay=mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(p*1000) ^ (Math.round(e*977)*31));
