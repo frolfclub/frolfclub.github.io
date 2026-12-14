@@ -84,6 +84,8 @@
   #throwBtn:disabled { opacity:.5; }
   @media (max-width:640px), (max-height:420px) { .bagb { min-width:0; padding:3px 5px; } .bagb small { display:none; } #throwBtn { font-size:18px; padding:9px 12px 7px; } }
   body.td #help { display:none; }
+  #modeBtn { position:fixed; right:6px; bottom:74px; z-index:3; font:15px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--cardboard); border:1px solid #7a5a32; padding:6px 10px 4px; box-shadow:2px 2px 0 rgba(0,0,0,.45); cursor:pointer; text-align:center; }
+  #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:40px; } #modeBtn.hide { display:none; }
   .card table td.u { background:#dfe9c8; } .card table td.o { background:#f1d3c2; }
 </style>
 </head>
@@ -102,6 +104,7 @@
 </div>
 <div id="quip"></div>
 <div id="help">Putting: drag back from anywhere, let go. Inside 2 m is a tap-in.</div>
+<button id="modeBtn" class="hide"></button>
 <div id="bar" class="hide"><div id="bagBtns"></div><button id="throwBtn">THROW</button></div>
 <div id="overlay"><div class="card" id="card"></div></div>
 
@@ -387,6 +390,9 @@ function updateHud(){
   const rel = scores.reduce((s,v,i)=>s+v-course[i].par,0), th = state==='aim'||state==='idle'?strokes+1:strokes;
   document.body.classList.toggle('td', scene==='td');
   $('bar').classList.toggle('hide', scene!=='td' || state==='idle' || state==='over');
+  const mOK = state==='aim' && (scene==='putt' || tdDistPin(lie)<=PUTT_OPT);
+  $('modeBtn').classList.toggle('hide', !mOK); $('modeBtn').classList.toggle('inputt', scene==='putt');
+  $('modeBtn').innerHTML = scene==='putt' ? 'Throw it instead<small>top-down view, meter</small>' : 'Putt it<small>switch to putting view</small>';
   $('hHole').textContent = (mode==='daily'?'★ ':'')+`Hole ${hole}/${HOLES} · Par ${tdHole?tdHole.par:3}`;
   if(scene==='td'){
     $('hDist').textContent = `${Math.round(tdDistPin(lie))} m to pin${tdInRough(lie)?' · rough':''} · Throw ${th}`;
@@ -507,7 +513,7 @@ function afterLie(){
   if(Math.abs(lieX) < 0.5) lieX = lieX<0 ? -0.5 : 0.5;
   if(relief()) later(()=>quip(pick(Q.relief)),300);
   if(mercy()) return;
-  if(Math.abs(lieX) > C2) return leavePutt();
+  if(Math.abs(lieX) > puttMax) return leavePutt();
   if(Math.abs(lieX) <= TAPIN) return tapIn();
   nextPutt();
 }
@@ -610,6 +616,7 @@ function pauseMenu(){
     <p><b>Forehand:</b> the toggle next to the bag (or F) flips the flight: turn and fade go the other way.</p>
     <p><b>Discs:</b> Driver goes far and fades hard at the end. Mid is in between. Putter is short and straight. Lies in the rough lose a bit of distance.</p>
     <p><b>Trees</b> can kick you anywhere. <b>Water</b> and <b>OB</b> (past the rope): +1 and play from where it went out. <b>Spectators:</b> +1 and rethrow.</p>
+    <p><b>Inside 40 m</b> you can hit <b>Putt it</b> to putt instead of throwing; inside 20 m it switches to putting on its own, and <b>Throw it instead</b> takes you back.</p>
     <p><b>Inside 20 m:</b> putting view. Drag back, let go. Inside 2 m is a tap-in.</p>
     <p class="best">Keys: 1/2/3 pick a disc, Space throws, Esc for the menu.</p>
     <div class="stack"><button class="big alt" id="pBack">Back</button></div>`; $('pBack').onclick=back; };
@@ -694,7 +701,7 @@ function draw(dt){
   }
   obs.forEach(o=> o.t==='pond' && drawPond(v,o));
   ctx.font='12px "Special Elite",monospace'; ctx.textAlign='center';
-  [2,5,10,15,20,25].forEach(m=>{ const x=v.sx(-m); if(x<-20||x>W+20) return; const y=v.sy(gnd(-m));
+  [2,5,10,15,20,25,30,35,40].forEach(m=>{ const x=v.sx(-m); if(x<-20||x>W+20) return; const y=v.sy(gnd(-m));
     ctx.fillStyle = m===2?'#e8c547':(m===10?'#f0e8d0':'rgba(29,29,29,.55)'); ctx.fillRect(x-1,y+2,2,9);
     ctx.fillStyle= night ? 'rgba(239,230,204,.6)' : 'rgba(29,29,29,.7)'; ctx.fillText(m===2?'tap-in':(m===10?'C1 · 10m':m+'m'),x,y+24); });
   ctx.strokeStyle='rgba(232,197,71,.45)'; ctx.lineWidth=5; ctx.beginPath();
@@ -967,6 +974,7 @@ const BAG = {
 const BAG_KEYS=['driver','mid','putter'];
 const SPEC_LEN=22;
 let scene='td', tdHole=null, lie={x:0,y:0}, prevLie2={x:0,y:0}, aim={x:1,y:0}, tdWind={x:0,y:0}, bagKey='driver';
+let stayTD=false, puttMax=C2;
 let shot='bh', shotH='normal', ang=0,  // release angle: -2 big hyzer .. 0 flat .. +2 big anhyzer
     playerLine=null;
 const SHOT_H={ normal:{label:'Normal', note:'regular height', peak:1, dist:1, wind:1}, low:{label:'Low', note:'stays under ~2 m', peak:0, dist:0.85, wind:0.8}, high:{label:'High', note:'clears small trees', peak:1.7, dist:0.88, wind:1.3} };
@@ -1165,7 +1173,7 @@ function tdCollide(q,under,t,rnd,leak){
 const METER_LO=-0.2, OVERCOOK=2.2;   // miss the top: you still get 100%, but accuracy errors count 2.2x (narrower window)
 const accMul = () => meter && meter.over ? OVERCOOK : 1;
 function tdThrowBtn(){ if(scene!=='td' || !$('overlay').classList.contains('hidden')) return;
-  if(state==='aim'){ meter={ph:1,v:0,p:0}; state='meter'; tick(660); }
+  if(state==='aim'){ meter={ph:1,v:0,p:0}; state='meter'; tick(660); updateHud(); }
   else if(state==='meter') meterTap(); }
 function tick(f){ const a=A(); if(a) tone('square',f,a.currentTime,0.04,0.03,a); }
 function meterTap(){ if(!meter) return;
@@ -1178,7 +1186,7 @@ function tdMeterStep(dt){ const m=meter; if(!m) return;
 function tdThrow(p,e){
   meter=null; const disc=BAG[bagKey];
   rngPlay=mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(p*1000) ^ (Math.round(e*977)*31));
-  strokes++; prevLie2={...lie}; quipped=false;
+  strokes++; prevLie2={...lie}; quipped=false; stayTD=false;
   const res=tdSim(lie, aimAngle(), p, e, disc, true, rngPlay, T);
   fl={res, t:0, i:0, ei:0, pos:{x:lie.x,y:lie.y,h:1.4}, trail:[], disc:bagKey};
   state='fly'; releaseSnd(); updateHud();
@@ -1223,7 +1231,7 @@ function tdAfterLie(){
   const cap=tdHole.par+6;
   if(strokes>=cap){ state='wait'; quip(`Mercy rule. We'll call it a ${cap}.`); scores.push(cap); updateHud(); later(nextHole,1400); return; }
   const d=tdDistPin(lie);
-  if(d<=C2){ state='wait'; updateHud(); if(performance.now()>quipLock-800) quip(d<=C1?"Parked! Putter time.":"Circle 2. Putter time.",1300); later(enterPutt,1000); return; }
+  if(d<=C2 && !stayTD){ state='wait'; updateHud(); if(performance.now()>quipLock-800) quip(d<=C1?"Parked! Putter time.":"Circle 2. Putter time.",1300); later(enterPutt,1000); return; }
   bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; ang=0; state='aim'; tdRenderBag(); updateHud();
 }
 
@@ -1253,10 +1261,15 @@ function enterPutt(){
         if(Math.abs(slopeAt(terr,x))<0.25 && x+hw<-2.5 && !inPond(x-hw,obs) && !inPond(x+hw,obs) && obs.every(o=>o.t==='pond' || Math.abs(o.x-x)>hw+1)) granny={k:'yoga', x0:x, x1:x, sp:0, ph:sp.ph, n:sp.n}; } }
     else granny={k:sp.k, x0:-d+2.5, x1:-2.8, sp:sp.sp, ph:sp.ph}; }
   wind=+(tdWind.x*ux+tdWind.y*uy).toFixed(1); coins=[]; squirrel=null; particles=[];
-  lieX=-d; prevLie=lieX; scene='putt'; resetDisc(); snapCam(); updateHud();
+  lieX=-d; prevLie=lieX; puttMax=Math.max(C2,d)+0.5; scene='putt'; resetDisc(); snapCam(); updateHud();
   afterLie(); snapCam();
   if(granny) later(()=>{ if(scene==='putt') grumble(granny.k); },500); else playerLine=null;
 }
+// optional switch: putt from up to 40 m, or throw (top-down) from inside circle 2
+const PUTT_OPT=40;
+function modeSwitch(){ if(state!=='aim') return;
+  if(scene==='td'){ if(tdDistPin(lie)<=PUTT_OPT){ stayTD=false; enterPutt(); } }
+  else { const L=tdLine; lie={x:L.ox+L.ux*lieX, y:L.oy+L.uy*lieX}; scene='td'; granny=null; squirrel=null; particles=[]; stayTD=true; tdAfterLie(); tdSnapCam(); updateHud(); } }
 function leavePutt(){
   const L=tdLine; lie={x:L.ox+L.ux*lieX, y:L.oy+L.uy*lieX}; scene='td'; granny=null; squirrel=null; particles=[];
   quip("Rolled out of circle 2. Back to the bag.",1600); quipLock=0; tdAfterLie(); tdSnapCam(); updateHud();
@@ -1302,6 +1315,7 @@ function tdRenderBag(){
   const bb=$('bagBtns'), r1=document.createElement('div'), r2=document.createElement('div'); r1.className='brow'; r2.className='brow';
   [...bb.children].forEach(c=>(c.dataset.k?r2:r1).appendChild(c)); bb.append(r1,r2);
 }
+$('modeBtn').addEventListener('click', e=>{ e.stopPropagation(); ac(); modeSwitch(); });
 $('throwBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); ac(); tdThrowBtn(); });
 function tdSndDisc(){ if(!fl || state!=='fly') return null; return {phase: fl.pos.h>0.05 ? 'fly' : 'roll', vx: fl.pos.h>0.05 ? 12 : 2, vy:0}; }
 
