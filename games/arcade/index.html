@@ -76,7 +76,7 @@
   .bagb { font:inherit; text-align:left; background:var(--grain), #f6efd9; border:1px dashed #8a7a58; padding:4px 7px; cursor:pointer; color:var(--ink); box-shadow:2px 2px 0 rgba(0,0,0,.35); min-width:76px; }
   .bagb.on { border:2px solid var(--rust); background:var(--grain), #fff6dc; }
   .bagb.shot { border-style:solid; }
-  .angb { display:flex; align-items:center; gap:4px; padding:2px 3px; cursor:default; } .angb span { text-align:center; min-width:62px; } .angb button { font:18px "Permanent Marker",cursive; background:var(--cardboard); border:1px solid #7a5a32; width:26px; height:34px; cursor:pointer; padding:0; color:var(--ink); } .bagb.shot.fh { background:var(--grain), var(--mustard); border:2px solid var(--rust); }
+  .angb { display:flex; align-items:center; gap:4px; padding:2px 3px; cursor:default; } .angb span { text-align:center; min-width:62px; } #htD,#htU { font-size:13px; } .angb button { font:18px "Permanent Marker",cursive; background:var(--cardboard); border:1px solid #7a5a32; width:26px; height:34px; cursor:pointer; padding:0; color:var(--ink); } .bagb.shot.fh { background:var(--grain), var(--mustard); border:2px solid var(--rust); }
   .bagb b { font:14px "Permanent Marker",cursive; display:block; } .bagb small { font-size:10px; color:#5b4a30; display:block; white-space:nowrap; }
   .bagb i { display:inline-block; width:16px; height:7px; border-radius:50%; border:1px solid #1d1d1d; vertical-align:middle; margin-right:4px; }
   #throwBtn { pointer-events:auto; font:22px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--mustard); border:1px solid #7a5a32; padding:12px 18px 9px; box-shadow:3px 3px 0 rgba(0,0,0,.45); cursor:pointer; touch-action:none; }
@@ -605,7 +605,7 @@ function pauseMenu(){
   $('pHow').onclick = () => { $('card').innerHTML = `<h1>How to play</h1>
     <p><b>Aim:</b> drag on the course (or use ← →). The dotted line is a perfect full-power throw with that disc.</p>
     <p><b>Throw:</b> hit THROW (or Space). Tap once to set power, then tap again when the needle is back on the line. Early = pulled left, late = pushed right.</p>
-    <p><b>Shot height</b> (button or H): Low stays under about 2 m to punch under branches, High clears small trees. Both go a bit shorter.</p>
+    <p><b>Shot height</b> (▲ ▼, ↑ ↓ or H): Low stays under about 2 m to punch under branches, High clears small trees. Both go a bit shorter.</p>
     <p><b>Release angle</b> (‹ › or Q / E): hyzer bends the flight toward the fade side, anhyzer toward the turn side. Big = more bend.</p>
     <p><b>Forehand:</b> the toggle next to the bag (or F) flips the flight: turn and fade go the other way.</p>
     <p><b>Discs:</b> Driver goes far and fades hard at the end. Mid is in between. Putter is short and straight. Lies in the rough lose a bit of distance.</p>
@@ -1277,21 +1277,25 @@ function tdKey(e){
   if(e.key==='ArrowLeft' || e.key==='ArrowRight'){ e.preventDefault(); const a=aimAngle()+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?6:1.5)*Math.PI/180, r=Math.max(10,dist2(aim,lie)); aim={x:lie.x+Math.cos(a)*r, y:lie.y+Math.sin(a)*r}; }
   const i=['1','2','3'].indexOf(e.key); if(i>=0){ bagKey=BAG_KEYS[i]; tdRenderBag(); }
   if(e.key==='h' || e.key==='H') cycleH();
+  if(e.key==='ArrowUp' || e.key==='ArrowDown'){ e.preventDefault(); stepH(e.key==='ArrowUp'?1:-1); }
   if(e.key==='q' || e.key==='Q') setAng(ang-1);
   if(e.key==='e' || e.key==='E') setAng(ang+1);
   if(e.key==='f' || e.key==='F'){ shot=shot==='fh'?'bh':'fh'; tdRenderBag(); }
 }
 const ANG_NAMES={'-2':'Big hyzer','-1':'Hyzer','0':'Flat','1':'Anhyzer','2':'Big anhyzer'};
 function setAng(a){ ang=Math.max(-2,Math.min(2,a)); tdRenderBag(); }
+const H_ORDER=['low','normal','high'];
+function stepH(d){ const i=Math.max(0,Math.min(2,H_ORDER.indexOf(shotH)+d)); if(H_ORDER[i]===shotH) return; shotH=H_ORDER[i]; tdRenderBag(); quip(shotH==='low'?'Low punch. Stays under the branches.':shotH==='high'?'High shot. Over the small stuff.':'Normal height.',1000); }
 function cycleH(){ shotH = shotH==='normal'?'low':shotH==='low'?'high':'normal'; tdRenderBag(); quip(shotH==='low'?'Low punch. Stays under the branches.':shotH==='high'?'High shot. Over the small stuff.':'Normal height.',1000); }
 function tdRenderBag(){
   $('bagBtns').innerHTML = BAG_KEYS.map(k=>{ const b=BAG[k]; return `<button class="bagb${k===bagKey?' on':''}" data-k="${k}" title="${b.name}"><b><i style="background:${b.color}"></i>${b.short}</b><small>${b.fn.join(' | ')} · ${b.max} m</small></button>`; }).join('')
     + `<button class="bagb shot${shot==='fh'?' fh':''}" id="shotT" title="Backhand or forehand (F)"><b>${shot==='fh'?'Forehand':'Backhand'}</b><small>${shot==='fh'?'fades right':'fades left'} · tap to switch</small></button>`;
-  $('bagBtns').insertAdjacentHTML('beforeend', `<button class="bagb shot${shotH!=='normal'?' fh':''}" id="htT" title="Shot height (H)"><b>${SHOT_H[shotH].label}</b><small>${SHOT_H[shotH].note}</small></button>`);
+  $('bagBtns').insertAdjacentHTML('beforeend', `<div class="bagb angb${shotH!=='normal'?' fh':''}" title="Shot height (↑ / ↓ or H)"><button id="htD" aria-label="Lower">▼</button><span><b>${SHOT_H[shotH].label}</b><small>${SHOT_H[shotH].note}</small></span><button id="htU" aria-label="Higher">▲</button></div>`);
   $('bagBtns').insertAdjacentHTML('beforeend', `<div class="bagb angb${ang?' fh':''}" title="Release angle (Q / E)"><button id="angL" aria-label="More hyzer">‹</button><span><b>${ANG_NAMES[ang]}</b><small>${ang<0?'curves '+(shot==='fh'?'right':'left'):ang>0?'curves '+(shot==='fh'?'left':'right'):'release angle'}</small></span><button id="angR" aria-label="More anhyzer">›</button></div>`);
   $('angL').onclick=e=>{ e.stopPropagation(); if(state==='aim') setAng(ang-1); };
   $('angR').onclick=e=>{ e.stopPropagation(); if(state==='aim') setAng(ang+1); };
-  $('htT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; cycleH(); };
+  $('htD').onclick=e=>{ e.stopPropagation(); if(state==='aim') stepH(-1); };
+  $('htU').onclick=e=>{ e.stopPropagation(); if(state==='aim') stepH(1); };
   $('shotT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; shot=shot==='fh'?'bh':'fh'; tdRenderBag(); quip(shot==='fh'?'Forehand. Fades right.':'Backhand. Fades left.',1000); };
   document.querySelectorAll('.bagb[data-k]').forEach(x=>{ x.onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; bagKey=x.dataset.k; tdRenderBag(); x.blur(); }; });
   // two rows: shot controls on top, discs below
