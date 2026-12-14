@@ -1,0 +1,14 @@
+{
+  "name": "Frolf Club Super Arcade",
+  "short_name": "Frolf Arcade",
+  "start_url": "/games/arcade/",
+  "scope": "/games/arcade/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#263b22",
+  "theme_color": "#263b22",
+  "icons": [
+    { "src": "/games/arcade/icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "/games/arcade/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
