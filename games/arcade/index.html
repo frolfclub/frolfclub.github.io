@@ -603,6 +603,7 @@ function pauseMenu(){
   $('pHow').onclick = () => { $('card').innerHTML = `<h1>How to play</h1>
     <p><b>Aim:</b> drag on the course (or use ← →). The dotted line is a perfect full-power throw with that disc.</p>
     <p><b>Throw:</b> hit THROW (or Space). Tap once to set power, then tap again when the needle is back on the line. Early = pulled left, late = pushed right.</p>
+    <p><b>Shot height</b> (button or H): Low stays under about 2 m to punch under branches, High clears small trees. Both go a bit shorter.</p>
     <p><b>Forehand:</b> the toggle next to the bag (or F) flips the flight: turn and fade go the other way.</p>
     <p><b>Discs:</b> Driver goes far and fades hard at the end. Mid is in between. Putter is short and straight. Lies in the rough lose a bit of distance.</p>
     <p><b>Trees</b> can kick you anywhere. <b>Water</b> and <b>OB</b> (past the rope): +1 and play from where it went out. <b>Spectators:</b> +1 and rethrow.</p>
@@ -963,7 +964,8 @@ const BAG = {
 const BAG_KEYS=['driver','mid','putter'];
 const SPEC_LEN=22;
 let scene='td', tdHole=null, lie={x:0,y:0}, prevLie2={x:0,y:0}, aim={x:1,y:0}, tdWind={x:0,y:0}, bagKey='driver';
-let shot='bh', playerLine=null;
+let shot='bh', shotH='normal', playerLine=null;
+const SHOT_H={ normal:{label:'Normal', note:'regular height', peak:1, dist:1, wind:1}, low:{label:'Low', note:'stays under ~2 m', peak:0, dist:0.85, wind:0.8}, high:{label:'High', note:'clears small trees', peak:1.7, dist:0.88, wind:1.3} };
 let meter=null, fl=null, tdDrag=false, tdLine=null, tdPv=null, tdSplashFx=null;
 const tcam={cx:60,cy:0,ppm:4,my:200};
 const sstep=(a,b,u)=>{ const t=Math.max(0,Math.min(1,(u-a)/(b-a))); return t*t*(3-2*t); };
@@ -1025,14 +1027,17 @@ function tdMakeHole(r, h, par, specs){
     else if(k<0.67){ kindB='deck'; hills.push({x:bk.x,y:bk.y,a:0.7+r()*0.9,w:0.55+r()*0.3,box:true}); }
     else { kindB='pole'; lift=0.6+r()*0.9; } }
   const g0=height2D(hills,bk), bz=g0+lift;
-  // a spectator who wanders across the approach to the green
+  // a spectator who wanders across the fairway: near the green, or (half the time on longer holes) where drives land
   let spec=null;
-  if(specs.length && r() < (h>=2?0.5:0.2)){ const k=specs[Math.floor(r()*specs.length)], b2=li.segs[1], ux=b2.ux, uy=b2.uy;
-    for(let i=0;i<6 && !spec;i++){ const back=8+r()*8, ctr={x:bk.x-ux*back, y:bk.y-uy*back}, P0={x:ctr.x-uy*SPEC_LEN/2, y:ctr.y+ux*SPEC_LEN/2}, P1={x:ctr.x+uy*SPEC_LEN/2, y:ctr.y-ux*SPEC_LEN/2};
+  if(specs.length && r() < (h>=2?0.5:0.2)){ const k=specs[Math.floor(r()*specs.length)], green = li.len<95 || r()<0.5;
+    for(let i=0;i<6 && !spec;i++){ let ux, uy, ctr;
+      if(green){ const b2=li.segs[1], back=8+r()*8; ux=b2.ux; uy=b2.uy; ctr={x:bk.x-ux*back, y:bk.y-uy*back}; }
+      else { const c=pointAt(li, Math.min(li.len-28, 75+r()*35)); ux=c.ux; uy=c.uy; ctr={x:c.x, y:c.y}; }
+      const P0={x:ctr.x-uy*SPEC_LEN/2, y:ctr.y+ux*SPEC_LEN/2}, P1={x:ctr.x+uy*SPEC_LEN/2, y:ctr.y-ux*SPEC_LEN/2};
       let wet=false; for(let f=0;f<=1;f+=0.05) if(ponds.some(q=>inEllipse(q,{x:P0.x+(P1.x-P0.x)*f, y:P0.y+(P1.y-P0.y)*f},1))) wet=true;
       if(wet) continue;
-      if(k==='yoga'){ const x=4+r()*(SPEC_LEN-8); spec={k, P0, P1, x0:x, x1:x, sp:0, ph:r()*30, n:2+(r()<0.5?1:0)}; }
-      else spec={k, P0, P1, x0:0, x1:SPEC_LEN, sp: k==='phone' ? 0.3+r()*0.2 : 0.45+r()*0.35, ph:r()*30, n:1}; } }
+      if(k==='yoga'){ const x=4+r()*(SPEC_LEN-8); spec={k, P0, P1, x0:x, x1:x, sp:0, ph:r()*30, n:2+(r()<0.5?1:0), green}; }
+      else spec={k, P0, P1, x0:0, x1:SPEC_LEN, sp: k==='phone' ? 0.3+r()*0.2 : 0.45+r()*0.35, ph:r()*30, n:1, green}; } }
   const wm=r()*(0.4+h*0.3), wa=r()*Math.PI*2;
   const tufts=[]; for(let i=0;i<260;i++){ const c=pointAt(li,r()*(li.len+30)-15); tufts.push({...norm(c,(r()*2-1)*(OB+18)), k:r()}); }
   return { par, li, len:li.len, tee, bend, bk, fw, OB, trees, ponds, hills, kind:kindB, lift, g0, bz, spec, wind:{x:Math.cos(wa)*wm, y:Math.sin(wa)*wm}, tufts };
@@ -1060,7 +1065,7 @@ function drawPlayerLine(x,y){ if(playerLine && T<playerLine.until && state!=='pa
 function tdSetupHole(){
   tdHole=course[hole-1]; scene='td'; strokes=0; tdWind={...tdHole.wind}; lie={x:0,y:0}; prevLie2={...lie};
   fl=null; meter=null; particles=[]; tdSplashFx=null; granny=null; squirrel=null; obs=[]; coins=[]; terr={hills:[],bz:0};
-  bagKey=tdAutoDisc(); aim=tdDefaultAim(); tdRenderBag(); playerLine=null;
+  bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; tdRenderBag(); playerLine=null;
 }
 function tdAutoDisc(){ const d=tdDistPin(lie)/(tdInRough(lie)?0.88:1); return d>98?'driver': d>66?'mid':'putter'; }
 function tdDefaultAim(){
@@ -1079,19 +1084,19 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
   const hd=tdHole, gl=disc.fn[1], tu=disc.fn[2], fa=disc.fn[3];
   const wa=Math.cos(th0)*tdWind.x+Math.sin(th0)*tdWind.y, wc=-Math.sin(th0)*tdWind.x+Math.cos(th0)*tdWind.y;  // tailwind +, push-right +
   const off=Math.max(-0.2,Math.min(0.2,e)), rough=tdInRough(from)?0.88:1;
-  const fh=shot==='fh', D=Math.max(4, (fh?0.95:1)*disc.max*p*rough*(1+wa*0.035*gl/5)*(Math.abs(off)>0.08?0.93:1));
+  const SH=SHOT_H[shotH], fh=shot==='fh', D=Math.max(4, SH.dist*(fh?0.95:1)*disc.max*p*rough*(1+wa*SH.wind*0.035*gl/5)*(Math.abs(off)>0.08?0.93:1));
   const th=th0-off*1.4;                                                    // early = pulled left, late = pushed right
   const mir=fh?-1:1, aT=mir*(-tu)*0.15*p*p*(1+Math.max(0,-wa)*0.15), aF=mir*fa*0.12*(1.25-0.45*p)*(1+Math.max(0,-wa)*0.1); // forehand: turn and fade go the other way
-  const peak=disc.peak*(0.3+0.7*p), Tf=0.7+D/38, N=Math.max(24,Math.ceil(D/0.35)), nx=-Math.sin(th0), ny=Math.cos(th0);
+  const peak=shotH==='low' ? 0.35 : shotH==='high' ? 10+4*p : disc.peak*(0.3+0.7*p), Tf=0.7+D/38, N=Math.max(24,Math.ceil(D/0.35)), nx=-Math.sin(th0), ny=Math.cos(th0);
   const under=hd.trees.filter(t=>dist2(t,from)<t.R+0.3);                   // starting under a canopy: it doesn't count on the way out
-  const pts=[{x:from.x,y:from.y,h:1.4,t:0}], ev=[]; let x=from.x, y=from.y, uPrev=0, hit=null, hdg=th;
+  const leak=new Map(), pts=[{x:from.x,y:from.y,h:1.4,t:0}], ev=[]; let x=from.x, y=from.y, uPrev=0, hit=null, hdg=th;
   for(let i=1;i<=N;i++){
     const tau=i/N, u=0.55*tau+0.45*(1-(1-tau)*(1-tau)), ds=(u-uPrev)*D; uPrev=u;
     hdg=th+aT*sstep(0.08,0.6,u)-aF*Math.pow(sstep(0.5,1,u),1.4);
-    x+=Math.cos(hdg)*ds+nx*wc*0.014*ds*gl/5; y+=Math.sin(hdg)*ds+ny*wc*0.014*ds*gl/5;
+    x+=Math.cos(hdg)*ds+nx*wc*SH.wind*0.014*ds*gl/5; y+=Math.sin(hdg)*ds+ny*wc*SH.wind*0.014*ds*gl/5;
     const h=1.4*(1-u)+peak*Math.sin(Math.PI*Math.pow(u,0.85)), t=Tf*tau;
     pts.push({x,y,h:Math.max(0,h),t});
-    if(collide && (hit=tdCollide(pts[pts.length-1],under,T0+t))){ hit.t=t; break; }
+    if(collide && (hit=tdCollide(pts[pts.length-1],under,T0+t,rnd,leak))){ hit.t=t; break; }
   }
   const res={pts, ev, D, outcome:'lie', drop:null};
   if(!collide) { res.end=pts[pts.length-1]; return res; }
@@ -1120,9 +1125,11 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
     const a=pts[pts.length-1], b=pts[pts.length-2]||a, dl=Math.hypot(a.x-b.x,a.y-b.y)||1, sx=hit?0:(a.x-b.x)/dl, sy=hit?0:(a.y-b.y)/dl;
     const sk=hit?0:(1.2+3.5*p)*(tdInRough(a)?0.45:1)*(disc===BAG.putter?0.7:1);
     for(let k=1;k<=12 && sk>0;k++){ const f=1-(1-k/12)*(1-k/12), q={x:a.x+sx*sk*f, y:a.y+sy*sk*f, h:0, t:landT+0.6*k/12};
-      if(hd.trees.some(t=>t.k!=='bush' && dist2(t,q)<0.45)) break; pts.push(q); if(tdInPond(q)) break; }
+      if(hd.trees.some(t=>t.k!=='bush' && dist2(t,q)<0.45)) break; pts.push(q); if(tdInPond(q)) break;
+      if(tdSpecHit(q,T0+q.t)){ res.outcome='spec'; ev.push({t:q.t, k:'spec'}); break; } }
     const end=pts[pts.length-1];
-    if(tdInPond(end)){ res.outcome='water'; res.drop=tdDropBack(pts,from,q=>!tdInPond(q)); }
+    if(res.outcome==='spec'){}
+    else if(tdInPond(end)){ res.outcome='water'; res.drop=tdDropBack(pts,from,q=>!tdInPond(q)); }
     else if(tdIsOB(end)){ res.outcome='ob'; res.drop=tdDropBack(pts,from,q=>nearest(hd.li,q).d<=hd.OB-1); }
   }
   res.end=pts[pts.length-1];
@@ -1130,15 +1137,20 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
 }
 // last point on the ground track that was still OK, nudged 1 m back toward where the throw came from
 function tdDropBack(pts,from,ok){ for(let i=pts.length-1;i>=0;i--){ const q=pts[i]; if(ok(q)){ const d=dist2(q,from)||1, k=Math.min(1,d); const r={x:q.x+(from.x-q.x)/d*k, y:q.y+(from.y-q.y)/d*k}; return ok(r)?r:{x:from.x,y:from.y}; } } return {x:from.x,y:from.y}; }
-function tdCollide(q,under,t){
+// spectator hitbox: about the size they're drawn (roughly 1.8 m across), people and their feet included
+function tdSpecHit(q,t){ const sp=tdHole.spec; if(!sp) return false;
+  const c=specPos(sp,t), hw=sp.k==='yoga' ? 0.9+(sp.n-1)*0.45 : 0.9, L=SPEC_LEN, ux=(sp.P1.x-sp.P0.x)/L, uy=(sp.P1.y-sp.P0.y)/L;
+  const a=(q.x-c.x)*ux+(q.y-c.y)*uy, b=Math.abs(-(q.x-c.x)*uy+(q.y-c.y)*ux);
+  return Math.abs(a)<hw && b<0.9 && q.h<specH(sp,t); }
+function tdCollide(q,under,t,rnd,leak){
   const hd=tdHole, db=dist2(q,hd.bk);
   if(db<0.45){ const rel=q.h-hd.bz; if(rel>0.55 && rel<1.45) return {kind:'chains'}; if(rel>=-0.05 && rel<=0.55) return {kind:'pole'}; }
-  const sp=hd.spec;
-  if(sp){ const c=specPos(sp,t), hw=sp.k==='yoga' ? 0.3+(sp.n-1)*0.45 : 0.45, L=SPEC_LEN, ux=(sp.P1.x-sp.P0.x)/L, uy=(sp.P1.y-sp.P0.y)/L;
-    const a=(q.x-c.x)*ux+(q.y-c.y)*uy, b=Math.abs(-(q.x-c.x)*uy+(q.y-c.y)*ux);
-    if(Math.abs(a)<hw && b<0.45 && q.h<specH(sp,t)) return {kind:'spec'}; }
+  if(tdSpecHit(q,t)) return {kind:'spec'};
   for(const tr of hd.trees){ const d=dist2(tr,q);
-    if(d<tr.R && q.h>=tr.lo && q.h<=tr.hi && !under.includes(tr)) return {kind:tr.k==='bush'?'bush':'tree', tree:tr};
+    if(d<tr.R && q.h>=tr.lo && q.h<=tr.hi && !under.includes(tr)){
+      // leaky edges: the outer 35% of a canopy has gaps, ~60% of discs slip through (rolled once per tree per throw)
+      if(d>tr.R*0.65 && tr.k!=='bush'){ if(!leak.has(tr)) leak.set(tr, rnd()<0.6); if(leak.get(tr)) continue; }
+      return {kind:tr.k==='bush'?'bush':'tree', tree:tr}; }
     if(tr.k!=='bush' && d<0.4 && q.h<tr.lo) return {kind:'trunk', tree:tr}; }
   return null;
 }
@@ -1206,7 +1218,7 @@ function tdAfterLie(){
   if(strokes>=cap){ state='wait'; quip(`Mercy rule. We'll call it a ${cap}.`); scores.push(cap); updateHud(); later(nextHole,1400); return; }
   const d=tdDistPin(lie);
   if(d<=C2){ state='wait'; updateHud(); if(performance.now()>quipLock-800) quip(d<=C1?"Parked! Putter time.":"Circle 2. Putter time.",1300); later(enterPutt,1000); return; }
-  bagKey=tdAutoDisc(); aim=tdDefaultAim(); state='aim'; tdRenderBag(); updateHud();
+  bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; state='aim'; tdRenderBag(); updateHud();
 }
 
 // ----- switching to and from the side-view putting -----
@@ -1229,7 +1241,7 @@ function enterPutt(){
     if(wet && x0===null) x0=a; if((!wet || a>6) && x0!==null){ const q=hd.ponds.find(q=>inEllipse(q,{x:bk.x+ux*(x0+a)/2,y:bk.y+uy*(x0+a)/2})); obs.push({t:'pond', x0, x1:a, x:(x0+a)/2, duck:q?q.duck:false}); x0=null; } }
   obs.forEach(o=>{ o.gy=groundAt(terr,o.x); });
   granny=null; const sp=hd.spec;
-  if(sp && d>=6.5){
+  if(sp && sp.green && d>=6.5){
     if(sp.k==='yoga'){ const r=mulberry32(seed^(hole*131)), hw=0.3+(sp.n-1)*0.45;
       for(let i=0;i<10 && !granny && d>=7;i++){ const x=-d+2.5+hw+r()*Math.max(0.2,d-5.5-2*hw);
         if(Math.abs(slopeAt(terr,x))<0.25 && x+hw<-2.5 && !inPond(x-hw,obs) && !inPond(x+hw,obs) && obs.every(o=>o.t==='pond' || Math.abs(o.x-x)>hw+1)) granny={k:'yoga', x0:x, x1:x, sp:0, ph:sp.ph, n:sp.n}; } }
@@ -1258,11 +1270,15 @@ function tdKey(e){
   if(state!=='aim') return;
   if(e.key==='ArrowLeft' || e.key==='ArrowRight'){ e.preventDefault(); const a=aimAngle()+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?6:1.5)*Math.PI/180, r=Math.max(10,dist2(aim,lie)); aim={x:lie.x+Math.cos(a)*r, y:lie.y+Math.sin(a)*r}; }
   const i=['1','2','3'].indexOf(e.key); if(i>=0){ bagKey=BAG_KEYS[i]; tdRenderBag(); }
+  if(e.key==='h' || e.key==='H') cycleH();
   if(e.key==='f' || e.key==='F'){ shot=shot==='fh'?'bh':'fh'; tdRenderBag(); }
 }
+function cycleH(){ shotH = shotH==='normal'?'low':shotH==='low'?'high':'normal'; tdRenderBag(); quip(shotH==='low'?'Low punch. Stays under the branches.':shotH==='high'?'High shot. Over the small stuff.':'Normal height.',1000); }
 function tdRenderBag(){
   $('bagBtns').innerHTML = BAG_KEYS.map(k=>{ const b=BAG[k]; return `<button class="bagb${k===bagKey?' on':''}" data-k="${k}" title="${b.name}"><b><i style="background:${b.color}"></i>${b.short}</b><small>${b.fn.join(' | ')} · ${b.max} m</small></button>`; }).join('')
     + `<button class="bagb shot${shot==='fh'?' fh':''}" id="shotT" title="Backhand or forehand (F)"><b>${shot==='fh'?'Forehand':'Backhand'}</b><small>${shot==='fh'?'fades right':'fades left'} · tap to switch</small></button>`;
+  $('bagBtns').insertAdjacentHTML('beforeend', `<button class="bagb shot${shotH!=='normal'?' fh':''}" id="htT" title="Shot height (H)"><b>${SHOT_H[shotH].label}</b><small>${SHOT_H[shotH].note}</small></button>`);
+  $('htT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; cycleH(); };
   $('shotT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; shot=shot==='fh'?'bh':'fh'; tdRenderBag(); quip(shot==='fh'?'Forehand. Fades right.':'Backhand. Fades left.',1000); };
   document.querySelectorAll('.bagb[data-k]').forEach(x=>{ x.onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; bagKey=x.dataset.k; tdRenderBag(); x.blur(); }; });
 }
@@ -1420,7 +1436,7 @@ function tdDrawDisc(v,q){
 function tdDrawMeter(){
   const bl=$('bagBtns').getBoundingClientRect().right, br=$('throwBtn').getBoundingClientRect().left;
   const mw=Math.max(150,Math.min(440,br-bl-24)), x0=(bl+br)/2-mw/2, y=H-34, h=16, X=v=>x0+(v-METER_LO)/(1-METER_LO)*mw;
-  const disc=BAG[bagKey], reach=disc.max*(tdInRough(lie)?0.88:1);
+  const disc=BAG[bagKey], reach=disc.max*(tdInRough(lie)?0.88:1)*SHOT_H[shotH].dist*(shot==='fh'?0.95:1);
   ctx.fillStyle='rgba(239,230,204,.92)'; ctx.fillRect(x0-6,y-30,mw+12,h+46); ctx.strokeStyle='#8a7a58'; ctx.lineWidth=1; ctx.strokeRect(x0-6,y-30,mw+12,h+46);
   const g=ctx.createLinearGradient(X(0),0,X(1),0); g.addColorStop(0,'#3a5a2e'); g.addColorStop(0.6,'#e8c547'); g.addColorStop(1,'#8a3a12');
   ctx.fillStyle=g; ctx.fillRect(X(0),y,X(1)-X(0),h); ctx.fillStyle='#cfc4a4'; ctx.fillRect(X(METER_LO),y,X(0)-X(METER_LO),h);
@@ -1433,7 +1449,7 @@ function tdDrawMeter(){
   if(meter && meter.ph===2){ ctx.fillStyle='rgba(29,29,29,.35)'; ctx.fillRect(X(meter.p)-2,y-2,4,h+4); }
   if(meter){ const nx=X(meter.v); ctx.fillStyle='#fffaf0'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(nx-6,y-12); ctx.lineTo(nx+6,y-12); ctx.lineTo(nx,y-2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle='#1d1d1d'; ctx.fillRect(nx-1,y-2,2,h+4); }
   ctx.font='12px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillStyle='#1d1d1d';
-  const msg = !meter ? (isTouch?'Drag to aim, then THROW':'Drag or ←/→ to aim · F: forehand · Space') : meter.ph===1 ? 'Tap to set power' : 'Tap on the line!';
+  const msg = !meter ? (isTouch?'Drag to aim, then THROW':'Drag or ←/→ to aim · F/H: shot · Space') : meter.ph===1 ? 'Tap to set power' : 'Tap on the line!';
   ctx.fillText(msg, x0, y-16); ctx.textAlign='right';
   let rt=`${shot==='fh'?'FH':'BH'} · ${disc.name} · ${disc.fn.join('|')}`; if(ctx.measureText(msg).width+ctx.measureText(rt).width+14>mw) rt=`${shot==='fh'?'FH':'BH'} · ${disc.fn.join('|')}`;
   if(ctx.measureText(msg).width+ctx.measureText(rt).width+14<=mw) ctx.fillText(rt, x0+mw, y-16);
@@ -1469,7 +1485,7 @@ tdSetupHole(); tdSnapCam(); updateHud();
 showMenu();
 requestAnimationFrame(loop);
 window.__arc = { snd:{ ac, chains, spitSnd, clank, treeSnd, thud, releaseSnd, splashSnd, oof, coinSnd, buzz, sndFrame, ambTick, reset(){ AC=null; whoosh=null; ambBed=null; }, get AC(){ return AC; }, set amb(v){ ambOn=v; }, set night(v){ night=v; } }, get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind, discKey, terr, granny, night, T, dx:disc.x, dy:disc.y, dph:disc.phase}; }, start, pauseMenu,
-  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse };
+  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse, setH:h=>{shotH=h;}, specPos, setLieRaw:(x,y)=>{lie={x,y};}, sim:(p,e=0)=>tdSim(lie,aimAngle(),p,e,BAG.putter,true,mulberry32(Math.random()*1e9|0),T) };
 })();
 
 </script>
