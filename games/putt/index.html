@@ -185,9 +185,9 @@ function splashSnd(){ if(smp('splash',0.9,jit())) return; const a=A(); if(!a) re
   for(let i=0;i<7;i++){ const s=t+0.25+Math.random()*0.8, o=a.createOscillator(), g=a.createGain(), f=350+Math.random()*500;  // bubbles
     o.frequency.setValueAtTime(f,s); o.frequency.exponentialRampToValueAtTime(f*1.9,s+0.06); env(g,s,0.04,0.005,0.07); o.connect(g).connect(OUT); o.start(s); o.stop(s+0.1); } }
 // granny "hmph... mm-mm": buzzy voice through vowel formants
-function oof(){ const a=A(); if(!a) return; const t=a.currentTime;
+function oof(pm=1){ const a=A(); if(!a) return; const t=a.currentTime;
   [[0,0.22,230,190,[500,900]],[0.3,0.16,210,200,[400,800]],[0.5,0.3,215,170,[420,750]]].forEach(([d,len,f0,f1,fm])=>{
-    const o=a.createOscillator(), g=a.createGain(), s=t+d; o.type='sawtooth'; o.frequency.setValueAtTime(f0,s); o.frequency.linearRampToValueAtTime(f1,s+len);
+    const o=a.createOscillator(), g=a.createGain(), s=t+d; o.type='sawtooth'; o.frequency.setValueAtTime(f0*pm,s); o.frequency.linearRampToValueAtTime(f1*pm,s+len);
     const vib=a.createOscillator(), vg=a.createGain(); vib.frequency.value=6; vg.gain.value=5; vib.connect(vg).connect(o.frequency);
     env(g,s,0.2,0.03,len); fm.forEach(ff=>{ const b=a.createBiquadFilter(); b.type='bandpass'; b.frequency.value=ff; b.Q.value=6; o.connect(b).connect(g); });
     g.connect(OUT); o.start(s); vib.start(s); o.stop(s+len+0.05); vib.stop(s+len+0.05); });
@@ -268,11 +268,22 @@ function treeHit(o,x,y){ // y is height above the ground at the tree
   return false;
 }
 // terrain: a sum of smooth hills (an elevated basket is a hill centred on the basket)
-function groundAt(t,x){ if(!t) return 0; let g=0; for(const k of t.hills){ const u=(x-k.c)/k.w; g+=k.a*Math.exp(-u*u); } return g; }
+function groundAt(t,x){ if(!t) return 0; let g=0; for(const k of t.hills){
+  if(k.box){ const e=Math.abs(x-k.c)-k.w; g += e<=0 ? k.a : e>=0.1 ? 0 : k.a*(1-e/0.1); }  // platform: flat top, steep edge
+  else { const u=(x-k.c)/k.w; g+=k.a*Math.exp(-u*u); } } return g; }
 function slopeAt(t,x){ return (groundAt(t,x+0.05)-groundAt(t,x-0.05))/0.1; }
 // granny walks back and forth at a fixed pace
-function grannyX(gr,T){ const L=gr.x1-gr.x0, p=((T*gr.sp+gr.ph)%(2*L)+2*L)%(2*L); return gr.x0 + (p<L?p:2*L-p); }
-function grannyDir(gr,T){ const L=gr.x1-gr.x0, p=((T*gr.sp+gr.ph)%(2*L)+2*L)%(2*L); return p<L?1:-1; }
+// spectators (granny, phone guy, yoga group) share one object: {k, x0, x1, sp, ph, n}
+// phone guy walks 4 s, stands still 3 s (he's on a call); the yoga group doesn't move
+function specTau(gr,T){ if(gr.k!=='phone') return T*gr.sp+gr.ph; const c=T+gr.ph, cyc=Math.floor(c/7); return (cyc*4 + Math.min(c-cyc*7,4))*gr.sp; }
+function specMoving(gr,T){ if(gr.k==='yoga') return false; if(gr.k!=='phone') return true; const c=T+gr.ph; return c-Math.floor(c/7)*7 < 4; }
+function grannyX(gr,T){ if(gr.k==='yoga') return gr.x0; const L=gr.x1-gr.x0, p=(specTau(gr,T)%(2*L)+2*L)%(2*L); return gr.x0 + (p<L?p:2*L-p); }
+function grannyDir(gr,T){ if(gr.k==='yoga') return 1; const L=gr.x1-gr.x0, p=(specTau(gr,T)%(2*L)+2*L)%(2*L); return p<L?1:-1; }
+// yoga poses cycle every 2.5 s: tree pose (tall), warrior, downward dog (low)
+const YOGA_POSES=['tree','warrior','dog','warrior'];
+function yogaPose(gr,T){ return YOGA_POSES[Math.floor((T+gr.ph)/2.5)%YOGA_POSES.length]; }
+function specHW(gr){ return gr.k==='yoga' ? 0.3+(gr.n-1)*0.45 : GRANNY_HW; }
+function specH(gr,T){ if(gr.k==='phone') return 1.8; if(gr.k!=='yoga') return GRANNY_H; const p=yogaPose(gr,T); return p==='tree'?2.0 : p==='dog'?0.85 : 1.6; }
 
 // ================= physics (shared by the game and the hole checker) =================
 // d: {x,y,vx,vy,phase,...}; env: {wind, obs, coins, P(disc), T, terr, granny}; fx: callbacks
@@ -312,7 +323,7 @@ function physStep(d, dt, env, fx){
   }
   const gr=env.granny;
   if(gr && !d.grannyHit){ const gx=grannyX(gr,env.T), gg=groundAt(t,gx);
-    if(Math.abs(d.x-gx)<GRANNY_HW && d.y>gg && d.y<gg+GRANNY_H){ d.grannyHit=true; d.vx=-d.vx*0.25; d.vy=Math.max(d.vy,0)*0.2+0.8; d.x = px<gx ? gx-GRANNY_HW-0.01 : gx+GRANNY_HW+0.01; fx.granny(d); } }
+    const hw=specHW(gr); if(Math.abs(d.x-gx)<hw && d.y>gg && d.y<gg+specH(gr,env.T)){ d.grannyHit=true; d.vx=-d.vx*0.25; d.vy=Math.max(d.vy,0)*0.2+0.8; d.x = px<gx ? gx-hw-0.01 : gx+hw+0.01; fx.granny(d); } }
   // basket, from the front (left) ...
   if(d.vx>0 && cross(-B.chainHalf)){ const y=yAt(-B.chainHalf);
     if(y>=K.trayTop && y<=K.chainTop) return chainHit(d,env,fx);
@@ -324,7 +335,7 @@ function physStep(d, dt, env, fx){
     if(y>K.chainTop && y<=K.bandTop) return bounce(d,'band',fx); }
   if(d.vx<0 && cross(B.trayHalf)){ const y=yAt(B.trayHalf); if(y>=K.trayBot && y<K.trayTop) return bounce(d,'cage',fx); }
   if(d.vy<0 && py>K.trayTop && d.y<=K.trayTop && Math.abs(d.x)<B.trayHalf-0.05){ d.vx*=0.2; d.vy=0; d.phase='in'; return fx.made(d,0.5); }
-  if(d.y<K.trayBot && d.y>bz && Math.abs(d.x)<0.16){ d.x = d.vx>0?-0.17:0.17; return bounce(d,'pole',fx); }
+  if(d.y<K.trayBot && d.y>(t?groundAt(t,0):0) && Math.abs(d.x)<0.16){ d.x = d.vx>0?-0.17:0.17; return bounce(d,'pole',fx); }
   const gy=groundAt(t,d.x);
   if(d.y<=gy+0.04){ d.y=gy+0.04;
     if(inPond(d.x,env.obs)){ d.phase='splash'; return fx.splash(d); }
@@ -361,21 +372,23 @@ function holeIsFair(h){
 }
 
 // ================= course generation =================
-function makeHole(r, h, dist, force){
-  const f = force ? ['tree','hoop','pond','elev','granny'][Math.floor(r()*5)] : null;
+function makeHole(r, h, dist, force, specs=['granny','phone','yoga']){
+  const FEAT=['tree','hoop','pond','elev','hills'].concat(specs.length?['granny']:[]), fs=[];
+  while(fs.length < (force||0)){ const k=FEAT[Math.floor(r()*FEAT.length)]; if(!fs.includes(k)) fs.push(k); }
+  const want = k => fs.includes(k);
   const wind = +((r()*2-1)*(0.4 + h*0.3)).toFixed(1);
   const obs = [], tee=-dist;
   const free = (x, gap) => obs.every(o => Math.abs((o.x!==undefined?o.x:(o.x0+o.x1)/2) - x) >= gap);
   const spot = (fromTee, fromBasket) => tee + fromTee + r()*Math.max(0.3, dist-fromTee-fromBasket);
   // trees: never within 3.5 m of the basket, 2.5 m of the tee
-  if((h>=2 && dist>=7.5 && r() < 0.35 + h*0.06) || f==='tree'){
+  if((dist>=7.5 && r() < 0.3 + h*0.05) || want('tree')){
     const kind = r(); const x = spot(2.5, 3.5);
     if(kind<0.45){ const cr=0.8+r()*0.5; obs.push({ t:'oak', x, cr, cy:1.5+cr*0.5+r()*0.6 }); }
     else if(kind<0.75){ const gap=1.55+r()*0.5; obs.push({ t:'pine', x, gap, top:gap+2.4+r()*1.2, w:0.75+r()*0.35 }); }
     else obs.push({ t:'bush', x, w:0.7+r()*0.5, h:0.8+r()*0.5 });
   }
   // mando: a tree is never between the mando and the basket
-  if((h>=3 && dist>=7 && r() < 0.25 + h*0.06) || f==='hoop'){
+  if((h>=2 && dist>=7 && r() < 0.2 + h*0.05) || want('hoop')){
     const tree = obs.find(isTree);
     for(let i=0;i<10;i++){
       const x = tree ? tree.x + 3.5 + r()*Math.max(0.2, (-2.5) - (tree.x+3.5)) : spot(2.2, 2.2);
@@ -384,7 +397,7 @@ function makeHole(r, h, dist, force){
     }
   }
   // pond
-  if((h>=3 && dist>=7 && r() < 0.3) || f==='pond'){
+  if((h>=2 && dist>=7 && r() < 0.25) || want('pond')){
     for(let i=0;i<8;i++){
       const w=1.4+r()*2, x0 = spot(1.5, 2.5+w); const x1=x0+w;
       if(x1 > -2.5 || !obs.every(o=> o.t==='hoop' || x1 < o.x-1.2 || x0 > o.x+1.2)) continue;
@@ -393,7 +406,7 @@ function makeHole(r, h, dist, force){
   }
   // terrain: rolling hills (kept away from ponds) and sometimes an elevated basket
   const hills=[]; const pond=obs.find(o=>o.t==='pond');
-  const nh = h>=2 ? Math.floor(r()*3) : (r()<0.5?1:0);
+  const nh = want('hills') ? 2+Math.floor(r()*2) : Math.floor(r()*3);
   for(let i=0;i<nh;i++){
     const w=1.8+r()*1.7, c=tee+0.5+r()*Math.max(0.5,dist-2.5), a=(r()<0.5?-1:1)*(0.2+r()*0.4);
     if(c > -1.5-w*0.6) continue;
@@ -401,12 +414,23 @@ function makeHole(r, h, dist, force){
     hills.push({c,a,w});
   }
   let elev=false;
-  if((h>=3 && r()<0.35) || f==='elev'){ const bz=0.6+r()*0.9; hills.push({c:0,a:bz,w:1.3+bz*0.7}); elev=true; }
-  const terr={hills}; terr.bz=groundAt(terr,0);
+  // raised basket: a grassy mound, a wooden platform, or an extra-tall pole
+  let lift=0, kind='';
+  if(r()<0.3 || want('elev')){ elev=true; const k=r();
+    if(k<0.34){ kind='mound'; const bz=0.6+r()*0.9; hills.push({c:0,a:bz,w:1.3+bz*0.7}); }
+    else if(k<0.67){ kind='deck'; hills.push({c:0,a:0.7+r()*0.9,w:0.55+r()*0.3,box:true}); }
+    else { kind='pole'; lift=0.6+r()*0.9; } }
+  const terr={hills, kind, lift}; terr.g0=groundAt(terr,0); terr.bz=terr.g0+lift;
   obs.forEach(o=>{ o.gy = o.t==='pond' ? groundAt(terr,o.x) : groundAt(terr,o.x); });
   // granny: walks the fairway between the tee and the basket
   let granny=null;
-  if(((h>=2 && r()<0.3) || f==='granny') && dist>=6.5){ granny={ x0:tee+2.5, x1:-2.8, sp:0.45+r()*0.35, ph:r()*30 }; }
+  if(specs.length && ((h>=2 && r()<0.3) || want('granny')) && dist>=6.5){ const k=specs[Math.floor(r()*specs.length)];
+    if(k==='yoga'){ // a group on a flat-ish patch of fairway, clear of trees and ponds
+      const n=2+(r()<0.5?1:0), hw=0.3+(n-1)*0.45;
+      for(let i=0;i<10 && !granny;i++){ const x=tee+2.5+hw+r()*Math.max(0.2,dist-5.5-2*hw);
+        if(Math.abs(slopeAt(terr,x))<0.25 && x+hw<-2.5 && !inPond(x-hw,obs) && !inPond(x+hw,obs) && obs.every(o=>o.t==='pond' || Math.abs(o.x-x)>hw+1)) granny={k, x0:x, x1:x, sp:0, ph:r()*30, n}; } }
+    else if(k==='phone') granny={ k, x0:tee+2.5, x1:-2.8, sp:0.3+r()*0.2, ph:r()*30 };
+    else granny={ k:'granny', x0:tee+2.5, x1:-2.8, sp:0.45+r()*0.35, ph:r()*30 }; }
   const coins=[]; const nc = r()<0.55 ? 1 + (r()<0.35?1:0) : 0;
   for(let i=0;i<nc;i++) for(let k=0;k<6;k++){ const cx=tee + 1.5 + r()*(dist-2.5), cy=1.3 + r()*2.4, g=groundAt(terr,cx);
     if(!obs.some(o=>isTree(o) && treeHit(o,cx,g+cy-(o.gy||0)))){ coins.push({x:cx, y:g+cy, got:false}); break; } }
@@ -415,14 +439,19 @@ function makeHole(r, h, dist, force){
 }
 function makeCourse(s, champ){
   const r = mulberry32(s), holes=[];
+  const cap={granny:2, phone:2, yoga:2}, used={granny:0, phone:0, yoga:0};  // granny once or twice a round (John), mix in the others
   for(let h=1; h<=HOLES; h++){
-    const force = champ && h>=2;  // Champions: a feature on every hole after the warm-up
-    let dist = +(5 + r()*(4 + h*1.4)).toFixed(1); if(force) dist = Math.max(dist, +(7.5 + r()*1.5).toFixed(1));
+    const specs=Object.keys(cap).filter(k=>used[k]<cap[k]);
+    // every hole has something going on (John): 1 forced feature on holes 1-3, 2 after that (3 on Champions' back nine)
+    const force = h<=3 ? 1 : (champ && h>=7 ? 3 : 2);
+    let dist = +(5 + r()*(4 + h*1.4)).toFixed(1); dist = Math.max(dist, +(7.5 + r()*1.5).toFixed(1));
     let hole=null;
-    for(let tries=0; tries<12 && !hole; tries++){ const c = makeHole(r,h,dist,force);
-      if(force && c.plain) continue;
-      if((c.plain && c.flat) || holeIsFair(c)) hole=c; }
-    if(!hole){ hole = makeHole(r,h,dist); hole.obs=[]; hole.terr={hills:[],bz:0}; hole.granny=null; hole.coins=[]; hole.elev=false; }
+    for(let tries=0; tries<30 && !hole; tries++){ const c = makeHole(r,h,dist, tries<20 ? force : 1, specs);
+      if(c.plain) continue;
+      if(holeIsFair(c)) hole=c; }
+    if(!hole){ hole = makeHole(r,h,dist,0); hole.obs=[]; hole.terr={hills:[{c:0,a:0.9,w:1.9}],kind:'mound',lift:0,g0:0.9,bz:0.9}; hole.coins=[]; hole.elev=true;
+      hole.granny=null; }
+    if(hole.granny) used[hole.granny.k]++;
     holes.push(hole);
   }
   return holes;
@@ -512,7 +541,7 @@ const FX = {
   coin: c => { style+=100; coinSnd(); sparkle(c.x,c.y,'#e8c547'); updateHud(); },
   hoop: o => { style+=50; const a=A(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } sparkle(o.x,(o.gy||0)+hoopY(o,T),'#fff6dc'); updateHud(); if(!quipped) quip(pick(Q.hoop),1400); },
   mando: o => { disc.missedHoop=o; buzz(); quip(pick(Q.mando)); quipped=true; },
-  granny: () => { oof(); grannyOof=1.2; quip("You hit a spectator. +1 and re-putt."); quipped=true; },
+  granny: () => { const k=granny&&granny.k; oof(k==='phone'?0.6:k==='yoga'?1.25:1); grannyOof=1.2; quip("You hit a spectator. +1 and re-putt."); quipped=true; },
   tree: (o,k) => { leaves(o); treeSnd(); quipped=false;
     say(o.t==='bush'?Q.bush : o.t==='pine'?Q.pine : k==='F'?Q.kickF : k==='B'?Q.kickB : Q.kickD); },
   trunk: () => { clank('trunk'); say(Q.trunk); },
@@ -769,7 +798,17 @@ function draw(dt){
   for(let px=0; px<=W+6; px+=6){ ctx.lineTo(px, v.sy(gnd(cam.left+px/cam.ppm))); } ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
   ctx.fillStyle = night ? '#1c2a18' : '#5d7c30';
   for(let px=((-cam.left*cam.ppm)%14+14)%14; px<W; px+=14){ ctx.fillRect(px, v.sy(gnd(cam.left+px/cam.ppm)), 2, 5+((px*7)%4)); }
-  if(terr.bz>0.3){ // stone steps up the basket mound
+  if(terr.kind==='deck'){ // wooden platform under the basket, with a ladder
+    const k=terr.hills.find(q=>q.box), top=v.sy(terr.g0), x0=v.sx(-k.w-0.05), x1=v.sx(k.w+0.05), base=v.sy(gnd(-k.w-0.2));
+    ctx.fillStyle = night ? '#3b2c1e' : '#7a5a3a'; ctx.fillRect(x0, top, x1-x0, Math.max(4,base-top+4));
+    ctx.strokeStyle = night ? '#24190f' : '#4e3822'; ctx.lineWidth=2; ctx.beginPath();
+    for(let y=top+0.18*v.ppm; y<base; y+=0.18*v.ppm){ ctx.moveTo(x0,y); ctx.lineTo(x1,y); } ctx.stroke();
+    ctx.fillStyle = night ? '#4a3826' : '#9c7a52'; ctx.fillRect(x0-3, top-3, x1-x0+6, Math.max(5,0.07*v.ppm));
+    ctx.strokeStyle = night ? '#5a4a3a' : '#b89a70'; ctx.lineWidth=Math.max(2,0.03*v.ppm); const lx=v.sx(-k.w-0.25);
+    ctx.beginPath(); ctx.moveTo(lx,base+4); ctx.lineTo(lx+0.15*v.ppm,top); ctx.moveTo(lx+0.25*v.ppm,base+4); ctx.lineTo(lx+0.4*v.ppm,top);
+    for(let i=1;i<6;i++){ const fy=base+4-(base+4-top)*i/6, fx=lx+0.15*v.ppm*i/6; ctx.moveTo(fx,fy); ctx.lineTo(fx+0.25*v.ppm,fy); } ctx.stroke();
+  }
+  if(terr.kind==='mound'){ // stone steps up the basket mound
     ctx.fillStyle = night ? '#3a3a3a' : '#8a8478';
     for(let i=1;i<=3;i++){ const x=-0.6-i*0.45; ctx.fillRect(v.sx(x)-0.15*v.ppm, v.sy(gnd(x))-2, 0.3*v.ppm, 4); }
   }
@@ -890,6 +929,8 @@ function drawPlayer(v){
 }
 const MUTTERS=["Frisbee golfers. Low lifes, the lot of you.","Bunch of frisbee-flinging low lifes.","Frisbee golf. Honestly. Low lifes.","Low lifes, every one of 'em."];
 function drawGranny(v){
+  if(granny.k==='phone') return drawPhoneGuy(v);
+  if(granny.k==='yoga') return drawYoga(v);
   const gx=grannyX(granny,T), dir=grannyDir(granny,T), base=v.sy(gnd(gx)), s=v.ppm*GRANNY_H/120;
   const walk = state==='paused' ? 0 : Math.sin(T*granny.sp*14), oofT=Math.max(0,grannyOof);
   ctx.save(); ctx.translate(v.sx(gx), base); ctx.scale(dir*s, s); ctx.lineCap='round';
@@ -913,17 +954,67 @@ function drawGranny(v){
   ctx.restore();
   // muttering: a few seconds on, a few off; something sharper right after being hit
   const cyc=(T+granny.ph)%9, text = grannyOof>0 ? "Watch it, you low life!" : cyc<3.5 ? MUTTERS[Math.floor((T+granny.ph)/9)%MUTTERS.length] : null;
-  if(text){
-    ctx.font='12px "Special Elite",monospace'; const tw=ctx.measureText(text).width+14, bx=Math.max(6,Math.min(W-tw-6, v.sx(gx)-tw/2)), by=base-GRANNY_H*v.ppm-34;
-    ctx.fillStyle='rgba(255,250,240,.95)'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1;
-    ctx.beginPath(); ctx.rect(bx,by,tw,20); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(v.sx(gx)-4,by+20); ctx.lineTo(v.sx(gx)+2,by+28); ctx.lineTo(v.sx(gx)+6,by+20); ctx.closePath(); ctx.fill();
-    ctx.fillStyle='#1d1d1d'; ctx.textAlign='left'; ctx.fillText(text, bx+7, by+14);
-  }
+  if(text) bubble(v.sx(gx), base-GRANNY_H*v.ppm-34, text);
+}
+function bubble(x, by, text){
+  ctx.font='12px "Special Elite",monospace'; const tw=ctx.measureText(text).width+14, bx=Math.max(6,Math.min(W-tw-6, x-tw/2));
+  ctx.fillStyle='rgba(255,250,240,.95)'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.rect(bx,by,tw,20); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-4,by+20); ctx.lineTo(x+2,by+28); ctx.lineTo(x+6,by+20); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#1d1d1d'; ctx.textAlign='left'; ctx.fillText(text, bx+7, by+14);
+}
+// oblivious guy on his phone: wanders, stops to talk, never looks up
+const PHONE_LINES=["No, I'm at the park.","Can you hear me now?","Yeah. Yeah. No. Yeah.","Circle back on that.","Hello? You're breaking up."];
+function drawPhoneGuy(v){
+  const g=granny, gx=grannyX(g,T), dir=grannyDir(g,T), base=v.sy(gnd(gx)), s=v.ppm*1.8/120, mov=specMoving(g,T) && state!=='paused';
+  const walk = mov ? Math.sin(T*9) : 0, oofT=Math.max(0,grannyOof);
+  ctx.save(); ctx.translate(v.sx(gx), base); ctx.scale(dir*s, s); ctx.lineCap='round';
+  if(oofT>0) ctx.rotate(-0.12*Math.sin(oofT*12));
+  ctx.strokeStyle='#2e3b55'; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(-4,-55); ctx.lineTo(-4-walk*8,-5); ctx.moveTo(4,-55); ctx.lineTo(4+walk*8,-5); ctx.stroke(); // slacks
+  ctx.fillStyle='#e9e4da'; ctx.fillRect(-11-walk*8,-6,13,6); ctx.fillRect(-1+walk*8,-6,13,6);                                           // white sneakers
+  ctx.fillStyle='#8fa7c4'; ctx.fillRect(-12,-98,24,46);                                                                                 // button-down
+  ctx.fillStyle='#c4a36b'; ctx.fillRect(-12,-62,24,7);                                                                                  // belt
+  ctx.strokeStyle='#8fa7c4'; ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(-8,-94); ctx.lineTo(-10-walk*4,-60); ctx.stroke();            // free arm
+  ctx.beginPath(); ctx.moveTo(8,-94); ctx.lineTo(16,-104); ctx.lineTo(10,-112); ctx.stroke();                                            // phone arm
+  ctx.fillStyle='#d9b08c'; ctx.beginPath(); ctx.arc(2,-114,11,0,7); ctx.fill();                                                          // head
+  ctx.fillStyle='#4a3020'; ctx.beginPath(); ctx.arc(0,-119,10,Math.PI,0); ctx.fill();                                                    // hair
+  ctx.fillStyle='#1d1d1d'; ctx.fillRect(8,-121,5,12);                                                                                    // phone
+  ctx.fillStyle='#1d1d1d'; ctx.fillRect(4,-116,2,2);                                                                                     // eye, looking at nothing
+  ctx.restore();
+  const text = grannyOof>0 ? "Hang on, something hit me." : !mov ? PHONE_LINES[Math.floor((T+g.ph)/7)%PHONE_LINES.length] : null;
+  if(text) bubble(v.sx(gx), base-1.8*v.ppm-34, text);
+}
+// yoga class: 2-3 people holding the same pose; tree pose is tall, downward dog is low
+function drawYoga(v){
+  const g=granny, gx=grannyX(g,T), pose=yogaPose(g,T), s=v.ppm*1.7/120, oofT=Math.max(0,grannyOof);
+  const cols=[['#d65a8a','#2b2b3a'],['#5aa88a','#3a2b2b'],['#e0a040','#2b3a3a']];
+  for(let i=0;i<g.n;i++){ const x=gx+(i-(g.n-1)/2)*0.9, base=v.sy(gnd(x)), [top,bot]=cols[i%3];
+    ctx.fillStyle = night ? 'rgba(120,60,160,.5)' : '#7a5ab0'; ctx.fillRect(v.sx(x)-0.4*v.ppm, base-2, 0.8*v.ppm, 3);   // mat
+    ctx.save(); ctx.translate(v.sx(x), base-2); ctx.scale(s,s); ctx.lineCap='round'; if(oofT>0 && i===0) ctx.rotate(0.15*Math.sin(oofT*12));
+    const lw=6, skin='#c9946a';
+    if(pose==='dog'){ // hands and feet on the mat, hips up
+      ctx.strokeStyle=bot; ctx.lineWidth=lw; ctx.beginPath(); ctx.moveTo(-26,0); ctx.lineTo(0,-55); ctx.stroke();
+      ctx.strokeStyle=top; ctx.beginPath(); ctx.moveTo(0,-55); ctx.lineTo(24,-12); ctx.stroke();
+      ctx.strokeStyle=skin; ctx.beginPath(); ctx.moveTo(24,-12); ctx.lineTo(30,0); ctx.stroke();
+      ctx.fillStyle=skin; ctx.beginPath(); ctx.arc(22,-6,7,0,7); ctx.fill(); }
+    else if(pose==='tree'){ // one foot on the knee, arms overhead
+      ctx.strokeStyle=bot; ctx.lineWidth=lw; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,-50); ctx.moveTo(0,-50); ctx.lineTo(14,-34); ctx.lineTo(1,-26); ctx.stroke();
+      ctx.fillStyle=top; ctx.fillRect(-8,-90,16,40);
+      ctx.fillStyle=skin; ctx.beginPath(); ctx.arc(0,-100,9,0,7); ctx.fill();
+      ctx.strokeStyle=skin; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(-6,-86); ctx.lineTo(-4,-138); ctx.moveTo(6,-86); ctx.lineTo(4,-138); ctx.stroke(); }
+    else { // warrior: wide lunge, arms out
+      ctx.strokeStyle=bot; ctx.lineWidth=lw; ctx.beginPath(); ctx.moveTo(-28,0); ctx.lineTo(-4,-44); ctx.lineTo(18,-26); ctx.lineTo(20,0); ctx.stroke();
+      ctx.fillStyle=top; ctx.fillRect(-9,-84,16,40);
+      ctx.fillStyle=skin; ctx.beginPath(); ctx.arc(-1,-94,9,0,7); ctx.fill();
+      ctx.strokeStyle=skin; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(-36,-78); ctx.lineTo(34,-78); ctx.stroke(); }
+    ctx.restore(); }
+  const cyc=(T+g.ph)%10, text = grannyOof>0 ? "Excuse me. We're centering." : cyc<3 ? ["Breathe in...","...and out.","Namaste."][Math.floor((T+g.ph)/10)%3] : null;
+  if(text) bubble(v.sx(gx), v.sy(gnd(gx))-2.0*v.ppm-30, text);
 }
 function drawBasket(v){
   const bz=terr.bz, sx=v.sx, sy=y=>v.sy(y+bz), p=v.ppm; ctx.save(); ctx.lineCap='round';
-  ctx.strokeStyle='#7d7d78'; ctx.lineWidth=Math.max(3,0.05*p); ctx.beginPath(); ctx.moveTo(sx(0),sy(0)); ctx.lineTo(sx(0),sy(B.bandTop+0.05)); ctx.stroke();
+  ctx.strokeStyle='#7d7d78'; ctx.lineWidth=Math.max(3,0.05*p); ctx.beginPath(); ctx.moveTo(sx(0),v.sy(terr.g0!==undefined?terr.g0:0)); ctx.lineTo(sx(0),sy(B.bandTop+0.05)); ctx.stroke();
+  if(terr.lift>0.1){ ctx.lineWidth=Math.max(5,0.08*p); ctx.beginPath(); ctx.moveTo(sx(0),v.sy(terr.g0)); ctx.lineTo(sx(0),v.sy(terr.g0+0.25)); ctx.stroke(); } // footing for the tall pole
   const shake = flashT>0 ? Math.sin(performance.now()/20)*flashT*6 : 0;
   ctx.strokeStyle='#bfc3c0'; ctx.lineWidth=Math.max(1.5,0.012*p);
   for(let i=-5;i<=5;i++){ const tx=sx(i*B.bandHalf/5.6), bx=sx(i*B.chainHalf/6)+shake*(i%2?1:-1);
