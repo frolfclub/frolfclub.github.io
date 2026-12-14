@@ -74,6 +74,7 @@
   #bagBtns { display:flex; gap:5px; pointer-events:auto; }
   .bagb { font:inherit; text-align:left; background:var(--grain), #f6efd9; border:1px dashed #8a7a58; padding:4px 7px; cursor:pointer; color:var(--ink); box-shadow:2px 2px 0 rgba(0,0,0,.35); min-width:76px; }
   .bagb.on { border:2px solid var(--rust); background:var(--grain), #fff6dc; }
+  .bagb.shot { border-style:solid; } .bagb.shot.fh { background:var(--grain), var(--mustard); border:2px solid var(--rust); }
   .bagb b { font:14px "Permanent Marker",cursive; display:block; } .bagb small { font-size:10px; color:#5b4a30; display:block; white-space:nowrap; }
   .bagb i { display:inline-block; width:16px; height:7px; border-radius:50%; border:1px solid #1d1d1d; vertical-align:middle; margin-right:4px; }
   #throwBtn { pointer-events:auto; font:22px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--mustard); border:1px solid #7a5a32; padding:12px 18px 9px; box-shadow:3px 3px 0 rgba(0,0,0,.45); cursor:pointer; touch-action:none; }
@@ -955,8 +956,8 @@ function drawSquirrel(v,dt){
 // Inside circle 2 (20 m) the game switches to the side-view putting above, built from the same trees, ponds and hills.
 const C2=20, C1=10;
 const BAG = {
-  driver:{ name:'Big Stick', short:'Driver', fn:[11,5,-1,2], max:135, peak:9, color:'#f07a2a' },
-  mid:   { name:'Old Faithful', short:'Mid', fn:[5,5,-1,1], max:100, peak:7.5, color:'#4aa3d8' },
+  driver:{ name:'Big Stick', short:'Driver', fn:[11,5,-1,3], max:135, peak:9, color:'#f07a2a' },
+  mid:   { name:'Old Faithful', short:'Mid', fn:[5,5,-1,2], max:100, peak:7.5, color:'#4aa3d8' },
   putter:{ name:"Grandpa's Putter", short:'Putter', fn:[2,3,0,1], max:70, peak:5.5, color:'#e05a9a' },
 };
 const BAG_KEYS=['driver','mid','putter'];
@@ -1259,9 +1260,9 @@ function tdKey(e){
 }
 function tdRenderBag(){
   $('bagBtns').innerHTML = BAG_KEYS.map(k=>{ const b=BAG[k]; return `<button class="bagb${k===bagKey?' on':''}" data-k="${k}" title="${b.name}"><b><i style="background:${b.color}"></i>${b.short}</b><small>${b.fn.join(' | ')} · ${b.max} m</small></button>`; }).join('')
-    + `<button class="bagb shot" id="shotT" title="Backhand or forehand (F)"><b>${shot==='fh'?'Forehand':'Backhand'}</b><small>${shot==='fh'?'fades right':'fades left'} · tap to switch</small></button>`;
-  $('shotT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; shot=shot==='fh'?'bh':'fh'; tdRenderBag(); };
-  document.querySelectorAll('.bagb').forEach(x=>{ x.onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; bagKey=x.dataset.k; tdRenderBag(); x.blur(); }; });
+    + `<button class="bagb shot${shot==='fh'?' fh':''}" id="shotT" title="Backhand or forehand (F)"><b>${shot==='fh'?'Forehand':'Backhand'}</b><small>${shot==='fh'?'fades right':'fades left'} · tap to switch</small></button>`;
+  $('shotT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; shot=shot==='fh'?'bh':'fh'; tdRenderBag(); quip(shot==='fh'?'Forehand. Fades right.':'Backhand. Fades left.',1000); };
+  document.querySelectorAll('.bagb[data-k]').forEach(x=>{ x.onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; bagKey=x.dataset.k; tdRenderBag(); x.blur(); }; });
 }
 $('throwBtn').addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); ac(); tdThrowBtn(); });
 function tdSndDisc(){ if(!fl || state!=='fly') return null; return {phase: fl.pos.h>0.05 ? 'fly' : 'roll', vx: fl.pos.h>0.05 ? 12 : 2, vy:0}; }
@@ -1460,7 +1461,7 @@ tdSetupHole(); tdSnapCam(); updateHud();
 showMenu();
 requestAnimationFrame(loop);
 window.__arc = { snd:{ ac, chains, spitSnd, clank, treeSnd, thud, releaseSnd, splashSnd, oof, coinSnd, buzz, sndFrame, ambTick, reset(){ AC=null; whoosh=null; ambBed=null; }, get AC(){ return AC; }, set amb(v){ ambOn=v; }, set night(v){ night=v; } }, get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind, discKey, terr, granny, night, T, dx:disc.x, dy:disc.y, dph:disc.phase}; }, start, pauseMenu,
-  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse };
+  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse };
 })();
 
 </script>
