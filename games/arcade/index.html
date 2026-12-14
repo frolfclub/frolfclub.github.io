@@ -85,7 +85,8 @@
   @media (max-width:640px), (max-height:420px) { .bagb { min-width:0; padding:3px 5px; } .bagb small { display:none; } #throwBtn { font-size:18px; padding:9px 12px 7px; } }
   body.td #help { display:none; }
   #modeBtn { position:fixed; right:6px; bottom:74px; z-index:3; font:15px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--cardboard); border:1px solid #7a5a32; padding:6px 10px 4px; box-shadow:2px 2px 0 rgba(0,0,0,.45); cursor:pointer; text-align:center; }
-  #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:8px; right:auto; left:6px; }  /* putting view: bottom-left, in the grass, away from the basket */ #modeBtn.hide { display:none; }
+  #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:auto; top:44px; right:auto; left:6px; }  /* putting view: top-left in the sky, clear of the basket and the power meter */
+  @media (max-width:640px) { #modeBtn.inputt { top:118px; } } #modeBtn.hide { display:none; }
   .card table td.u { background:#dfe9c8; } .card table td.o { background:#f1d3c2; }
 </style>
 </head>
