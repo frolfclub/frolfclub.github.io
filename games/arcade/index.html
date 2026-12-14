@@ -1068,8 +1068,8 @@ function scoreName(n,par){ if(n===1) return 'ACE'; const r=n-par; return ({'-3':
 // ----- the player grumbles about whoever's in the way (so people know who the spectators are) -----
 const GRUMBLE = {
   granny:["Oh great. Cane lady's back.","Ma'am, we're playing through!","Not her again. She hates us.","Careful. Granny's on patrol."],
-  phone:["Buddy. You're on the fairway.","Phone guy's taking a call. On the course. Of course.","Sir, this is a disc golf course.","Hang up and look up, pal."],
-  yoga:["Yoga class on the fairway. Again.","Can you namaste somewhere else?","Who holds yoga on a fairway?","Downward dog, right in my line."],
+  phone:["Chad. Buddy. You're on the fairway.","Chad's taking a call. On the course. Of course.","Sir, this is a disc golf course.","Hang up and look up, Chad."],
+  yoga:["The Namastays. On the fairway. Again.","Can you namaste somewhere else?","Who holds yoga on a fairway?","Downward dog, right in my line."],
 };
 function grumble(k){ if(k && GRUMBLE[k]) playerLine={text:pick(GRUMBLE[k]), until:T+3.8}; }
 function drawPlayerLine(x,y){ if(playerLine && T<playerLine.until && state!=='paused') bubble(x,y,playerLine.text); }
@@ -1454,7 +1454,7 @@ function tdDrawSpec(v,sp){
     if(sp.k==='granny'){ ctx.strokeStyle='#5e3a1c'; ctx.lineWidth=Math.max(1.5,s*0.7); ctx.beginPath(); ctx.moveTo(x+fx*3*s-fy*4*s, y+fy*3*s+fx*4*s); ctx.lineTo(x+fx*7*s-fy*5*s, y+fy*7*s+fx*5*s); ctx.stroke(); }  // cane
     else { ctx.fillStyle='#1d1d1d'; ctx.fillRect(x-fy*3.5*s-1.5*s, y+fx*3.5*s-1.5*s, 3*s, 3*s); } }                                                                              // phone at the ear
   // name tag so people learn who's who
-  ctx.font='11px "Permanent Marker",cursive'; ctx.textAlign='center'; const tag={granny:'Granny',phone:'Phone Guy',yoga:'Yoga Class'}[sp.k], tw=ctx.measureText(tag).width+8, ty=y+(sp.k==='yoga'?12:8)*s+4;
+  ctx.font='11px "Permanent Marker",cursive'; ctx.textAlign='center'; const tag={granny:'Granny',phone:'Chad',yoga:'The Namastays'}[sp.k], tw=ctx.measureText(tag).width+8, ty=y+(sp.k==='yoga'?12:8)*s+4;
   ctx.fillStyle='rgba(239,230,204,.9)'; ctx.fillRect(x-tw/2,ty,tw,14); ctx.fillStyle='#1d1d1d'; ctx.fillText(tag,x,ty+11);
   const text = sp.k==='granny' ? (grannyOof>0 ? "Watch it, you low life!" : (T+sp.ph)%9<3.5 ? MUTTERS[Math.floor((T+sp.ph)/9)%MUTTERS.length] : null)
     : sp.k==='phone' ? (grannyOof>0 ? "Hang on, something hit me." : !specMoving(sp,T) ? PHONE_LINES[Math.floor((T+sp.ph)/7)%PHONE_LINES.length] : null)
