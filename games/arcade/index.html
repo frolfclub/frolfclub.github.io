@@ -1144,7 +1144,8 @@ function tdCollide(q,under,t){
 }
 
 // ----- power meter: tap to start, tap for power, tap on the line for accuracy -----
-const METER_LO=-0.2;
+const METER_LO=-0.2, OVERCOOK=2.2;   // miss the top: you still get 100%, but accuracy errors count 2.2x (narrower window)
+const accMul = () => meter && meter.over ? OVERCOOK : 1;
 function tdThrowBtn(){ if(scene!=='td' || !$('overlay').classList.contains('hidden')) return;
   if(state==='aim'){ meter={ph:1,v:0,p:0}; state='meter'; tick(660); }
   else if(state==='meter') meterTap(); }
@@ -1152,10 +1153,10 @@ function tick(f){ const a=A(); if(a) tone('square',f,a.currentTime,0.04,0.03,a);
 function meterTap(){ if(!meter) return;
   if(meter.ph===1){ meter.p=Math.max(0.05,meter.v); meter.ph=2; tick(880); }
   else if(meter.grace>0){ meter.grace=0; }   // late power tap after the needle topped out: counts as 100%, not as the accuracy tap
-  else tdThrow(meter.p, meter.v); }
+  else tdThrow(meter.p, meter.v*accMul()); }
 function tdMeterStep(dt){ const m=meter; if(!m) return;
-  if(m.ph===1){ m.v+=dt/1.0; if(m.v>=1){ m.v=1; m.p=1; m.ph=2; m.grace=0.35; } }
-  else { if(m.grace>0) m.grace-=dt; m.v-=dt/0.95; if(m.v<=METER_LO){ m.v=METER_LO; tdThrow(m.p, METER_LO); } } }
+  if(m.ph===1){ m.v+=dt/1.0; if(m.v>=1){ m.v=1; m.p=1; m.ph=2; m.grace=0.35; m.over=true; tick(330); quip('Overcooked! Full power, tighter window.',1200); } }
+  else { if(m.grace>0) m.grace-=dt; m.v-=dt/0.95; if(m.v<=METER_LO){ m.v=METER_LO; tdThrow(m.p, METER_LO*accMul()); } } }
 function tdThrow(p,e){
   meter=null; const disc=BAG[bagKey];
   rngPlay=mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(p*1000) ^ (Math.round(e*977)*31));
@@ -1417,7 +1418,7 @@ function tdDrawMeter(){
   ctx.fillStyle='rgba(239,230,204,.92)'; ctx.fillRect(x0-6,y-30,mw+12,h+46); ctx.strokeStyle='#8a7a58'; ctx.lineWidth=1; ctx.strokeRect(x0-6,y-30,mw+12,h+46);
   const g=ctx.createLinearGradient(X(0),0,X(1),0); g.addColorStop(0,'#3a5a2e'); g.addColorStop(0.6,'#e8c547'); g.addColorStop(1,'#8a3a12');
   ctx.fillStyle=g; ctx.fillRect(X(0),y,X(1)-X(0),h); ctx.fillStyle='#cfc4a4'; ctx.fillRect(X(METER_LO),y,X(0)-X(METER_LO),h);
-  ctx.fillStyle='rgba(58,90,46,.9)'; ctx.fillRect(X(-0.025),y-3,X(0.025)-X(-0.025),h+6);
+  ctx.fillStyle='rgba(58,90,46,.9)'; const pw=0.025/accMul(); ctx.fillRect(X(-pw),y-3,X(pw)-X(-pw),h+6);
   ctx.fillStyle='#1d1d1d'; ctx.fillRect(X(0)-1,y-5,2,h+10); ctx.strokeStyle='#1d1d1d'; ctx.strokeRect(X(METER_LO),y,mw,h);
   ctx.font='10px "Special Elite",monospace'; ctx.textAlign='center'; ctx.fillStyle='#1d1d1d';
   [0.25,0.5,0.75,1].forEach(f=>{ ctx.fillRect(X(f)-0.5,y+h,1,4); ctx.fillText(Math.round(reach*f)+'m',X(f),y+h+13); });
