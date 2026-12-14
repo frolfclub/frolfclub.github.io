@@ -12,7 +12,7 @@ Preview locally: `python3 -m http.server` in this folder, then open http://local
 - `css/site.css` all styling. `vendor/leaflet/` map library (BSD-2) for Guess the Course.
 
 ## Sections
-- Games: `games/putt/` (putting game), `games/guess-the-course/` (37 DGPT courses 2021–2025 in `courses.js`, map tiles from CARTO/OSM), `games/pin-the-disc/`
+- Games: `games/arcade/` (Frolf Club Super Arcade: full 9-hole round, top-down throws + side-view putting inside 20 m; separate copy, shares no files with putt), `games/putt/` (putting game), `games/guess-the-course/` (37 DGPT courses 2021–2025 in `courses.js`, map tiles from CARTO/OSM), `games/pin-the-disc/`
 - Tools: `tools/putting-practice/` (JYLY, Ladder, Circle 1×100), `tools/skins/`, `tools/spice/` (rules list in `rules.js`)
 - Quizzes: `quizzes/alter-ego/`, `quizzes/which-disc/` (placeholder for the find-your-disc quiz)
 - Interactive: `interactive/bag-tags/`, `interactive/wall/`, `interactive/hall-of-fame/` (local-only storage for now)

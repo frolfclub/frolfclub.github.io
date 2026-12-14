@@ -11,6 +11,7 @@
   ];
   const NAV = {
     Games: [
+      ["/games/arcade/", "Frolf Club Super Arcade", "new"],
       ["/games/putt/", "Chain Gang Putting", "hot"],
       ["/games/guess-the-course/", "Guess the Course", "new"],
       ["/games/pin-the-disc/", "Pin the Disc on the Basket", "new"],
@@ -185,6 +186,7 @@
 
   const right = `
     <div class="box"><h3>Play Now</h3><div class="in"><ul>
+      <li><a href="/games/arcade/">Frolf Club Super Arcade</a></li>
       <li><a href="/games/guess-the-course/">Guess the Course</a></li>
       <li><a href="/games/putt/">Chain Gang Putting</a></li>
     </ul></div></div>
@@ -207,7 +209,7 @@
   // ---------- Not-ready-yet lockout ----------
   // Only these pages are open to visitors. Everything else is greyed out and unclickable.
   // Add ?preview=1 to any URL to unlock everything for this browser session (for reviewing).
-  const LIVE = ["/", "/games/", "/games/putt/", "/games/guess-the-course/"];
+  const LIVE = ["/", "/games/", "/games/arcade/", "/games/putt/", "/games/guess-the-course/"];
   const qpPrev = new URLSearchParams(location.search).get("preview");
   if (qpPrev !== null) sessionStorage.setItem("fc_preview", qpPrev === "0" ? "" : "1");
   const preview = !!sessionStorage.getItem("fc_preview");
