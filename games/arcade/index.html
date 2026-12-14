@@ -1088,7 +1088,7 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
   const hd=tdHole, gl=disc.fn[1], tu=disc.fn[2], fa=disc.fn[3];
   const wa=Math.cos(th0)*tdWind.x+Math.sin(th0)*tdWind.y, wc=-Math.sin(th0)*tdWind.x+Math.cos(th0)*tdWind.y;  // tailwind +, push-right +
   const off=Math.max(-0.2,Math.min(0.2,e)), rough=tdInRough(from)?0.88:1;
-  const SH=SHOT_H[shotH], fh=shot==='fh', D=Math.max(4, SH.dist*(fh?0.95:1)*disc.max*p*rough*(1+wa*SH.wind*0.035*gl/5)*(Math.abs(off)>0.08?0.93:1));
+  const SH=SHOT_H[shotH], fh=shot==='fh', D=Math.max(4, (Math.abs(ang)===2?0.93:1)*SH.dist*(fh?0.95:1)*disc.max*p*rough*(1+wa*SH.wind*0.035*gl/5)*(Math.abs(off)>0.08?0.93:1));
   const th=th0-off*1.4;                                                    // early = pulled left, late = pushed right
   const mir=fh?-1:1, aT=mir*(-tu)*0.15*p*p*(1+Math.max(0,-wa)*0.15), aF=mir*fa*0.12*(1.25-0.45*p)*(1+Math.max(0,-wa)*0.1); // forehand: turn and fade go the other way
   const peak=shotH==='low' ? 0.35 : shotH==='high' ? 10+4*p : disc.peak*(0.3+0.7*p), Tf=0.7+D/38, N=Math.max(24,Math.ceil(D/0.35)), nx=-Math.sin(th0), ny=Math.cos(th0);
@@ -1096,7 +1096,7 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
   const leak=new Map(), pts=[{x:from.x,y:from.y,h:1.4,t:0}], ev=[]; let x=from.x, y=from.y, uPrev=0, hit=null, hdg=th;
   for(let i=1;i<=N;i++){
     const tau=i/N, u=0.55*tau+0.45*(1-(1-tau)*(1-tau)), ds=(u-uPrev)*D; uPrev=u;
-    hdg=th+aT*sstep(0.08,0.6,u)-aF*Math.pow(sstep(0.5,1,u),1.4)+mir*ang*0.13*sstep(0.05,0.9,u);  // anhyzer bends toward the turn side, hyzer toward the fade side
+    hdg=th+aT*sstep(0.08,0.6,u)-aF*Math.pow(sstep(0.5,1,u),1.4)+mir*Math.sign(ang)*[0,0.24,0.6][Math.abs(ang)]*sstep(0.05,0.95,u);  // anhyzer bends toward the turn side, hyzer toward the fade side
     x+=Math.cos(hdg)*ds+nx*wc*SH.wind*0.014*ds*gl/5; y+=Math.sin(hdg)*ds+ny*wc*SH.wind*0.014*ds*gl/5;
     const h=1.4*(1-u)+peak*Math.sin(Math.PI*Math.pow(u,0.85)), t=Tf*tau;
     pts.push({x,y,h:Math.max(0,h),t});
