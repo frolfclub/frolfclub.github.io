@@ -1746,7 +1746,10 @@ tdSetupHole(); tdSnapCam(); updateHud();
 showMenu();
 requestAnimationFrame(loop);
 window.__arc = { snd:{ ac, chains, spitSnd, clank, treeSnd, thud, releaseSnd, splashSnd, oof, coinSnd, buzz, sndFrame, ambTick, reset(){ AC=null; whoosh=null; ambBed=null; }, get AC(){ return AC; }, set amb(v){ ambOn=v; }, set night(v){ night=v; } }, get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind, discKey, terr, granny, night, T, dx:disc.x, dy:disc.y, dph:disc.phase}; }, start, pauseMenu,
-  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse, celebrate:(n,p)=>bigCelebrate(n,p), setChar:k=>{charKey=k;}, get fight(){ return fight; }, fightTap, runSquirrel, get footFault(){ return footFault; }, get mulSnap(){ return mulSnap; }, setH:h=>{shotH=h;}, specPos, setLieRaw:(x,y)=>{lie={x,y};}, sim:(p,e=0)=>tdSim(lie,aimAngle(),p,e,BAG.putter,true,mulberry32(Math.random()*1e9|0),T) };
+  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse, celebrate:(n,p)=>bigCelebrate(n,p), setChar:k=>{charKey=k;},
+  demoFight:()=>{ if(scene!=='td' || state!=='aim') return false; startFight({end:{...lie}}); return true; },
+  demoSquirrel:()=>{ if(scene!=='putt' || state!=='aim' || Math.abs(lieX)<3) return false; runSquirrel(); return true; },
+  demoGoose:()=>{ if(scene!=='td' || state!=='aim') return false; tdHole.goose={x:lie.x+7,y:lie.y+5,ph:0}; footFault=true; gooseTalk={until:T+4.5}; gooseHonk(); quip('Goose: "I don\'t want to be that guy." Your next throw is a foot fault.',3200); updateHud(); return true; }, get fight(){ return fight; }, fightTap, runSquirrel, get footFault(){ return footFault; }, get mulSnap(){ return mulSnap; }, setH:h=>{shotH=h;}, specPos, setLieRaw:(x,y)=>{lie={x,y};}, sim:(p,e=0)=>tdSim(lie,aimAngle(),p,e,BAG.putter,true,mulberry32(Math.random()*1e9|0),T) };
 })();
 
 </script>
