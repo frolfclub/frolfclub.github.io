@@ -1659,8 +1659,8 @@ function tdDrawMeter(){
 // Win: the call is waved off (no penalty). Lose: the penalty stands, plus 1 more.
 function startFight(r, kind){ state='fight'; locUsed=true; fight={t:0, p:0.5, drop:{...r.drop}, kind, done:false}; playerLine=null; buzz();
   quip(kind==='water' ? 'Locrashtro: "That was NOT in the water." STEP BACK!' : 'Locrashtro: "That was NOT out." STEP BACK!',1800); quipped=true; updateHud(); }
-function fightTap(){ const f=fight; if(!f || f.done || f.t<1.0) return; f.p=Math.min(1,f.p+0.08); tick(420+f.p*500); f.kick=0.12; if(f.p>=1) endFight(true); }
-function fightStep(dt){ const f=fight; if(!f || f.done) return; f.t+=dt; if(f.kick>0) f.kick-=dt; if(f.t>1.0) f.p-=dt*0.18; if(f.p<=0) endFight(false); else if(f.t>7.5) endFight(f.p>=0.5); }
+function fightTap(){ const f=fight; if(!f || f.done || f.t<1.0) return; f.p=Math.min(1,f.p+0.055); tick(420+f.p*500); f.kick=0.12; if(f.p>=1) endFight(true); }
+function fightStep(dt){ const f=fight; if(!f || f.done) return; f.t+=dt; if(f.kick>0) f.kick-=dt; if(f.t>1.0) f.p-=dt*(0.3+0.03*(f.t-1)); if(f.p<=0) endFight(false); else if(f.t>7.5) endFight(f.p>=0.75); }  // he pushes back harder the longer it goes
 function endFight(win){ const f=fight; f.done=true; f.win=win;
   if(win){ quip("The marshal backs down. Call waved off, no penalty.",2400); }
   else { strokes+=2; quip("The call stands. +1, and +1 more for the scene.",2400); oof(0.8); }
@@ -1773,6 +1773,7 @@ showMenu();
 requestAnimationFrame(loop);
 window.__arc = { snd:{ ac, chains, spitSnd, clank, treeSnd, thud, releaseSnd, splashSnd, oof, coinSnd, buzz, sndFrame, ambTick, reset(){ AC=null; whoosh=null; ambBed=null; }, get AC(){ return AC; }, set amb(v){ ambOn=v; }, set night(v){ night=v; } }, get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind, discKey, terr, granny, night, T, dx:disc.x, dy:disc.y, dph:disc.phase}; }, start, pauseMenu,
   throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse, celebrate:(n,p)=>bigCelebrate(n,p), setChar:k=>{charKey=k;},
+  fightState:()=>fight&&fight.done?(fight.win?'WIN':'LOSE'):null,
   demoFight:()=>{ if(scene!=='td' || state!=='aim') return false; startFight({drop:{...lie}}, 'ob'); return true; },
   demoSquirrel:()=>{ if(scene!=='putt' || state!=='aim' || Math.abs(lieX)<3) return false; runSquirrel(); return true; },
   demoGoose:()=>{ if(scene!=='td' || state!=='aim') return false; tdHole.goose=true; gooseUsed=false; playerLine={text:"Goose is watching my feet. Clean releases only.", until:T+3.8}; return true; } };
