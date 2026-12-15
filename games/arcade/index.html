@@ -222,14 +222,14 @@ function quack(){ const a=A(); if(!a) return; const t=a.currentTime; tone('sawto
 // continuous: flight whoosh + grass roll, driven by the disc each frame
 let whoosh=null;
 function sndFrame(d){ const a=(muted||!AC)?null:AC; if(!a || !d){ if(whoosh){ whoosh.g.gain.setTargetAtTime(0,AC.currentTime,0.05); if(whoosh.fl) whoosh.fl.g.gain.setTargetAtTime(0,AC.currentTime,0.05); } return; }
-  if(!whoosh){ const s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=NB; s.loop=true; f.type='bandpass'; f.Q.value=1.2; g.gain.value=0;
+  if(!whoosh){ const s=a.createBufferSource(), f=a.createBiquadFilter(), g=a.createGain(); s.buffer=NB; s.loop=true; f.type='lowpass'; f.Q.value=0.5; g.gain.value=0;
     s.connect(f).connect(g).connect(OUT); s.start(); whoosh={s,f,g}; }
   if(SFX.flight && !whoosh.fl){ const s=a.createBufferSource(), g=a.createGain(); s.buffer=SFX.flight; s.loop=true; g.gain.value=0; s.connect(g).connect(OUT); s.start(); whoosh.fl={s,g}; }
   const sp=Math.hypot(d.vx||0,d.vy||0), t=a.currentTime; let vol=0, fr=800;
-  if(whoosh.fl){ const on=d.phase==='fly'; whoosh.fl.g.gain.setTargetAtTime(on?Math.min(0.35,0.05+sp*0.03):0,t,on?0.03:0.08); whoosh.fl.s.playbackRate.setTargetAtTime(0.8+Math.min(0.6,sp*0.05),t,0.05); }
-  if(d.phase==='fly'){ vol=Math.min(0.035,sp*0.003); fr=400+sp*50; } // faint air only (John: the whir was too much)
-  else if(d.phase==='roll'){ vol=Math.min(0.07,Math.abs(d.vx)*0.03); fr=350+Math.abs(d.vx)*120; }
-  whoosh.g.gain.setTargetAtTime(vol,t,0.04); whoosh.f.frequency.setTargetAtTime(fr,t,0.05); }
+  if(whoosh.fl){ const on=d.phase==='fly'; whoosh.fl.g.gain.setTargetAtTime(on?Math.min(0.07,0.015+sp*0.005):0,t,on?0.12:0.15); whoosh.fl.s.playbackRate.setTargetAtTime(0.75+Math.min(0.25,sp*0.02),t,0.1); }  // mellowed a lot (John)
+  if(d.phase==='fly'){ vol=Math.min(0.012,sp*0.001); fr=300+sp*20; } // faint air only (John: the whir was too much)
+  else if(d.phase==='roll'){ vol=Math.min(0.018,Math.abs(d.vx)*0.008); fr=220+Math.abs(d.vx)*40; }
+  whoosh.g.gain.setTargetAtTime(vol,t,0.1); whoosh.f.frequency.setTargetAtTime(fr,t,0.05); }
 
 // ambient park: birds by day, crickets at night, a faint breeze
 let ambBed=null, ambTimer=null;
