@@ -392,12 +392,12 @@ function newGame(m){
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
   course = tdMakeCourse(seed); hole=1; scores=[]; style=0; mulUsed=false; ironUsed=false; fight=null; setupHole();
 }
-function setupHole(){ tdSetupHole(); hawkShaky=false; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
+function setupHole(){ tdSetupHole(); hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
   // last hole's result: style for birdies and better; Pablo sulks after a bogey
   const ph=scores.length ? scores[scores.length-1]-course[scores.length-1].par : 0; if(scores.length){ if(ph===-1) addStyle(100); else if(ph<=-2) addStyle(250); }
   sulking = charKey==='pablo' && scores.length>0 && ph>0;
   if(sulking) later(()=>{ playerLine={text:pick(["...","Don't talk to me.","That bogey was the wind.","I'm fine. Totally fine."]), until:T+3.5}; quip("Pablo is sulking. Tiny wobble this hole.",2000); },900);
-  else if(tdHole.spec) later(()=>grumble(tdHole.spec.k),1600);
+  else if(tdHole.spec) later(()=>{ if(tdHole.spec) grumble(tdHole.spec.k); },1600);
   if(tdHole.goose) later(()=>{ if(!playerLine || T>playerLine.until) playerLine={text:"Is that... Goose? Stay away from Goose.", until:T+3.5}; }, tdHole.spec?5000:2200);
   state='aim'; tdSnapCam(); updateHud(); quip(`Hole ${hole} · Par ${tdHole.par} · ${Math.round(tdHole.len)} m`, 2000); }
 function resetDisc(){ disc = { x:lieX, y:gnd(lieX)+TEE_Y, vx:0, vy:0, spin:0, trail:[], phase:'aim', treed:false, mandoMiss:false, grannyHit:false }; }
@@ -461,7 +461,7 @@ function dragVel(){
 }
 function throwDisc(vx,vy){
   rngPlay = mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(vx*1000) ^ Math.round(vy*977));
-  const wb = DP().wob*(sulking?1.6:1)*(hawkShaky?5:1); if(hawkShaky){ hawkShaky=false; later(()=>quip("Still shaking it off...",1200),200); }
+  const wb = DP().wob*(sulking?1.6:1)*(hawkShaky?3:1); if(hawkShaky){ hawkShaky=false; later(()=>quip("Still shaking it off...",1200),200); }
   if(footFault){ footFault=false; strokes++; later(()=>quip("Foot fault. Goose called it. +1.",1900),450); }
   vx *= 1 + (rngPlay()-0.5)*0.03*wb; vy += (rngPlay()-0.5)*0.15*wb;
   quipped=false; prevLie=lieX;
@@ -502,7 +502,8 @@ function settle(){
   later(()=>{
     if(d.grannyHit) return grannyPenalty();
     if(d.mandoMiss) return mandoPenalty();
-    if(charKey==='hawk' && Math.abs(prevLie)<=C1 && Math.abs(prevLie)>TAPIN){ hawkShaky=true; flashT=0.5; playerLine={text:"*PUNCHES THE GROUND*", until:T+2.5}; later(()=>quip("Hawk missed in C1. The turf took the hit. Next putt: shaky.",2200),500); quipped=true; }
+    // Hawk: the 2nd missed putt inside C1 on a hole = he punches the turf (no penalty), and his next putt is shaky (John)
+    if(charKey==='hawk' && Math.abs(prevLie)<=C1 && Math.abs(prevLie)>TAPIN && ++hawkMisses>=2){ hawkMisses=0; hawkShaky=true; punchT=1.4; playerLine={text:"ARGH!", until:T+2}; later(()=>quip("Hawk punched the turf. Next putt: shaky.",2200),700); quipped=true; }
     lieX = d.x;
     if(lieX < -TAPIN-0.8 && rngPlay() < 0.12) return runSquirrel();
     if(!quipped && performance.now()>quipLock-600) quip(pick(lieX<-0.4?Q.short:Q.long));
@@ -608,7 +609,7 @@ const LOOKS = {
 let charKey = LS.get('frolf_arc_char','dude'); if(!CHARS[charKey]) charKey='dude';
 const CH = () => CHARS[charKey];
 const charDist = () => CH().dist*(shot==='fh'?CH().fh:1);
-let sulking=false, hawkShaky=false, mulUsed=false, mulSnap=null, ironUsed=false, footFault=false, gooseTalk=null, fight=null;
+let hawkMisses=0, punchT=0, sulking=false, hawkShaky=false, mulUsed=false, mulSnap=null, ironUsed=false, footFault=false, gooseTalk=null, fight=null;
 function addStyle(n){ style += n*(charKey==='pablo'?2:1); }
 function charPortrait(k){ const c=document.createElement('canvas'), d=2; c.width=42*d; c.height=60*d; const g=c.getContext('2d'); g.setTransform(d,0,0,d,0,0);
   const keep=ctx; ctx=g; drawGuy(k, 19, 59, 0.42, 1); ctx=keep; return c; }
@@ -846,11 +847,15 @@ function drawHoop(v,o){
 }
 function drawPlayer(v){
   const face = lieX>0 ? -1 : 1, x=v.sx(lieX)-face*0.45*v.ppm, s=Math.max(0.3, v.ppm*1.8/126);
-  drawGuy(charKey, x, v.sy(gnd(lieX)), s, face);
+  if(punchT>0){ const dt0=1/60, k=punchT; punchT-=dt0; const hit=Math.floor((1.4-k)/0.35);   // three punches into the turf
+    if(hit!==drawPlayer.lastHit && hit<3){ drawPlayer.lastHit=hit; thud(); dust(lieX+face*0.35); flashT=0.25; }
+    if(punchT<=0) drawPlayer.lastHit=-1; }
+  drawGuy(charKey, x, v.sy(gnd(lieX)), s, face, punchT>0 ? Math.abs(Math.sin((1.4-punchT)/0.35*Math.PI)) : 0);
 }
 // the player, side view, about 126 units tall; each character keeps the same build with their own signature look
-function drawGuy(k, x, y, s, face){ const L=LOOKS[k]||LOOKS.dude;
+function drawGuy(k, x, y, s, face, punch=0){ const L=LOOKS[k]||LOOKS.dude;
   ctx.save(); ctx.translate(x,y); ctx.scale(s*face,s); ctx.lineCap='round';
+  if(punch>0){ ctx.translate(0,-0); ctx.rotate(0.2*punch); }   // crouched over, slamming the ground
   if(L.long){ ctx.fillStyle=L.hair; ctx.beginPath(); ctx.moveTo(-14,-112); ctx.quadraticCurveTo(-26,-90,-18,-78); ctx.lineTo(-6,-84); ctx.lineTo(-4,-110); ctx.fill(); }   // flowing hair, behind
   ctx.lineWidth=6; ctx.strokeStyle='#d9a066'; ctx.beginPath(); ctx.moveTo(-3,-48); ctx.lineTo(-12,-18); ctx.moveTo(3,-48); ctx.lineTo(14,-18); ctx.stroke();
   ctx.strokeStyle='#fffaf0'; ctx.beginPath(); ctx.moveTo(-12,-18); ctx.lineTo(-13,0); ctx.moveTo(14,-18); ctx.lineTo(15,0); ctx.stroke();
@@ -863,7 +868,8 @@ function drawGuy(k, x, y, s, face){ const L=LOOKS[k]||LOOKS.dude;
   if(L.zig){ ctx.lineWidth=3; [[L.zig[0],-80],[L.zig[1],-77]].forEach(([c,yy])=>{ ctx.strokeStyle=c; ctx.beginPath(); for(let i=0;i<=6;i++) ctx.lineTo(-11+i*22/6, yy+(i%2?-3:3)); ctx.stroke(); }); }
   if(L.collar){ ctx.fillStyle=L.collar; ctx.beginPath(); ctx.moveTo(-7,-95); ctx.lineTo(0,-88); ctx.lineTo(7,-95); ctx.fill(); }
   if(L.chain){ ctx.strokeStyle='#d9b54a'; ctx.lineWidth=1.3; ctx.beginPath(); ctx.moveTo(-3,-96); ctx.quadraticCurveTo(2,-91,6,-96); ctx.stroke(); }
-  ctx.strokeStyle='#d9a066'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(4,-88); ctx.lineTo(24,-72); ctx.stroke();
+  ctx.strokeStyle='#d9a066'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(4,-88); if(punch>0) ctx.lineTo(18+10*punch,-40+40*punch); else ctx.lineTo(24,-72); ctx.stroke();
+  if(punch>0){ ctx.fillStyle='#d9a066'; ctx.beginPath(); ctx.arc(18+10*punch,-40+40*punch,5,0,7); ctx.fill(); }
   if(L.baggy){ ctx.strokeStyle=L.shirt; ctx.lineWidth=9; ctx.beginPath(); ctx.moveTo(3,-92); ctx.lineTo(11,-85); ctx.stroke(); }
   if(L.armSleeve){ ctx.strokeStyle=L.armSleeve; ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(8,-84.5); ctx.lineTo(19,-76); ctx.stroke(); }
   if(L.sleeve){ ctx.strokeStyle=L.sleeve; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(3,-91); ctx.lineTo(11,-84); ctx.stroke(); ctx.fillStyle=L.sleeve; ctx.fillRect(-11,-95,4,14); }
