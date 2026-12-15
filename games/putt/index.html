@@ -42,6 +42,7 @@
   .card h1 small { display:block; font-size:15px; color:var(--rust); }
   .card p { margin:7px 0; font-size:14px; line-height:1.4; }
   .card table { margin:8px auto; border-collapse:collapse; font-size:13px; }
+  .card table td.u { background:#dfe9c8; } .card table td.o { background:#f1d3c2; } .card table td.uu { background:#9fc475; } .card table td.oo { background:#de9878; }
   .card td,.card th { border:1px solid #8a7a58; padding:2px 6px; }
   .card th { background:#1d1d1d; color:var(--paper); font-weight:normal; }
   .modes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
@@ -639,11 +640,11 @@ function endGame(){
   const key = mode==='champ' ? 'frolf_putt_champ_'+todayKey() : 'frolf_putt_best_random';
   let best=+LS.get(key,0)||null, newBest=false; if(!best || tot<best){ LS.set(key,tot); newBest=true; best=tot; }
   const streak = mode==='champ' ? bumpStreak() : 0;
-  const row=(lab,arr,sum)=>`<tr><th>${lab}</th>${arr.map(v=>`<td>${v}</td>`).join('')}<td><b>${sum}</b></td></tr>`;
+  const row=(lab,arr,sum,col)=>`<tr><th>${lab}</th>${arr.map(v=>`<td${col?` class="${v===1?'uu':v-PAR>=2?'oo':v>PAR?'o':''}"`:''}>${v}</td>`).join('')}<td><b>${sum}</b></td></tr>`;  // ace = dark green, bogey light red, double+ dark red (same as arcade)
   const relS = rel===0?'even':(rel>0?'+'+rel:rel);
   $('card').innerHTML = `<h1>${title}<small>${mode==='champ'?'Champions Putt · '+todayKey():'Random 9'} · ${DP().name}</small></h1>
     <p>${tot} putts (${relS}) · ${style} style points</p>
-    <table>${row('Hole',[1,2,3,4,5,6,7,8,9],'Tot')}${row('Putts',scores,tot)}</table>
+    <table>${row('Hole',[1,2,3,4,5,6,7,8,9],'Tot')}${row('Putts',scores,tot,true)}</table>
     <canvas id="dist"></canvas>
     <p>You beat <b>${better}%</b> of 10,000 simulated frolfers on this course.<br><span class="best">(We made them up. They wear jorts.)</span></p>
     ${streak?`<div class="streak">🔥 ${streak}-day Champions streak${streak===1?' (come back tomorrow!)':''}</div>`:''}
