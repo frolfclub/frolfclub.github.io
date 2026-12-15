@@ -594,10 +594,10 @@ function showOverlay(){ $('overlay').classList.remove('hidden'); drag=null; }
 function hideOverlay(){ $('overlay').classList.add('hidden'); }
 // ----- characters: a small stat trade-off, one perk (+), one quirk (−). Nods to the legends, names changed. -----
 const CHARS = {
-  dude:  { name:'Dude',  stat:'Even keel', plus:'The original. No perks.', minus:'No baggage either.', dist:1, acc:1, fh:1 },
-  pablo: { name:'Pablo', stat:'+5% accuracy · −3% distance', plus:'Big Contract: style points count double', minus:'Bogey? He sulks the next hole (a little wobble)', dist:0.97, acc:0.95, fh:1 },
-  hawk:  { name:'Hawk',  stat:'+8% distance · forehand +10% more', plus:'Big arm, bigger forehand', minus:'Misses in C1? Punches the turf, next putt is shaky', dist:1.08, acc:1, fh:1.10 },
-  champ: { name:'Champ', stat:'+10% accuracy · −10% distance', plus:'One free mulligan per round', minus:'Iron Leaf: his first tree hit is a real doozy', dist:0.90, acc:0.90, fh:1 },
+  dude:  { name:'Dude',  stat:'Even keel', plus:'Nothing to prove', minus:'Nothing to lose', dist:1, acc:1, fh:1 },
+  pablo: { name:'Pablo', stat:'+5% accuracy · −3% distance', plus:'Big contracts', minus:'Watch out for bogeys!', dist:0.97, acc:0.95, fh:1 },
+  hawk:  { name:'Hawk',  stat:'+8% distance', plus:'Flicks for days', minus:"Don't miss the short ones", dist:1.08, acc:1, fh:1.10 },
+  champ: { name:'Champ', stat:'+10% accuracy · −10% distance', plus:'Been there, done that', minus:'Trees hold a grudge', dist:0.90, acc:0.90, fh:1 },
 };
 const LOOKS = {
   dude:  { shirt:'#e8c547', stripe:['#c0392b','#2b4a8a'], shorts:'#2b4a8a', hair:'#4a2c17', band:true, stache:'#4a2c17', socks:true, cap:'#c0392b' },
