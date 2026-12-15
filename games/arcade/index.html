@@ -112,7 +112,7 @@
 <script>
 (() => {
 "use strict";
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cv = document.getElementById('c'), ctx0 = cv.getContext('2d'); let ctx = ctx0;
 const $ = id => document.getElementById(id);
 let W, H;
 function resize(){ const d = window.devicePixelRatio||1; W = innerWidth; H = innerHeight; cv.width=W*d; cv.height=H*d; cv.style.width=W+'px'; cv.style.height=H+'px'; ctx.setTransform(d,0,0,d,0,0); }
@@ -681,7 +681,7 @@ function draw(dt){
   clouds.forEach(c=>{ if(state!=='paused') c.x += (wind*0.00025 + 0.00002)*dt*60; if(c.x>1.25)c.x=-0.25; if(c.x<-0.25)c.x=1.25;
     ctx.fillStyle= night ? 'rgba(60,70,100,.5)' : 'rgba(255,250,235,.85)'; const x=c.x*W, y=c.y*H, s=c.s*34; ctx.beginPath(); ctx.arc(x,y,s,0,7); ctx.arc(x+s,y+5,s*0.8,0,7); ctx.arc(x-s,y+8,s*0.7,0,7); ctx.fill(); });
   const par=-cam.left*cam.ppm*0.15, horizon=v.sy(0); ctx.fillStyle= night ? '#111a26' : '#4a6a3a';
-  for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50); ctx.beginPath(); ctx.moveTo(x-30,horizon+40); ctx.lineTo(x,horizon-h-30); ctx.lineTo(x+30,horizon+40); ctx.fill(); }
+  for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50), base=Math.min(v.sy(gnd(cam.left+(x-30)/cam.ppm)), v.sy(gnd(cam.left+(x+30)/cam.ppm)), v.sy(gnd(cam.left+x/cam.ppm))); ctx.beginPath(); ctx.moveTo(x-30,base+40); ctx.lineTo(x,base-h-30); ctx.lineTo(x+30,base+40); ctx.fill(); }
   // terrain
   ctx.fillStyle = night ? '#24331f' : '#6f8f3a'; ctx.beginPath(); ctx.moveTo(0,H);
   for(let px=0; px<=W+6; px+=6){ ctx.lineTo(px, v.sy(gnd(cam.left+px/cam.ppm))); } ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
@@ -1366,27 +1366,13 @@ function tdDraw(dt){
   const v=tdV(), p=v.ppm, sx=v.sx, sy=v.sy;
   const path=(w,c)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.beginPath(); hd.li.pts.forEach((q,i)=>i?ctx.lineTo(sx(q.x),sy(q.y)):ctx.moveTo(sx(q.x),sy(q.y))); ctx.stroke(); };
   // out of bounds, rope, rough, fairway, mowing stripe
-  ctx.fillStyle='#4e5a34'; ctx.fillRect(0,0,W,H);
-  path((hd.OB*2+0.5)*p+3,'#efe6cc'); path(hd.OB*2*p,'#5d7a34'); path(hd.fw*p,'#86a24a');
-  ctx.globalAlpha=0.16; path(hd.fw*0.4*p,'#d8e6a0'); ctx.globalAlpha=1;
-  // tufts of grass
-  ctx.strokeStyle='rgba(40,55,25,.45)'; ctx.lineWidth=1.2; ctx.beginPath();
-  hd.tufts.forEach(t=>{ const x=sx(t.x), y=sy(t.y); if(x<-5||x>W+5||y<-5||y>H+5) return; ctx.moveTo(x-2,y+2); ctx.lineTo(x-3,y-3); ctx.moveTo(x,y+2); ctx.lineTo(x+1,y-4); ctx.moveTo(x+2,y+2); ctx.lineTo(x+4,y-2); }); ctx.stroke();
-  // OB signs
-  ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillStyle='rgba(239,230,204,.8)';
-  [0.25,0.75].forEach(f=>{ const c=pointAt(hd.li,hd.len*f); [-1,1].forEach(sd=>{ const q={x:c.x-c.uy*sd*(hd.OB+3), y:c.y+c.ux*sd*(hd.OB+3)}; ctx.fillText('OB',sx(q.x),sy(q.y)+4); }); });
-  // hills: lighter on top, darker in hollows
-  hd.hills.forEach(k=>{ if(k.box) return; const x=sx(k.x), y=sy(k.y), r=k.w*1.8*p, up=k.a>0, A=Math.abs(k.a);
-    // light from the top-left: hills get a bright cap and a shaded far side, hollows the opposite
-    const off=k.w*0.35*p*(up?-1:1), g=ctx.createRadialGradient(x+off,y+off,0,x,y,r);
-    g.addColorStop(0, up ? `rgba(245,240,185,${Math.min(0.42,0.14+A*0.16)})` : `rgba(15,35,10,${Math.min(0.45,0.16+A*0.18)})`);
-    g.addColorStop(0.55, up ? 'rgba(245,240,185,0.06)' : 'rgba(15,35,10,0.08)'); g.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
-    const sh=ctx.createRadialGradient(x-off,y-off,0,x,y,r); sh.addColorStop(0, up?`rgba(10,30,5,${Math.min(0.3,0.08+A*0.1)})`:`rgba(245,240,185,${Math.min(0.25,0.06+A*0.08)})`); sh.addColorStop(0.6,'rgba(0,0,0,0)');
-    ctx.fillStyle=sh; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
-    // contour rings every 0.4 m of height
-    ctx.lineWidth=1; ctx.strokeStyle= up ? 'rgba(60,80,30,.35)' : 'rgba(20,40,15,.4)';
-    for(let lv=0.5; lv<A; lv+=0.5){ const rr=k.w*Math.sqrt(Math.log(A/lv))*p; if(rr<3) continue; ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.stroke(); } });
+  // the ground (rough, fairway, grass, hills) only changes when the camera moves: keep a copy and reuse it while aiming
+  const bgKey=[seed,hole,W,H,tcam.cx.toFixed(2),tcam.cy.toFixed(2),tcam.ppm.toFixed(3),tcam.my.toFixed(1)].join();
+  if(bgKey===tdBg.key) ctx.drawImage(tdBg.c,0,0,W,H);
+  else if(bgKey===tdBg.last){ const d=window.devicePixelRatio||1; if(tdBg.c.width!==Math.round(W*d)||tdBg.c.height!==Math.round(H*d)){ tdBg.c.width=Math.round(W*d); tdBg.c.height=Math.round(H*d); }
+    const c2=tdBg.c.getContext('2d'); c2.setTransform(d,0,0,d,0,0); ctx=c2; tdDrawGround(hd,v,path); ctx=ctx0; tdBg.key=bgKey; ctx.drawImage(tdBg.c,0,0,W,H); }
+  else tdDrawGround(hd,v,path);
+  tdBg.last=bgKey;
   // ponds
   hd.ponds.forEach(q=>{ ctx.save(); ctx.translate(sx(q.x),sy(q.y)); ctx.rotate(q.rot);
     ctx.fillStyle='#4b7788'; ctx.beginPath(); ctx.ellipse(0,0,q.rx*p+3,q.ry*p+3,0,0,7); ctx.fill();
@@ -1431,6 +1417,41 @@ function tdDraw(dt){
   if(flashT>0) flashT-=dt;
   if(state!=='idle' && state!=='over'){ const q=fl?fl.res.pts[0]:lie; drawPlayerLine(sx(q.x), sy(q.y)-Math.max(1.4,p/6)*9-34); }
   if(state==='aim'||state==='meter') tdDrawMeter();
+}
+const tdBg={c:document.createElement('canvas'), key:'', last:''};
+function tdDrawGround(hd,v,path){ const p=v.ppm, sx=v.sx, sy=v.sy;
+  ctx.fillStyle='#4e5a34'; ctx.fillRect(0,0,W,H);
+  path((hd.OB*2+0.5)*p+3,'#efe6cc'); path(hd.OB*2*p,'#5d7a34'); path(hd.fw*p,'#86a24a');
+  ctx.globalAlpha=0.16; path(hd.fw*0.4*p,'#d8e6a0'); ctx.globalAlpha=1;
+  // tufts of grass
+  ctx.strokeStyle='rgba(40,55,25,.45)'; ctx.lineWidth=1.2; ctx.beginPath();
+  hd.tufts.forEach(t=>{ const x=sx(t.x), y=sy(t.y); if(x<-5||x>W+5||y<-5||y>H+5) return; ctx.moveTo(x-2,y+2); ctx.lineTo(x-3,y-3); ctx.moveTo(x,y+2); ctx.lineTo(x+1,y-4); ctx.moveTo(x+2,y+2); ctx.lineTo(x+4,y-2); }); ctx.stroke();
+  // OB signs
+  ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillStyle='rgba(239,230,204,.8)';
+  [0.25,0.75].forEach(f=>{ const c=pointAt(hd.li,hd.len*f); [-1,1].forEach(sd=>{ const q={x:c.x-c.uy*sd*(hd.OB+3), y:c.y+c.ux*sd*(hd.OB+3)}; ctx.fillText('OB',sx(q.x),sy(q.y)+4); }); });
+  // hills: lighter on top, darker in hollows
+  // shading is painted once per hole into a small world-space layer (big gradients every frame were laggy)
+  if(!hd.hillLayer) hd.hillLayer=tdHillLayer(hd);
+  const HL=hd.hillLayer; if(HL) ctx.drawImage(HL.c, sx(HL.x0), sy(HL.y0), (HL.x1-HL.x0)*p, (HL.y1-HL.y0)*p);
+  hd.hills.forEach(k=>{ if(k.box) return; const x=sx(k.x), y=sy(k.y), up=k.a>0, A=Math.abs(k.a);
+    if(x<-k.w*2*p || x>W+k.w*2*p || y<-k.w*2*p || y>H+k.w*2*p) return;
+    // contour rings every 0.4 m of height
+    ctx.lineWidth=1; ctx.strokeStyle= up ? 'rgba(60,80,30,.35)' : 'rgba(20,40,15,.4)';
+    for(let lv=0.5; lv<A; lv+=0.5){ const rr=k.w*Math.sqrt(Math.log(A/lv))*p; if(rr<3) continue; ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.stroke(); } });
+}
+function tdHillLayer(hd){
+  const hs=hd.hills.filter(k=>!k.box); if(!hs.length) return null;
+  const R=3, x0=Math.min(...hs.map(k=>k.x-k.w*1.8)), x1=Math.max(...hs.map(k=>k.x+k.w*1.8)), y0=Math.min(...hs.map(k=>k.y-k.w*1.8)), y1=Math.max(...hs.map(k=>k.y+k.w*1.8));
+  const c=document.createElement('canvas'); c.width=Math.ceil((x1-x0)*R); c.height=Math.ceil((y1-y0)*R); const g2=c.getContext('2d');
+  hs.forEach(k=>{ const x=(k.x-x0)*R, y=(k.y-y0)*R, r=k.w*1.8*R, up=k.a>0, A=Math.abs(k.a), off=k.w*0.35*R*(up?-1:1);
+    // light from the top-left: hills get a bright cap and a shaded far side, hollows the opposite
+    const g=g2.createRadialGradient(x+off,y+off,0,x,y,r);
+    g.addColorStop(0, up ? `rgba(245,240,185,${Math.min(0.42,0.14+A*0.16)})` : `rgba(15,35,10,${Math.min(0.45,0.16+A*0.18)})`);
+    g.addColorStop(0.55, up ? 'rgba(245,240,185,0.06)' : 'rgba(15,35,10,0.08)'); g.addColorStop(1,'rgba(0,0,0,0)');
+    g2.fillStyle=g; g2.beginPath(); g2.arc(x,y,r,0,7); g2.fill();
+    const sh=g2.createRadialGradient(x-off,y-off,0,x,y,r); sh.addColorStop(0, up?`rgba(10,30,5,${Math.min(0.3,0.08+A*0.1)})`:`rgba(245,240,185,${Math.min(0.25,0.06+A*0.08)})`); sh.addColorStop(0.6,'rgba(0,0,0,0)');
+    g2.fillStyle=sh; g2.beginPath(); g2.arc(x,y,r,0,7); g2.fill(); });
+  return {c,x0,x1,y0,y1};
 }
 function tdDrawTree(v,t){
   const x=v.sx(t.x), y=v.sy(t.y), r=Math.max(3,t.R*v.ppm); if(x<-r-5||x>W+r+5||y<-r-5||y>H+r+5) return;
