@@ -282,6 +282,8 @@ function grannyDir(gr,T){ if(gr.k==='yoga') return 1; const L=gr.x1-gr.x0, p=(sp
 // yoga poses cycle every 2.5 s: tree pose (tall), warrior, downward dog (low)
 const YOGA_POSES=['tree','warrior','dog','warrior'];
 function yogaPose(gr,T){ return YOGA_POSES[Math.floor((T+gr.ph)/2.5)%YOGA_POSES.length]; }
+// names (John): the phone guy is Chad, the yoga class is the Namastays
+const specName = () => !granny ? 'a spectator' : granny.k==='phone' ? 'Chad' : granny.k==='yoga' ? 'the Namastays' : 'a spectator';
 function specHW(gr){ return gr.k==='yoga' ? 0.3+(gr.n-1)*0.45 : GRANNY_HW; }
 function specH(gr,T){ if(gr.k==='phone') return 1.8; if(gr.k!=='yoga') return GRANNY_H; const p=yogaPose(gr,T); return p==='tree'?2.0 : p==='dog'?0.85 : 1.6; }
 
@@ -541,7 +543,7 @@ const FX = {
   coin: c => { style+=100; coinSnd(); sparkle(c.x,c.y,'#e8c547'); updateHud(); },
   hoop: o => { style+=50; const a=A(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } sparkle(o.x,(o.gy||0)+hoopY(o,T),'#fff6dc'); updateHud(); if(!quipped) quip(pick(Q.hoop),1400); },
   mando: o => { disc.missedHoop=o; buzz(); quip(pick(Q.mando)); quipped=true; },
-  granny: () => { const k=granny&&granny.k; oof(k==='phone'?0.6:k==='yoga'?1.25:1); grannyOof=1.2; quip("You hit a spectator. +1 and re-putt."); quipped=true; },
+  granny: () => { const k=granny&&granny.k; oof(k==='phone'?0.6:k==='yoga'?1.25:1); grannyOof=1.2; quip(`You hit ${specName()}. +1 and re-putt.`); quipped=true; },
   tree: (o,k) => { leaves(o); treeSnd(); quipped=false;
     say(o.t==='bush'?Q.bush : o.t==='pine'?Q.pine : k==='F'?Q.kickF : k==='B'?Q.kickB : Q.kickD); },
   trunk: () => { clank('trunk'); say(Q.trunk); },
@@ -605,7 +607,7 @@ function tapIn(){
   Object.assign(disc,{ trail:[], x:-0.05, y:terr.bz+1.0, vx:0, vy:0, phase:'in' }); chains(0.5); finishHole(true);
 }
 function finishHole(tap){
-  if(!tap && disc.grannyHit) return later(()=>{ quip("Doesn't count. You hit a spectator. +1, re-putt."); grannyPenalty(); }, 900);
+  if(!tap && disc.grannyHit) return later(()=>{ quip(`Doesn't count. You hit ${specName()}. +1, re-putt.`); grannyPenalty(); }, 900);
   if(!tap && disc.mandoMiss) return later(()=>{ quip("Doesn't count, you skipped the mando."); mandoPenalty(); }, 900);
   later(()=>{
     if(!tap){ if(strokes===1){ quip(pick(Q.ace),2600); style+=500; } else quip(pick(Q.make),2400); }
