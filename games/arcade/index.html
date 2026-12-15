@@ -529,7 +529,8 @@ function finishHole(tap){
   if(!tap && disc.mandoMiss) return later(()=>{ quip("Doesn't count, you skipped the mando."); mandoPenalty(); }, 900);
   later(()=>{
     if(!tap) quip(pick(Q.make)+' '+scoreName(strokes,tdHole.par)+'.',2400); else later(()=>quip(scoreName(strokes,tdHole.par)+'.',1400),1300);
-    confetti(); scores.push(strokes); updateHud(); later(nextHole, 1900);
+    const big=strokes===1 || strokes-tdHole.par<=-2; if(big) bigCelebrate(strokes,tdHole.par);
+    confetti(); scores.push(strokes); updateHud(); later(nextHole, big?3600:1900);
   }, tap?500:350);
 }
 function nextHole(){ if(hole>=HOLES) return endGame(); hole++; later(setupHole,250); }
@@ -1232,7 +1233,8 @@ function tdEvent(ev){
 function tdResolve(){
   const r=fl.res, par=tdHole.par;
   if(r.outcome==='in'){ state='in'; tdConfetti(); scores.push(strokes); if(strokes===1) style+=500;
-    quip(`${strokes===1?'ACE! ':'CHAINS from '+Math.round(dist2(prevLie2,tdHole.bk))+' m! '}${scoreName(strokes,par)}.`,2600); updateHud(); later(nextHole,2400); return; }
+    const big=strokes===1 || strokes-par<=-2; if(big) bigCelebrate(strokes,par);
+    quip(`${strokes===1?'ACE! ':'CHAINS from '+Math.round(dist2(prevLie2,tdHole.bk))+' m! '}${scoreName(strokes,par)}.`,2600); updateHud(); later(nextHole,big?(strokes===1?4400:3600):2400); return; }
   if(r.outcome==='spec'){ playerLine={text:pick(["Sorry! You were in the way though.","My bad! ...Kind of your bad too.","FORE! (Too late.)"]), until:T+3}; strokes++; quip("You hit a spectator. +1 and rethrow.",1800); quipped=true; later(()=>{ lie={...prevLie2}; tdAfterLie(); },1300); return; }
   if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; strokes++;
     quip(pick(["SPLASH. +1, drop where it went in.","Water hazard! Your disc is now a boat. +1.","Sploosh. That's a stroke and a wet sock."])); quipped=true;
@@ -1506,6 +1508,9 @@ function tdDrawMeter(){
   [0.25,0.5,0.75,1].forEach(f=>{ ctx.fillRect(X(f)-0.5,y+h,1,4); ctx.fillText(Math.round(reach*f)+'m',X(f),y+h+13); });
   const pinP=tdDistPin(lie)/reach;
   if(pinP<=1){ const px=X(pinP); ctx.strokeStyle='#8a3a12'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(px,y+h); ctx.lineTo(px,y-8); ctx.stroke(); ctx.fillStyle='#8a3a12'; ctx.beginPath(); ctx.moveTo(px,y-8); ctx.lineTo(px+8,y-5); ctx.lineTo(px,y-2); ctx.fill(); }
+  // the aim X: power for a perfect throw to land where the X sits (the flag stays on the basket)
+  const aimP=Math.min(1,dist2(aim,lie)/reach), ax=X(aimP); ctx.strokeStyle='#a8321e'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(ax-5,y-13); ctx.lineTo(ax+5,y-3); ctx.moveTo(ax+5,y-13); ctx.lineTo(ax-5,y-3); ctx.stroke();
+  ctx.lineWidth=1; ctx.setLineDash([2,2]); ctx.beginPath(); ctx.moveTo(ax,y-2); ctx.lineTo(ax,y+h); ctx.stroke(); ctx.setLineDash([]);
   if(meter && meter.ph===2){ ctx.fillStyle='rgba(29,29,29,.35)'; ctx.fillRect(X(meter.p)-2,y-2,4,h+4); }
   if(meter){ const nx=X(meter.v); ctx.fillStyle='#fffaf0'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(nx-6,y-12); ctx.lineTo(nx+6,y-12); ctx.lineTo(nx,y-2); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle='#1d1d1d'; ctx.fillRect(nx-1,y-2,2,h+4); }
   ctx.font='12px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillStyle='#1d1d1d';
@@ -1515,9 +1520,41 @@ function tdDrawMeter(){
   if(ctx.measureText(msg).width+ctx.measureText(rt).width+14<=mw) ctx.fillText(rt, x0+mw, y-16);
 }
 
+// ================= big celebrations: eagles, albatrosses and aces =================
+let celeb=null;
+function bigCelebrate(n,par){
+  const ace=n===1, word=ace?'ACE!!':n-par<=-3?'ALBATROSS!':'EAGLE!';
+  celeb={word, ace, t:0, dur:ace?4.2:3.4, bits:[], rings:[]};
+  const cols=[10,45,95,190,330,270];
+  for(let i=0;i<(ace?260:160);i++){ const left=i%2===0; celeb.bits.push({x:left?-10:W+10, y:H*(0.55+Math.random()*0.4), vx:(left?1:-1)*(5+Math.random()*9)*60, vy:-(8+Math.random()*10)*60, r:Math.random()*6, vr:(Math.random()-0.5)*12, s:5+Math.random()*6, c:`hsl(${cols[i%cols.length]},80%,58%)`, delay:Math.random()*0.5}); }
+  const a=A(); if(a){ const t0=a.currentTime, notes=ace?[523,659,784,1047,784,1047,1319,1568]:[523,659,784,1047,1319];
+    notes.forEach((f,i)=>{ tone('square',f,t0+i*0.11,0.16,0.05,a); tone('triangle',f/2,t0+i*0.11,0.2,0.05,a); });
+    tone('triangle',ace?1568:1319,t0+notes.length*0.11,0.7,0.06,a); }
+  chains(2); flashT=1;
+}
+function drawCeleb(dt){ if(!celeb) return; const c=celeb; c.t+=dt; if(c.t>c.dur){ celeb=null; return; }
+  ctx.save();
+  // fireworks
+  if(Math.random()<(c.ace?0.12:0.07) && c.t<c.dur-0.8) c.rings.push({x:W*(0.15+Math.random()*0.7), y:H*(0.12+Math.random()*0.35), t:0, h:Math.floor(Math.random()*360)});
+  c.rings.forEach(r=>{ r.t+=dt; const k=r.t/0.9; if(k>1) return; ctx.strokeStyle=`hsla(${r.h},85%,62%,${1-k})`; ctx.lineWidth=3;
+    for(let i=0;i<14;i++){ const a=i/14*Math.PI*2, r0=k*70, r1=k*70+12; ctx.beginPath(); ctx.moveTo(r.x+Math.cos(a)*r0,r.y+Math.sin(a)*r0); ctx.lineTo(r.x+Math.cos(a)*r1,r.y+Math.sin(a)*r1); ctx.stroke(); } });
+  // confetti cannons from both sides
+  c.bits.forEach(b=>{ if(c.t<b.delay) return; b.vy+=900*dt; b.vx*=0.985; b.x+=b.vx*dt; b.y+=b.vy*dt; b.r+=b.vr*dt;
+    ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(b.r); ctx.fillStyle=b.c; ctx.fillRect(-b.s/2,-b.s/4,b.s,b.s/2); ctx.restore(); });
+  // the word, stamped in
+  const k=Math.min(1,c.t/0.25), sc=(k<1 ? 2.6-1.6*k : 1+0.04*Math.sin(c.t*9)), fade=Math.min(1,(c.dur-c.t)/0.5), fs=Math.min(W/6.5, 110);
+  ctx.globalAlpha=fade; ctx.translate(W/2,H*0.36); ctx.rotate(-0.06); ctx.scale(sc,sc);
+  ctx.font=`${fs}px "Permanent Marker",cursive`; ctx.textAlign='center'; ctx.textBaseline='middle';
+  ctx.lineWidth=fs*0.14; ctx.strokeStyle='#1d1d1d'; ctx.strokeText(c.word,0,0);
+  ctx.fillStyle=c.ace ? `hsl(${(c.t*240)%360},85%,60%)` : '#e8c547'; ctx.fillText(c.word,0,0);
+  ctx.font=`${fs*0.26}px "Special Elite",monospace`; ctx.lineWidth=4; const sub=c.ace?'IN ONE. TELL EVERYONE.':c.word==='EAGLE!'?'TWO UNDER. NOT BAD.':'THREE UNDER?! WHO ARE YOU.';
+  ctx.strokeText(sub,0,fs*0.72); ctx.fillStyle='#fffaf0'; ctx.fillText(sub,0,fs*0.72);
+  ctx.restore();
+}
+
 // ================= loop =================
 let last=performance.now();
-function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t; for(let i=0;i<4;i++) step(dt/4); sndFrame(scene==='td'?tdSndDisc():disc); if(scene==='td') tdDraw(dt); else draw(dt); requestAnimationFrame(loop); }
+function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t; for(let i=0;i<4;i++) step(dt/4); sndFrame(scene==='td'?tdSndDisc():disc); if(scene==='td') tdDraw(dt); else draw(dt); drawCeleb(dt); requestAnimationFrame(loop); }
 
 // ================= easter eggs =================
 const konami=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
@@ -1545,7 +1582,7 @@ tdSetupHole(); tdSnapCam(); updateHud();
 showMenu();
 requestAnimationFrame(loop);
 window.__arc = { snd:{ ac, chains, spitSnd, clank, treeSnd, thud, releaseSnd, splashSnd, oof, coinSnd, buzz, sndFrame, ambTick, reset(){ AC=null; whoosh=null; ambBed=null; }, get AC(){ return AC; }, set amb(v){ ambOn=v; }, set night(v){ night=v; } }, get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind, discKey, terr, granny, night, T, dx:disc.x, dy:disc.y, dph:disc.phase}; }, start, pauseMenu,
-  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse, setH:h=>{shotH=h;}, specPos, setLieRaw:(x,y)=>{lie={x,y};}, sim:(p,e=0)=>tdSim(lie,aimAngle(),p,e,BAG.putter,true,mulberry32(Math.random()*1e9|0),T) };
+  throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse, celebrate:(n,p)=>bigCelebrate(n,p), setH:h=>{shotH=h;}, specPos, setLieRaw:(x,y)=>{lie={x,y};}, sim:(p,e=0)=>tdSim(lie,aimAngle(),p,e,BAG.putter,true,mulberry32(Math.random()*1e9|0),T) };
 })();
 
 </script>
