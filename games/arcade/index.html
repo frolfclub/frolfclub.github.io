@@ -377,7 +377,8 @@ let mode, course, hole, strokes, scores, style, lieX, prevLie, wind, obs, coins,
 let squirrel=null, pausedFrom=null, gen=0, quipped=false, splashFx=null, terr={hills:[],bz:0}, granny=null, grannyOof=0;
 let night = false;
 const cam = { left:-11.5, ppm:60, yb:0 };
-const later = (fn, ms) => { const g=gen; setTimeout(()=>{ if(g===gen) fn(); }, ms); };
+// timers wait while the game is paused (a hole change firing under the menu used to leave the game stuck)
+const later = (fn, ms) => { const g=gen; const run=()=>{ if(g!==gen) return; if(state==='paused') return setTimeout(run,200); fn(); }; setTimeout(run, ms); };
 const gnd = x => groundAt(terr,x);
 
 function newGame(m){
