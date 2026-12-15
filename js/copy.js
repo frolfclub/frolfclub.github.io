@@ -3,6 +3,9 @@
 //  (Page-specific text lives in each page's index.html.)
 // ============================================================
 window.SITE_COPY = {
+  // GoatCounter site code (the "xxx" in xxx.goatcounter.com). Set to "" to turn stats off.
+  goatcounter: "frolfclub",
+
   // Under the logo in the banner
   tagline: "Disc golf games, tools & quizzes",
   est: "Est. 1983 · No tee times",
