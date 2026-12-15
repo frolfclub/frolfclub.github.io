@@ -345,7 +345,8 @@ function physStep(d, dt, env, fx){
   if(d.x>60 || d.x<-80){ d.vx=0; d.x=Math.max(-40,Math.min(30,d.x)); d.y=groundAt(t,d.x)+0.04; d.phase='rest'; fx.rest(d); }
 }
 function chainHit(d,env,fx){
-  const sp=Math.hypot(d.vx,d.vy), spitChance = Math.min(0.9,(sp<9 ? 0.02 : (sp-9)*0.09)*env.P.spit);
+  const sp=Math.hypot(d.vx,d.vy), g=G*env.P.grav, past=Math.abs(d.vx)*(d.vy+Math.sqrt(d.vy*d.vy+2*g*1.0))/g,
+    spitChance = Math.min(0.9, Math.max(0,(past-4)*0.1)*env.P.spit);  // only putts that are too hard spit out (John): it would have landed 4+ m past the basket
   const side = d.vx>0 ? -1 : 1;
   if(fx.rand()<spitChance){ d.vx=-d.vx*0.4; d.vy=1.5; d.x=side*(B.chainHalf+0.02); return fx.spit(d,sp); }
   d.vx=Math.sign(d.vx)*Math.min(Math.abs(d.vx),1.2)*0.3; d.vy=0; d.x=side*0.05; d.phase='in'; fx.made(d,Math.min(1.5,sp/8));
