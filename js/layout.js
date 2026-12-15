@@ -206,6 +206,14 @@
   content.parentNode.insertBefore(wrap, content);
   wrap.querySelector("#mid").appendChild(content);
 
+  // ---------- GoatCounter page stats (code set in js/copy.js) ----------
+  if (C.goatcounter && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    const gc = document.createElement("script");
+    gc.async = true; gc.src = "//gc.zgo.at/count.js";
+    gc.dataset.goatcounter = `https://${C.goatcounter}.goatcounter.com/count`;
+    document.body.appendChild(gc);
+  }
+
   // ---------- Not-ready-yet lockout ----------
   // Only these pages are open to visitors. Everything else is greyed out and unclickable.
   // Add ?preview=1 to any URL to unlock everything for this browser session (for reviewing).
