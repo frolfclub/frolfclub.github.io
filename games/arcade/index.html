@@ -365,7 +365,8 @@ function physStep(d, dt, env, fx){
   if(d.x>60 || d.x<-80){ d.vx=0; d.x=Math.max(-40,Math.min(30,d.x)); d.y=groundAt(t,d.x)+0.04; d.phase='rest'; fx.rest(d); }
 }
 function chainHit(d,env,fx){
-  const sp=Math.hypot(d.vx,d.vy), spitChance = Math.min(0.9,(sp<9 ? 0.02 : (sp-9)*0.09)*env.P.spit);
+  const sp=Math.hypot(d.vx,d.vy), g=G*env.P.grav, past=Math.abs(d.vx)*(d.vy+Math.sqrt(d.vy*d.vy+2*g*1.0))/g,
+    spitChance = Math.min(0.9, Math.max(0,(past-4)*0.1)*env.P.spit);  // only putts that are too hard spit out (John): it would have landed 4+ m past the basket
   const side = d.vx>0 ? -1 : 1;
   if(fx.rand()<spitChance){ d.vx=-d.vx*0.4; d.vy=1.5; d.x=side*(B.chainHalf+0.02); return fx.spit(d,sp); }
   d.vx=Math.sign(d.vx)*Math.min(Math.abs(d.vx),1.2)*0.3; d.vy=0; d.x=side*0.05; d.phase='in'; fx.made(d,Math.min(1.5,sp/8));
@@ -1129,8 +1130,8 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
     ev.push({t:hit.t, k:hit.kind, tree:hit.tree});
     const r1=rnd(), r2=rnd();
     if(hit.kind==='chains'){
-      // spit chance follows speed: still flying hard (early in the flight) = 45%, dying into the chains at the end = 15%
-      const spit=0.45-0.30*sstep(0.5,0.85,hit.u);
+      // only discs still flying hard spit out (John): early in the flight up to 60%, dying into the chains at the end never
+      const spit=0.6*(1-sstep(0.55,0.8,hit.u));
       if(r1<spit){ ev[0].k='spit'; const d=rot(Math.PI+(r2-0.5)*2); fall(hd.bk.x+d.x*(0.8+r2*1.5), hd.bk.y+d.y*(0.8+r2*1.5), 0, 0.6, 0.4); }
       else { res.outcome='in'; fall(hd.bk.x, hd.bk.y, hd.bz+0.62, 0.35); }
     } else if(hit.kind==='pole'){ fall(last.x-cx*(0.5+r2), last.y-cy*(0.5+r2), 0, 0.5, 0.3); }
