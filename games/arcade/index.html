@@ -92,6 +92,13 @@
   #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:auto; top:44px; right:auto; left:6px; }  /* putting view: top-left in the sky, clear of the basket and the power meter */
   @media (max-width:640px) { #modeBtn.inputt { top:118px; } } #modeBtn.hide { display:none; }
   .card table td.u { background:#dfe9c8; } .card table td.o { background:#f1d3c2; } .card table td.uu { background:#9fc475; } .card table td.oo { background:#de9878; }
+  #toast { position:fixed; left:50%; top:52px; z-index:30; transform:translate(-50%,-140%) rotate(-1.5deg); transition:transform .35s; background:var(--grain), #f3ead2; border:2px solid var(--ink); box-shadow:3px 4px 0 rgba(0,0,0,.35); padding:6px 14px 7px; text-align:center; pointer-events:none; max-width:86vw; }
+  #toast.on { transform:translate(-50%,0) rotate(-1.5deg); }
+  #toast small { display:block; font:11px "Special Elite",monospace; color:var(--rust); text-transform:uppercase; letter-spacing:1px; } #toast b { display:block; font:20px "Permanent Marker",cursive; } #toast span { font:12px "Special Elite",monospace; }
+  .statgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin:6px 0; } .statgrid div { border:1px solid #b9a47c; padding:3px 2px; text-align:center; font:11px "Special Elite",monospace; } .statgrid b { display:block; font:17px "Permanent Marker",cursive; }
+  .badges { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:6px 0; text-align:left; } .badges div { border:1px dashed #b9a47c; padding:3px 6px; font:11px "Special Elite",monospace; opacity:.45; } .badges div.got { opacity:1; border-style:solid; background:#efe4c4; } .badges b { font:13px "Permanent Marker",cursive; display:block; }
+  .card h2 { font:18px "Permanent Marker",cursive; margin:10px 0 2px; text-align:left; } .card .rating { font:15px "Special Elite",monospace; margin:2px 0; } .card .rating b { font:22px "Permanent Marker",cursive; color:var(--rust); }
+  @media (max-width:640px) { .statgrid { grid-template-columns:repeat(2,1fr); } .badges { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -113,6 +120,7 @@
 <button id="mulBtn" class="hide">Mulligan<small>Champ · once per round</small></button>
 <div id="bar" class="hide"><div id="bagBtns"></div><button id="throwBtn">THROW</button></div>
 <div id="overlay"><div class="card" id="card"></div></div>
+<div id="toast"></div>
 
 <script>
 (() => {
@@ -390,9 +398,9 @@ const gnd = x => groundAt(terr,x);
 function newGame(m){
   gen++; mode=m; squirrel=null; particles=[]; night=false;
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
-  course = tdMakeCourse(seed); hole=1; scores=[]; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; setupHole();
+  course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; setupHole();
 }
-function setupHole(){ tdSetupHole(); hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
+function setupHole(){ tdSetupHole(); RS.treeHole=0; hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
   // last hole's result: style for birdies and better; Pablo sulks after a bogey
   const ph=scores.length ? scores[scores.length-1]-course[scores.length-1].par : 0; if(scores.length){ if(ph===-1) addStyle(100); else if(ph<=-2) addStyle(250); }
   sulking = charKey==='pablo' && scores.length>0 && ph>0;
@@ -463,7 +471,7 @@ function throwDisc(vx,vy){
   rngPlay = mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(vx*1000) ^ Math.round(vy*977));
   const wb = DP().wob*(sulking?1.6:1)*(hawkShaky?3:1); if(hawkShaky){ hawkShaky=false; later(()=>quip("Still shaking it off...",1200),200); }
   vx *= 1 + (rngPlay()-0.5)*0.03*wb; vy += (rngPlay()-0.5)*0.15*wb;
-  quipped=false; prevLie=lieX;
+  quipped=false; prevLie=lieX; RS.c1Pend = Math.abs(lieX)<=C1 && Math.abs(lieX)>TAPIN; if(RS.c1Pend) RS.c1Att++;
   Object.assign(disc, { vx, vy, trail:[], treed:false, mandoMiss:false, missedHoop:null, grannyHit:false, band:false, phase:'fly', rollT:0 });
   strokes++; state='fly'; releaseSnd(); updateHud();
 }
@@ -476,12 +484,12 @@ const FX = {
   hoop: o => { addStyle(50); const a=A(); if(a){ const t=a.currentTime; tone('square',660,t,0.1,0.05,a); tone('square',880,t+0.09,0.18,0.05,a); } sparkle(o.x,(o.gy||0)+hoopY(o,T),'#fff6dc'); updateHud(); if(!quipped) quip(pick(Q.hoop),1400); },
   mando: o => { disc.missedHoop=o; buzz(); quip(pick(Q.mando)); quipped=true; },
   granny: () => { playerLine={text:pick(["Sorry! You were in the way though.","My bad! ...Kind of your bad too.","FORE! (Too late.)"]), until:T+3}; const k=granny&&granny.k; oof(k==='phone'?0.6:k==='yoga'?1.25:1); grannyOof=1.2; quip("You hit a spectator. +1 and re-putt."); quipped=true; },
-  tree: (o,k) => { leaves(o); treeSnd(); quipped=false;
+  tree: (o,k) => { leaves(o); treeSnd(); quipped=false; rsTree();
     say(o.t==='bush'?Q.bush : o.t==='pine'?Q.pine : k==='F'?Q.kickF : k==='B'?Q.kickB : Q.kickD); },
   trunk: () => { clank('trunk'); say(Q.trunk); },
   land: d => { thud(); dust(d.x); },
   bounce: (d,kind) => { clank(kind); if(kind==='band' && !d.band){ d.band=true; addStyle(50); updateHud(); } quip(pick(Q[kind])); quipped=true; },
-  spit: (d,sp) => { spitSnd(Math.min(1.5,sp/8)); flashT=0.4; quip(pick(Q.spit)); quipped=true; },
+  spit: (d,sp) => { ach('spit'); spitSnd(Math.min(1.5,sp/8)); flashT=0.4; quip(pick(Q.spit)); quipped=true; },
   made: (d,k) => { chains(k); flashT=0.4; state='in'; finishHole(false); },
   rest: () => { state='wait'; settle(); },
   splash: d => { state='wait'; splashSnd(); splashFx={x:d.x,t:0}; quip(pick(Q.pond)); quipped=true;
@@ -495,14 +503,14 @@ function step(dt){
   physStep(disc, dt, { wind, obs, coins, P:DP(), T, terr, granny }, FX);
   if(disc.phase==='fly'){ disc.trail.push([disc.x,disc.y]); if(disc.trail.length>40) disc.trail.shift(); }
 }
-function grannyPenalty(){ strokes++; lieX=prevLie; afterLie(); }
+function grannyPenalty(){ ach('fore'); strokes++; lieX=prevLie; afterLie(); }
 function settle(){
   const d=disc;
   later(()=>{
     if(d.grannyHit) return grannyPenalty();
     if(d.mandoMiss) return mandoPenalty();
     // Hawk: the 2nd missed putt inside C1 on a hole = he punches the turf (no penalty), and his next putt is shaky (John)
-    if(charKey==='hawk' && Math.abs(prevLie)<=C1 && Math.abs(prevLie)>TAPIN && ++hawkMisses>=2){ hawkMisses=0; hawkShaky=true; punchT=1.4; playerLine={text:"ARGH!", until:T+2}; later(()=>quip("Hawk punched the turf. Next putt: shaky.",2200),700); quipped=true; }
+    if(charKey==='hawk' && Math.abs(prevLie)<=C1 && Math.abs(prevLie)>TAPIN && ++hawkMisses>=2){ hawkMisses=0; hawkShaky=true; punchT=1.4; ach('punch'); playerLine={text:"ARGH!", until:T+2}; later(()=>quip("Hawk punched the turf. Next putt: shaky.",2200),700); quipped=true; }
     lieX = d.x;
     if(lieX < -TAPIN-0.8 && rngPlay() < 0.12) return runSquirrel();
     if(!quipped && performance.now()>quipLock-600) quip(pick(lieX<-0.4?Q.short:Q.long));
@@ -536,7 +544,7 @@ function afterLie(){
   if(Math.abs(lieX) <= TAPIN) return tapIn();
   nextPutt();
 }
-function mercy(){ const cap=tdHole.par+6; if(strokes<cap) return false; state='wait'; quip(`Mercy rule. We'll call it a ${cap}.`); scores.push(cap); updateHud(); later(nextHole,1400); return true; }
+function mercy(){ const cap=tdHole.par+6; if(strokes<cap) return false; ach('mercy'); state='wait'; quip(`Mercy rule. We'll call it a ${cap}.`); scores.push(cap); updateHud(); later(nextHole,1400); return true; }
 function nextPutt(){ if(mercy()) return; obs.forEach(o=>{ if(o.t==='hoop' && o.x<=lieX) o.passed=true; }); resetDisc(); state='aim'; updateHud(); }
 function tapIn(){
   strokes++; state='in'; updateHud(); quip(pick(Q.tap),2000);
@@ -548,27 +556,89 @@ function finishHole(tap){
   later(()=>{
     if(!tap) quip(pick(Q.make)+' '+scoreName(strokes,tdHole.par)+'.',2400); else later(()=>quip(scoreName(strokes,tdHole.par)+'.',1400),1300);
     const big=strokes===1 || strokes-tdHole.par<=-2; if(big) bigCelebrate(strokes,tdHole.par);
-    confetti(); scores.push(strokes); updateHud(); later(nextHole, big?3600:1900);
+    confetti(); scores.push(strokes); if(!tap && RS.c1Pend) RS.c1Made++; rsHole(tap?0:Math.abs(prevLie), true); updateHud(); later(nextHole, big?3600:1900);
   }, tap?500:350);
 }
 function nextHole(){ if(hole>=HOLES) return endGame(); hole++; later(setupHole,250); }
 function runSquirrel(){
   const dir = rngPlay()<0.6 ? -1 : 1, amt = 0.6 + rngPlay()*1.4;
-  state='wait'; squirrel = { x: lieX - dir*9, tx: lieX, dir, face:dir, t:0, kicked:false, amt };
+  ach('squirrel'); state='wait'; squirrel = { x: lieX - dir*9, tx: lieX, dir, face:dir, t:0, kicked:false, amt };
   quip("Uh oh. Squirrel.", 1800);
 }
 
+// ================= replay: round tally, rating, streak, history, badges (all saved in this browser) =================
+const ACH = [
+  ['round','Card Signed','Finish a round'], ['ace','Ace Race','Hit an ace'], ['eagle','Eagle Eye','Make an eagle or better'],
+  ['chain3','Chain Banger','3 birdies (or better) in a row'], ['clean','Clean Card','A round with no bogeys'], ['under','Red Number','Finish under par'],
+  ['messiah','Frolf Messiah','Finish 5 under or better'], ['r1000','Thousand Rated','Get a 1000+ round rating'], ['downtown','From Downtown','Throw in from 40 m or more'],
+  ['sniper','Circle 2 Sniper','Make a putt from 15 m or more'], ['trees3','Three Trees, One Hole','Hit 3 trees on one hole'], ['tree10','Tree Magnet','Hit 10 trees in one round'],
+  ['splash','Wet Sock','Find the water'], ['ob','Past the Rope','Go OB'], ['fore','FORE!','Hit a spectator'], ['spit','Spit Take','Get spit out of the chains'],
+  ['squirrel',"Squirrel'd",'Get your disc moved by a squirrel'], ['goose','Goose Victim','Get a foot fault from Goose'], ['locwin','Stepped Back','Win the argument for Locrashtro'],
+  ['loclose','Made a Scene','Lose the argument with Locrashtro'], ['punch','Turf Puncher','Make Hawk punch the ground'], ['mull','Do-Over',"Use Champ's mulligan"],
+  ['mercy','Mercy Rule','Get picked up by the mercy rule'], ['legends','Full Roster','Finish a round with every character'], ['streak3','Daily Grinder',"Play Today's Course 3 days in a row"],
+];
+const jget = (k,d) => { try{ const v=JSON.parse(LS.get(k,'null')); return v==null?d:v; }catch(e){ return d; } };
+const jset = (k,v) => LS.set(k, JSON.stringify(v));
+let RS = { trees:0, treeHole:0, c1Att:0, c1Made:0, c1Pend:false };
+function rsReset(){ RS = { trees:0, treeHole:0, c1Att:0, c1Made:0, c1Pend:false }; }
+let toastQ=[], toastBusy=false;
+function ach(id){ const g=jget('frolf_arc_ach',{}); if(g[id]) return; const a=ACH.find(x=>x[0]===id); if(!a) return; g[id]=todayKey(); jset('frolf_arc_ach',g); toastQ.push(a); toastNext(); }
+function toastNext(){ if(toastBusy || !toastQ.length) return; const a=toastQ.shift(), el=$('toast'); toastBusy=true;
+  el.innerHTML=`<small>Badge unlocked</small><b>${a[1]}</b><span>${a[2]}</span>`; el.classList.add('on'); try{ coinSnd(); }catch(e){}
+  setTimeout(()=>{ el.classList.remove('on'); setTimeout(()=>{ toastBusy=false; toastNext(); },450); },2900); }
+function rsTree(){ RS.trees++; RS.treeHole++; if(RS.treeHole>=3) ach('trees3'); if(RS.trees>=10) ach('tree10'); }
+// called right after a hole's score is recorded
+function rsHole(madeFrom, putt){ const i=scores.length-1, v=scores[i], par=course[i].par;
+  if(v===1) ach('ace'); if(v<=par-2) ach('eagle');
+  if(i>=2 && [0,1,2].every(k=>scores[i-k]<course[i-k].par)) ach('chain3');
+  if(!putt && madeFrom>=40) ach('downtown'); if(putt && madeFrom>=15) ach('sniper'); }
+// rating: 960 = about 3 over on an average course; 20 points a stroke (9 holes). Tougher courses (more water, trees, length) expect more.
+function courseExp(c){ const sum=f=>c.reduce((s,h)=>s+f(h),0); return sum(h=>h.par)+3+0.4*(sum(h=>h.ponds.length)-4.4)+(sum(h=>h.trees.length)-636)/60+(sum(h=>h.len)-993)/60; }
+const roundRating = (tot,c) => Math.round(960+20*(courseExp(c)-tot));
+const ratingTier = r => r>=1050?'Frolf Messiah': r>=1010?'Touring Am': r>=970?'Chain Banger': r>=930?'League Night Hero': r>=880?'Weekend Warrior': r>=820?'Parking Lot Pro':'Bag Carrier Emeritus';
+// end of round bookkeeping: lifetime, last 10, streak, badges. Returns what the card needs.
+function rsFinish(tot, ptot, rating){
+  const pars=course.map(h=>h.par), rel=tot-ptot;
+  const L=jget('frolf_arc_life',{rounds:0,holes:0,aces:0,eagles:0,birdies:0,pars:0,bogeys:0,doubles:0,c1Att:0,c1Made:0,trees:0,ratingSum:0,bestRating:0,bestRel:null});
+  L.rounds++; L.holes+=scores.length; scores.forEach((v,i)=>{ const d=v-pars[i]; if(v===1) L.aces++; if(d<=-2) L.eagles++; else if(d===-1) L.birdies++; else if(d===0) L.pars++; else if(d===1) L.bogeys++; else L.doubles++; });
+  L.c1Att+=RS.c1Att; L.c1Made+=RS.c1Made; L.trees+=RS.trees; L.ratingSum+=rating; L.bestRating=Math.max(L.bestRating,rating); if(L.bestRel==null || rel<L.bestRel) L.bestRel=rel; jset('frolf_arc_life',L);
+  const H=jget('frolf_arc_hist',[]); H.unshift({d:todayKey(), m:mode, tot, rel, r:rating, c:charKey}); jset('frolf_arc_hist',H.slice(0,10));
+  let st=jget('frolf_arc_streak',{last:'',n:0});
+  if(mode==='daily' && st.last!==todayKey()){ st={ last:todayKey(), n: st.last===dayKey(-1) ? st.n+1 : 1 }; jset('frolf_arc_streak',st); }
+  const ch=jget('frolf_arc_chars',[]); if(!ch.includes(charKey)){ ch.push(charKey); jset('frolf_arc_chars',ch); }
+  ach('round'); if(scores.every((v,i)=>v<=pars[i])) ach('clean'); if(rel<0) ach('under'); if(rel<=-5) ach('messiah'); if(rating>=1000) ach('r1000');
+  if(Object.keys(CHARS).every(k=>ch.includes(k))) ach('legends'); if(st.n>=3 && st.last===todayKey()) ach('streak3');
+  return { streak: st.last===todayKey()?st.n:0 };
+}
+function curStreak(){ const st=jget('frolf_arc_streak',{last:'',n:0}); return (st.last===todayKey() || st.last===dayKey(-1)) ? st.n : 0; }
+function showStats(back){
+  const L=jget('frolf_arc_life',null), H=jget('frolf_arc_hist',[]), g=jget('frolf_arc_ach',{}), got=ACH.filter(a=>g[a[0]]).length;
+  const pct=(a,b)=>b?Math.round(100*a/b)+'%':'—', relS=r=>r==null?'—':r===0?'E':(r>0?'+'+r:r);
+  const box=(v,l)=>`<div><b>${v}</b>${l}</div>`;
+  $('card').innerHTML = `<h1>Stats & badges<small>saved in this browser</small></h1>
+    ${L ? `<div class="statgrid">${box(L.rounds,'rounds')}${box(Math.round(L.ratingSum/L.rounds),'avg rating')}${box(L.bestRating,'best rating')}${box(relS(L.bestRel),'best round')}
+      ${box(L.aces,'aces')}${box(pct(L.birdies+L.eagles,L.holes),'birdie or better')}${box(pct(L.c1Made,L.c1Att),'C1 putting')}${box(L.trees,'trees hit')}
+      ${box(curStreak()+' 🔥','daily streak')}${box(pct(L.pars,L.holes),'pars')}${box(pct(L.bogeys,L.holes),'bogeys')}${box(pct(L.doubles,L.holes),'double+')}</div>`
+      : `<p class="best">No rounds yet. Go sign a card.</p>`}
+    ${H.length ? `<h2>Last ${H.length} rounds</h2><table><tr><th>Date</th><th>Course</th><th>Who</th><th>Score</th><th>Rating</th></tr>${H.map(h=>`<tr><td>${h.d.slice(5)}</td><td>${h.m==='daily'?'Today':'Random'}</td><td>${(CHARS[h.c]||CHARS.dude).name}</td><td>${h.tot} (${relS(h.rel)})</td><td>${h.r}</td></tr>`).join('')}</table>` : ''}
+    <h2>Badges · ${got}/${ACH.length}</h2>
+    <div class="badges">${ACH.map(a=>`<div class="${g[a[0]]?'got':''}"><b>${g[a[0]]?'★ ':''}${a[1]}</b>${a[2]}</div>`).join('')}</div>
+    <div class="row"><button class="big alt" id="stBack">Back</button></div>`;
+  showOverlay(); $('overlay').scrollTop=0; $('stBack').onclick = back;
+}
 // ================= end of round =================
 function normCdf(z){ const t=1/(1+0.2316419*Math.abs(z)), d=0.3989423*Math.exp(-z*z/2); const p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274)))); return z>0?1-p:p; }
 function endGame(){
   state='over'; scene='td'; updateHud();
   const pars=course.map(h=>h.par), tot=scores.reduce((s,v)=>s+v,0), ptot=pars.reduce((a,b)=>a+b,0), rel=tot-ptot;
-  const title = rel<=-6?"Frolf Messiah": rel<=-3?"Hot Round Hero": rel<=0?"Local Legend": rel<=3?"Weekend Warrior": rel<=7?"Tree Magnet": rel<=12?"Professional Spit-Outer":"Bag Carrier Emeritus";
+  const rating = roundRating(tot, course), title = ratingTier(rating);
   const key = mode==='daily' ? 'frolf_arc_daily_'+todayKey() : 'frolf_arc_best_random';
   let best=+LS.get(key,0)||null, newBest=false; if(!best || tot<best){ LS.set(key,tot); newBest=true; best=tot; }
   const relS = rel===0?'even':(rel>0?'+'+rel:rel);
+  const fin = rsFinish(tot, ptot, rating);
   const cell=(v,i)=>{ const d=v-pars[i]; return `<td class="${d<=-2||v===1?'uu':d<0?'u':d>=2?'oo':d>0?'o':''}">${v}</td>`; };
   $('card').innerHTML = `<h1>${title}<small>${mode==='daily'?"Today's Course · "+todayKey():'Random 9'}</small></h1>
+    <p class="rating">Round rating <b>${rating}</b>${fin.streak?` · 🔥 ${fin.streak}-day streak`:''}</p>
     <p>${tot} throws (${relS}) on a par ${ptot}</p>
     <table><tr><th>Hole</th>${pars.map((_,i)=>`<td>${i+1}</td>`).join('')}<td><b>Tot</b></td></tr>
       <tr><th>Par</th>${pars.map(v=>`<td>${v}</td>`).join('')}<td>${ptot}</td></tr>
@@ -578,17 +648,19 @@ function endGame(){
       <button class="big" id="again">Run it back</button>
       ${mode==='daily'?'<button class="big alt" id="share">Copy score</button>':`<button class="big alt" id="daily">Play Today's Course</button>`}
     </div>
-    <p class="best" style="margin-top:10px"><a href="#" id="toMenu" style="color:inherit">main menu</a> · <a href="/games/" style="color:inherit">more games</a></p>`;
+    <p class="best" style="margin-top:10px"><a href="#" id="toMenu" style="color:inherit">main menu</a> · <a href="#" id="toStats" style="color:inherit">stats & badges</a> · <a href="/games/" style="color:inherit">more games</a></p>`;
   showOverlay();
   $('again').onclick = () => start(mode);
   if($('daily')) $('daily').onclick = () => start('daily');
   if($('share')) $('share').onclick = () => {
-    const icons = scores.map((v,i)=> v===1?'🎯': v<pars[i]?'🐦': v===pars[i]?'⛓️': v===pars[i]+1?'🌳':'💀').join('');
-    const txt = `Frolf Club Super Arcade ${todayKey()}\n${tot} (${relS})\n${icons}\nfrolfclub.com`;
+    const icons = scores.map((v,i)=>{ const d=v-pars[i]; return v===1||d<=-2?'🟦': d<0?'🟩': d===0?'⬜': d===1?'🟧':'🟥'; }).join('');
+    const txt = `Frolf Club Super Arcade · ${todayKey()}\n${tot} (${relS}) · Rating ${rating}${fin.streak?` · 🔥${fin.streak}-day streak`:''}\n${icons}\nfrolfclub.com/games/arcade/`;
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>{ $('share').textContent='Copied!'; }).catch(()=>{ prompt('Copy this:', txt); });
   };
   $('toMenu').onclick = e => { e.preventDefault(); showMenu(); };
+  const card=$('card').innerHTML; $('toStats').onclick = e => { e.preventDefault(); showStats(()=>endGame.reshow(card)); };
 }
+endGame.reshow = html => { $('card').innerHTML=html; showOverlay(); $('again').onclick=()=>start(mode); if($('daily')) $('daily').onclick=()=>start('daily'); $('toMenu').onclick=e=>{ e.preventDefault(); showMenu(); }; $('toStats').onclick=e=>{ e.preventDefault(); showStats(()=>endGame.reshow(html)); }; };
 // ================= menus =================
 function showOverlay(){ $('overlay').classList.remove('hidden'); drag=null; }
 function hideOverlay(){ $('overlay').classList.add('hidden'); }
@@ -619,16 +691,18 @@ function showMenu(){
     <p>Drive it, lay up, then putt it out. Pick a disc, aim, hit <b>THROW</b>, tap once for power and again on the line for accuracy.</p>
     <p class="best">Inside 20 m (circle 2) you switch to putting: drag back and let go.</p>
     <button class="glowbtn${ambOn?' on':''}" id="ambT" style="width:100%;text-align:center;margin:6px 0"><b>🐦 Park sounds: ${ambOn?'On':'Off'}</b></button>
+    <button class="glowbtn" id="statsT" style="width:100%;text-align:center;margin:0 0 6px"><b>📊 Stats & badges (${ACH.filter(a=>jget('frolf_arc_ach',{})[a[0]]).length}/${ACH.length})</b></button>
     <div class="chars" id="chars">${Object.keys(CHARS).map(k=>`<button class="disc${k===charKey?' on':''}" data-ch="${k}"><i></i><span><b>${CHARS[k].name}</b><small>${CHARS[k].stat}</small><small>+ ${CHARS[k].plus}</small><small>− ${CHARS[k].minus}</small></span></button>`).join('')}</div>
     <div class="modes">
       <button class="big" id="mR">Random 9<small>new course every time · best ${bR}</small></button>
-      <button class="big alt" id="mD">Today's Course<small>same course for everyone today · best ${bD}</small></button>
+      <button class="big alt" id="mD">Today's Course<small>same course for everyone today · best ${bD}${curStreak()?' · 🔥'+curStreak():''}</small></button>
     </div>
     <p class="rot">📱 Turn your phone sideways. Fairways are wide, phones are not.</p>`;
   showOverlay();
   $('ambT').onclick = () => { ambOn=!ambOn; LS.set('frolf_arc_amb',ambOn?'1':'0'); $('ambT').classList.toggle('on',ambOn); $('ambT').innerHTML=`<b>🐦 Park sounds: ${ambOn?'On':'Off'}</b>`; ambTick(); };
   document.querySelectorAll('#chars [data-ch]').forEach(b=>{ b.querySelector('i').replaceWith(charPortrait(b.dataset.ch));
     b.onclick=()=>{ charKey=b.dataset.ch; LS.set('frolf_arc_char',charKey); document.querySelectorAll('#chars [data-ch]').forEach(x=>x.classList.toggle('on',x===b)); }; });
+  $('statsT').onclick = () => showStats(showMenu);
   $('mR').onclick = () => start('random');
   $('mD').onclick = () => start('daily');
 }
@@ -667,7 +741,7 @@ function pauseMenu(){
 }
 function resume(){ if(state==='paused') state=(pausedFrom==='meter'?'aim':pausedFrom)||'aim'; pausedFrom=null; hideOverlay(); updateHud(); }
 function start(m){ ac(); hideOverlay(); pausedFrom=null; newGame(m); }
-$('mulBtn').onclick = e => { e.stopPropagation(); if(!(charKey==='champ' && !mulUsed && mulSnap && state==='aim')) return; mulUsed=true; strokes=mulSnap.strokes; lie={...mulSnap.lie}; mulSnap=null; footFault=false; gooseTalk=null; tdAfterLie(); quip("Mulligan. Champ's been here before.",1800); };
+$('mulBtn').onclick = e => { e.stopPropagation(); if(!(charKey==='champ' && !mulUsed && mulSnap && state==='aim')) return; mulUsed=true; ach('mull'); strokes=mulSnap.strokes; lie={...mulSnap.lie}; mulSnap=null; footFault=false; gooseTalk=null; tdAfterLie(); quip("Mulligan. Champ's been here before.",1800); };
 $('menuBtn').onclick = e => { e.stopPropagation(); ac(); pauseMenu(); };
 // ----- full screen -----
 const docEl=document.documentElement;
@@ -1289,7 +1363,7 @@ function tdThrow(p,e){
   const res=tdSim(lie, aimAngle(), p, e, disc, true, rngPlay, T);
   if(res.ev.some(v=>v.v==='IL')) ironUsed=true;
   // Goose (hole 8): the first sloppy release (Overcooked, or pulled/pushed) gets a foot-fault call, once per round
-  if(tdHole.goose && !gooseUsed && (over || Math.abs(e)>0.08)){ gooseUsed=true; strokes++; gooseTalk={until:T+4}; gooseHonk(); later(()=>quip('Goose: "I don\'t want to be that guy." Foot fault, +1.',2600),450); }
+  if(tdHole.goose && !gooseUsed && (over || Math.abs(e)>0.08)){ gooseUsed=true; ach('goose'); strokes++; gooseTalk={until:T+4}; gooseHonk(); later(()=>quip('Goose: "I don\'t want to be that guy." Foot fault, +1.',2600),450); }
   fl={res, t:0, i:0, ei:0, pos:{x:lie.x,y:lie.y,h:1.4}, trail:[], disc:bagKey};
   state='fly'; releaseSnd(); updateHud();
   if(Math.abs(e)<=0.025) quip('Perfect release.',1100); else if(e>0.08) quip('Pulled it left. Early.',1300); else if(e<-0.08) quip('Pushed it right. Late.',1300);
@@ -1307,21 +1381,23 @@ function tdStep(dt){
   fl.trail.push({...fl.pos}); if(fl.trail.length>90) fl.trail.shift();
 }
 function tdEvent(ev){
+  if(ev.k==='tree') rsTree();
   if(ev.k==='tree' && ev.v==='IL'){ treeSnd(); clank('trunk'); tdLeaves(ev.tree); flashT=0.8; quip("IRON LEAF! That tree hit back.",2200); quipped=true; }
   else if(ev.k==='tree'){ treeSnd(); tdLeaves(ev.tree); quipped=false; say(ev.v==='F'?Q.kickF:ev.v==='B'?Q.kickB:Q.kickD); }
   else if(ev.k==='bush'){ treeSnd(); tdLeaves(ev.tree); say(Q.bush); }
   else if(ev.k==='trunk'){ clank('trunk'); say(Q.trunk); }
   else if(ev.k==='chains'){ chains(1.4); flashT=0.4; }
-  else if(ev.k==='spit'){ spitSnd(1.3); flashT=0.4; say(Q.spit); }
+  else if(ev.k==='spit'){ ach('spit'); spitSnd(1.3); flashT=0.4; say(Q.spit); }
   else if(ev.k==='pole'){ clank('pole'); say(Q.pole); }
   else if(ev.k==='spec'){ const k=tdHole.spec.k; oof(k==='phone'?0.6:k==='yoga'?1.25:1); grannyOof=1.2; }
   else if(ev.k==='land'){ thud(); tdDust(fl.pos); }
 }
 function tdResolve(){
   const r=fl.res, par=tdHole.par;
-  if(r.outcome==='in'){ state='in'; tdConfetti(); scores.push(strokes); if(strokes===1) addStyle(500);
+  if(r.outcome==='in'){ state='in'; tdConfetti(); scores.push(strokes); rsHole(dist2(prevLie2,tdHole.bk), false); if(strokes===1) addStyle(500);
     const big=strokes===1 || strokes-par<=-2; if(big) bigCelebrate(strokes,par);
     quip(`${strokes===1?'ACE! ':'CHAINS from '+Math.round(dist2(prevLie2,tdHole.bk))+' m! '}${scoreName(strokes,par)}.`,2600); updateHud(); later(nextHole,big?(strokes===1?4400:3600):2400); return; }
+  if(r.outcome==='water') ach('splash'); if(r.outcome==='ob') ach('ob'); if(r.outcome==='spec') ach('fore');
   if(r.outcome==='spec'){ playerLine={text:pick(["Sorry! You were in the way though.","My bad! ...Kind of your bad too.","FORE! (Too late.)"]), until:T+3}; strokes++; quip("You hit a spectator. +1 and rethrow.",1800); quipped=true; later(()=>{ lie={...prevLie2}; tdAfterLie(); },1300); return; }
   if((r.outcome==='water' || r.outcome==='ob') && !locUsed){ if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; } else buzz(); state='wait'; quip(r.outcome==='water'?'SPLASH. Hang on, someone wants a word...':'OB. Hang on, someone wants a word...',1200); quipped=true; later(()=>startFight(r, r.outcome),1100); return; }
   if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; strokes++;
@@ -1330,13 +1406,16 @@ function tdResolve(){
   if(r.outcome==='ob'){ buzz(); strokes++; quip(pick(["OB. +1, play it from where it went out.","Out of bounds. The parking lot thanks you. +1.","Past the rope. +1."])); quipped=true;
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
   if(r.rolled && !quipped){ quip(pick(["And it's rolling... downhill. Of course.","Gravity has opinions about that one.","Rolled "+Math.round(r.rolled)+" m. The hill giveth and the hill taketh."]),1500); quipped=true; }
+  // Dude only (John): a big drive sometimes gets a dig at John's buddy Ryan
+  const flew=dist2(prevLie2,r.end); if(charKey==='dude' && flew>=60 && Math.random()<0.4){ const ft=Math.round(flew*3.281/5)*5;
+    later(()=>{ playerLine={text:pick([`${ft} ft! Hope Ryan packed a distance driver.`, `${ft} ft. Ryan's still on the tee.`, `${ft} ft! Ryan's gonna need a bigger arm.`]), until:T+3.2}; },700); }
   later(()=>{ lie={x:r.end.x,y:r.end.y}; tdAfterLie(); },500);
 }
 function tdAfterLie(){
   fl=null; tdSplashFx=null; quipped=false;
   for(const t of tdHole.trees) if(t.k!=='bush' && dist2(t,lie)<0.6){ const d=dist2(t,lie)||1; lie={x:t.x+(lie.x-t.x)/d*0.8, y:t.y+(lie.y-t.y)/d*0.8}; } // step off the trunk
   const cap=tdHole.par+6;
-  if(strokes>=cap){ state='wait'; quip(`Mercy rule. We'll call it a ${cap}.`); scores.push(cap); updateHud(); later(nextHole,1400); return; }
+  if(strokes>=cap){ ach('mercy'); state='wait'; quip(`Mercy rule. We'll call it a ${cap}.`); scores.push(cap); updateHud(); later(nextHole,1400); return; }
   const d=tdDistPin(lie);
   if(d<=C2 && !stayTD){ state='wait'; updateHud(); if(performance.now()>quipLock-800) quip(d<=C1?"Parked! Putter time.":"Circle 2. Putter time.",1300); later(enterPutt,1000); return; }
   bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; ang=0; state='aim'; tdRenderBag(); updateHud();
@@ -1662,6 +1741,7 @@ function startFight(r, kind){ state='fight'; locUsed=true; fight={t:0, p:0.5, dr
 function fightTap(){ const f=fight; if(!f || f.done || f.t<1.0) return; f.p=Math.min(1,f.p+0.06); tick(420+f.p*500); f.kick=0.12; if(f.p>=1) endFight(true); }
 function fightStep(dt){ const f=fight; if(!f || f.done) return; f.t+=dt; if(f.kick>0) f.kick-=dt; if(f.t>1.0) f.p-=dt*(0.3+0.025*(f.t-1)); if(f.p<=0) endFight(false); else if(f.t>7.5) endFight(f.p>=0.7); }  // he pushes back harder the longer it goes
 function endFight(win){ const f=fight; f.done=true; f.win=win;
+  ach(win?'locwin':'loclose');
   if(win){ quip("The marshal backs down. Call waved off, no penalty.",2400); }
   else { strokes+=2; quip("The call stands. +1, and +1 more for the scene.",2400); oof(0.8); }
   updateHud(); later(()=>{ fight=null; lie={...f.drop}; tdAfterLie(); },1800); }
@@ -1773,7 +1853,7 @@ showMenu();
 requestAnimationFrame(loop);
 window.__arc = { snd:{ ac, chains, spitSnd, clank, treeSnd, thud, releaseSnd, splashSnd, oof, coinSnd, buzz, sndFrame, ambTick, reset(){ AC=null; whoosh=null; ambBed=null; }, get AC(){ return AC; }, set amb(v){ ambOn=v; }, set night(v){ night=v; } }, get s(){ return {state, hole, strokes, scores, lieX, style, mode, obs, wind, discKey, terr, granny, night, T, dx:disc.x, dy:disc.y, dph:disc.phase}; }, start, pauseMenu,
   throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse, celebrate:(n,p)=>bigCelebrate(n,p), setChar:k=>{charKey=k;},
-  endGame:()=>endGame(),
+  endGame:()=>endGame(), pl:()=>playerLine,
   fightState:()=>fight&&fight.done?(fight.win?'WIN':'LOSE'):null,
   demoFight:()=>{ if(scene!=='td' || state!=='aim') return false; startFight({drop:{...lie}}, 'ob'); return true; },
   demoSquirrel:()=>{ if(scene!=='putt' || state!=='aim' || Math.abs(lieX)<3) return false; runSquirrel(); return true; },
