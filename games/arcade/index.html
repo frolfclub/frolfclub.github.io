@@ -86,6 +86,8 @@
   body.td #help { display:none; }
   #modeBtn { position:fixed; right:6px; bottom:74px; z-index:3; font:15px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--cardboard); border:1px solid #7a5a32; padding:6px 10px 4px; box-shadow:2px 2px 0 rgba(0,0,0,.45); cursor:pointer; text-align:center; }
   #mulBtn { position:fixed; left:6px; top:44px; z-index:3; font:15px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--mustard); border:1px solid #7a5a32; padding:6px 10px 4px; box-shadow:2px 2px 0 rgba(0,0,0,.45); cursor:pointer; text-align:center; }
+  #zoomChip { position:fixed; right:6px; top:44px; z-index:3; font:14px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), var(--cardboard); border:1px solid #7a5a32; padding:4px 10px 3px; cursor:pointer; box-shadow:2px 2px 0 rgba(0,0,0,.35); }
+  #zoomChip.hide { display:none; } @media (max-width:640px) { #zoomChip { top:118px; } }
   #mulBtn small { display:block; font:10px "Special Elite",monospace; } #mulBtn.hide { display:none; } @media (max-width:640px) { #mulBtn { top:118px; } }
   .chars { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:6px 0; } .chars .disc { display:flex; gap:6px; align-items:center; padding:4px 6px; }
   .chars canvas { flex:none; width:42px; height:60px; } .chars span { display:block; } .chars small { display:block; font-size:10.5px; color:#5b4a30; line-height:1.25; }
@@ -120,6 +122,7 @@
 <div id="quip"></div>
 <div id="help">Putting: drag back from anywhere, let go. Inside 2 m is a tap-in.</div>
 <button id="modeBtn" class="hide"></button>
+<button id="zoomChip" class="hide" title="Reset zoom (0)">1× ⟲</button>
 <button id="mulBtn" class="hide">Mulligan<small>Champ · once per round</small></button>
 <div id="bar" class="hide"><div id="bagBtns"></div><button id="throwBtn">THROW</button></div>
 <div id="overlay"><div class="card" id="card"></div></div>
@@ -403,7 +406,7 @@ function newGame(m){
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
   course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; setupHole();
 }
-function setupHole(){ tdSetupHole(); RS.treeHole=0; hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
+function setupHole(){ tdSetupHole(); setZoom(1); RS.treeHole=0; hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
   // last hole's result: style for birdies and better; Pablo sulks after a bogey
   const ph=scores.length ? scores[scores.length-1]-course[scores.length-1].par : 0; if(scores.length){ if(ph===-1) addStyle(100); else if(ph<=-2) addStyle(250); }
   sulking = charKey==='pablo' && scores.length>0 && ph>0;
@@ -455,15 +458,18 @@ function view(){ const gy=H*0.84; return { ppm:cam.ppm, groundY:gy, sx:x=>(x-cam
 const MAXPULL = () => Math.max(120, Math.min(210, Math.min(W,H)*0.55));
 cv.addEventListener('pointerdown', e => {
   ac();
-  if(scene==='td') return tdPointerDown(e);
+  if(scene==='td'){ tdPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(tdPtrs.size===2) return tdPinchStart(); if(tdPtrs.size>2) return; return tdPointerDown(e); }
   const duck = obs && obs.find(o=>o.t==='pond' && o.duck);
   if(duck){ const v=view(), dx=v.sx(duck.x0+(duck.x1-duck.x0)*(0.5+0.3*Math.sin(T*0.4))); if(Math.abs(e.clientX-dx)<22 && Math.abs(e.clientY-(v.sy(duck.gy||0)+4))<22){ quack(); quip(pick(["Quack.","The duck would like you to leave.","QUACK (that's 'nice putt' in duck)"])); return; } }
   if(state!=='aim'){ if(nearBasket(e)){ chains(0.6); quip(pick(["*jingle jingle*","Don't touch the chains, they're shy.","Free chain music, no putt required."])); } return; }
   drag = { x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY }; try{ cv.setPointerCapture(e.pointerId); }catch(_){}
 });
-cv.addEventListener('pointermove', e => { if(scene==='td') return tdPointerMove(e); if(drag){ drag.x=e.clientX; drag.y=e.clientY; } });
-cv.addEventListener('pointerup', () => { if(scene==='td'){ tdDrag=false; return; } if(!drag) return; const v=dragVel(); drag=null; if(!v || v.p<0.04 || state!=='aim') return; throwDisc(v.vx, v.vy); });
-cv.addEventListener('pointercancel', ()=>{ drag=null; });
+cv.addEventListener('pointermove', e => { if(scene==='td'){ if(tdPtrs.has(e.pointerId)) tdPtrs.set(e.pointerId,{x:e.clientX,y:e.clientY}); if(tdPinch) return tdPinchMove(); return tdPointerMove(e); } if(drag){ drag.x=e.clientX; drag.y=e.clientY; } });
+cv.addEventListener('pointerup', e => { if(scene==='td'){ tdPtrs.delete(e.pointerId); if(tdPinch){ if(tdPtrs.size<2) tdPinch=null; return; } tdDrag=false; return; } if(!drag) return; const v=dragVel(); drag=null; if(!v || v.p<0.04 || state!=='aim') return; throwDisc(v.vx, v.vy); });
+cv.addEventListener('pointercancel', e=>{ drag=null; tdPtrs.delete(e.pointerId); if(tdPtrs.size<2) tdPinch=null; tdDrag=false; });
+// zoom (John): pinch on phones, wheel or +/- on computers; snaps back each hole or with the 1× chip
+cv.addEventListener('wheel', e => { if(scene!=='td') return; e.preventDefault(); setZoom(tdZoom*Math.exp(-e.deltaY*0.0015)); }, {passive:false});
+$('zoomChip').onclick = e => { e.stopPropagation(); setZoom(1); };
 function nearBasket(e){ const v=view(); return Math.abs(e.clientX-v.sx(0)) < Math.max(20,0.4*v.ppm) && e.clientY<v.sy(terr.bz) && e.clientY>v.sy(terr.bz+1.7); }
 function dragVel(){
   if(!drag) return null;
@@ -658,7 +664,7 @@ function showBoard(back){ $('card').innerHTML=`<h1>Today's Course<small>${todayK
 // ================= end of round =================
 function normCdf(z){ const t=1/(1+0.2316419*Math.abs(z)), d=0.3989423*Math.exp(-z*z/2); const p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274)))); return z>0?1-p:p; }
 function endGame(){
-  state='over'; scene='td'; updateHud();
+  state='over'; scene='td'; setZoom(1); updateHud();
   const pars=course.map(h=>h.par), tot=scores.reduce((s,v)=>s+v,0), ptot=pars.reduce((a,b)=>a+b,0), rel=tot-ptot;
   const rating = roundRating(tot, course), title = ratingTier(rating);
   const key = mode==='daily' ? 'frolf_arc_daily_'+todayKey() : 'frolf_arc_best_random';
@@ -717,7 +723,7 @@ function addStyle(n){ style += n*(charKey==='pablo'?2:1); }
 function charPortrait(k){ const c=document.createElement('canvas'), d=2; c.width=42*d; c.height=60*d; const g=c.getContext('2d'); g.setTransform(d,0,0,d,0,0);
   const keep=ctx; ctx=g; drawGuy(k, 19, 59, 0.42, 1); ctx=keep; return c; }
 function showMenu(){
-  gen++; state='idle'; pausedFrom=null; night=false; scene='td'; updateHud();
+  gen++; state='idle'; pausedFrom=null; night=false; scene='td'; setZoom(1); updateHud();
   $('card').innerHTML = `<h1>Frolf Club Super Arcade<small>Full 9 · Est. 1983 · Carry in, carry out</small></h1>
     <p>Drive it, lay up, then putt it out. Pick a disc, aim, hit <b>THROW</b>, tap once for power and again on the line for accuracy.</p>
     <p class="best">Inside 20 m (circle 2) you switch to putting: drag back and let go.</p>
@@ -1164,6 +1170,10 @@ let shot='bh', shotH='normal', ang=0,  // release angle: -2 big hyzer .. 0 flat 
 const SHOT_H={ normal:{label:'Normal', note:'regular height', peak:1, dist:1, wind:1}, low:{label:'Low', note:'stays under ~2 m', peak:0, dist:0.85, wind:0.8}, high:{label:'High', note:'clears small trees', peak:1.7, dist:0.88, wind:1.3} };
 let meter=null, fl=null, tdDrag=false, tdLine=null, tdPv=null, tdSplashFx=null;
 const tcam={cx:60,cy:0,ppm:4,my:200};
+let tdZoom=1, tdPinch=null, tdAimBefore=null; const tdPtrs=new Map();
+function setZoom(z){ tdZoom=Math.max(0.5,Math.min(3.5,z)); if(Math.abs(tdZoom-1)<0.04) tdZoom=1; $('zoomChip').classList.toggle('hide', tdZoom===1 || scene!=='td'); }
+function tdPinchStart(){ const [a,b]=[...tdPtrs.values()]; tdPinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1, z0:tdZoom}; if(tdDrag && tdAimBefore) aim=tdAimBefore; tdDrag=false; }
+function tdPinchMove(){ if(tdPtrs.size<2) return; const [a,b]=[...tdPtrs.values()]; setZoom(tdPinch.z0*Math.hypot(a.x-b.x,a.y-b.y)/tdPinch.d0); }
 const sstep=(a,b,u)=>{ const t=Math.max(0,Math.min(1,(u-a)/(b-a))); return t*t*(3-2*t); };
 const dist2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
@@ -1459,7 +1469,7 @@ function tdAfterLie(){
 }
 
 // ----- switching to and from the side-view putting -----
-function enterPutt(){ mulSnap=null;
+function enterPutt(){ mulSnap=null; $('zoomChip').classList.add('hide');
   const hd=tdHole, bk=hd.bk, d=Math.max(0.6,tdDistPin(lie)), ux=(bk.x-lie.x)/d, uy=(bk.y-lie.y)/d;
   tdLine={ox:bk.x, oy:bk.y, ux, uy};                                        // putt x = 0 at the basket, -d at the lie
   const proj=p=>{ const rx=p.x-bk.x, ry=p.y-bk.y; return {a:rx*ux+ry*uy, perp:Math.abs(-rx*uy+ry*ux)}; };
@@ -1492,9 +1502,9 @@ function enterPutt(){ mulSnap=null;
 const PUTT_OPT=40;
 function modeSwitch(){ if(state!=='aim') return;
   if(scene==='td'){ if(tdDistPin(lie)<=PUTT_OPT){ stayTD=false; enterPutt(); } }
-  else { const L=tdLine; lie={x:L.ox+L.ux*lieX, y:L.oy+L.uy*lieX}; scene='td'; granny=null; squirrel=null; particles=[]; stayTD=true; tdAfterLie(); tdSnapCam(); updateHud(); } }
+  else { const L=tdLine; lie={x:L.ox+L.ux*lieX, y:L.oy+L.uy*lieX}; scene='td'; setZoom(tdZoom); granny=null; squirrel=null; particles=[]; stayTD=true; tdAfterLie(); tdSnapCam(); updateHud(); } }
 function leavePutt(){
-  const L=tdLine; lie={x:L.ox+L.ux*lieX, y:L.oy+L.uy*lieX}; scene='td'; granny=null; squirrel=null; particles=[];
+  const L=tdLine; lie={x:L.ox+L.ux*lieX, y:L.oy+L.uy*lieX}; scene='td'; setZoom(tdZoom); granny=null; squirrel=null; particles=[];
   quip("Rolled out of circle 2. Back to the bag.",1600); quipLock=0; tdAfterLie(); tdSnapCam(); updateHud();
 }
 
@@ -1503,7 +1513,7 @@ function tdScreenToWorld(px,py){ return {x:tcam.cx+(px-W/2)/tcam.ppm, y:tcam.cy+
 function tdPointerDown(e){
   if(state==='meter'){ meterTap(); return; }
   if(state!=='aim') return;
-  const p=tdScreenToWorld(e.clientX,e.clientY); if(dist2(p,lie)>1.5) aim=p;
+  tdAimBefore={...aim}; const p=tdScreenToWorld(e.clientX,e.clientY); if(dist2(p,lie)>1.5) aim=p;
   tdDrag=true; try{ cv.setPointerCapture(e.pointerId); }catch(_){}
 }
 function tdPointerMove(e){ if(!tdDrag || state!=='aim') return; const p=tdScreenToWorld(e.clientX,e.clientY); if(dist2(p,lie)>1.5) aim=p; }
@@ -1551,8 +1561,9 @@ function tdCamTarget(){
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; pts.forEach(p=>{ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); y0=Math.min(y0,p.y); y1=Math.max(y1,p.y); });
   const pad=10; let bw=x1-x0+pad*2, bh=y1-y0+pad*2; bw=Math.max(bw,50); bh=Math.max(bh,30);
   const top=W<=640?84:46, bot=H-(state==='idle'||state==='over'?20:118);
-  const ppm=Math.min((W-30)/bw, Math.max(60,bot-top)/bh, 14);
-  return {cx:(x0+x1)/2, cy:(y0+y1)/2, ppm, my:(top+bot)/2};
+  let ppm=Math.min((W-30)/bw, Math.max(60,bot-top)/bh, 14), cx=(x0+x1)/2, cy=(y0+y1)/2;
+  if(tdZoom!==1){ ppm*=tdZoom; if(tdZoom>1){ const f=fl?fl.pos:lie, k=Math.min(1,(tdZoom-1)*1.5); cx+=(f.x-cx)*k; cy+=(f.y-cy)*k; } }   // zoomed in: follow you (or the disc)
+  return {cx, cy, ppm, my:(top+bot)/2};
 }
 function tdSnapCam(){ tdPv=null; Object.assign(tcam, tdCamTarget()); }
 
@@ -1872,7 +1883,7 @@ const konami=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRigh
 let kbuf=[], typed='';
 addEventListener('keydown', e=>{
   if(e.key==='Escape'){ if(!$('overlay').classList.contains('hidden') && state==='paused') resume(); else pauseMenu(); return; }
-  if(scene==='td' && $('overlay').classList.contains('hidden')) tdKey(e);
+  if(scene==='td' && $('overlay').classList.contains('hidden')){ if(e.key==='+'||e.key==='='){ setZoom(tdZoom*1.25); return; } if(e.key==='-'||e.key==='_'){ setZoom(tdZoom/1.25); return; } if(e.key==='0'){ setZoom(1); return; } tdKey(e); }
   kbuf.push(e.key); kbuf=kbuf.slice(-10);
   if(kbuf.join()===konami.join()){
     LS.set('frolf_arc_frank','1');
