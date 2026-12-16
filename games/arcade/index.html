@@ -98,6 +98,9 @@
   .statgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin:6px 0; } .statgrid div { border:1px solid #b9a47c; padding:3px 2px; text-align:center; font:11px "Special Elite",monospace; } .statgrid b { display:block; font:17px "Permanent Marker",cursive; }
   .badges { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:6px 0; text-align:left; } .badges div { border:1px dashed #b9a47c; padding:3px 6px; font:11px "Special Elite",monospace; opacity:.45; } .badges div.got { opacity:1; border-style:solid; background:#efe4c4; } .badges b { font:13px "Permanent Marker",cursive; display:block; }
   .card h2 { font:18px "Permanent Marker",cursive; margin:10px 0 2px; text-align:left; } .card .rating { font:15px "Special Elite",monospace; margin:2px 0; } .card .rating b { font:22px "Permanent Marker",cursive; color:var(--rust); }
+  .lbpost { display:flex; gap:6px; justify-content:center; margin:6px 0; } .lbpost input { font:15px "Special Elite",monospace; padding:6px 8px; border:1px solid #8a7a58; background:#fffaf0; width:11em; }
+  .lbpost button { font:15px "Permanent Marker",cursive; padding:5px 12px; border:1px solid #7a5a32; background:var(--grain), var(--mustard); cursor:pointer; }
+  .lb td, .lb th { padding:2px 7px; } .lb tr.me td { background:#e8c547; } .lbmsg { font:12px "Special Elite",monospace; color:#5b4a30; min-height:1em; }
   @media (max-width:640px) { .statgrid { grid-template-columns:repeat(2,1fr); } .badges { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -398,7 +401,7 @@ const gnd = x => groundAt(terr,x);
 function newGame(m){
   gen++; mode=m; squirrel=null; particles=[]; night=false;
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
-  course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; setupHole();
+  course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; setupHole();
 }
 function setupHole(){ tdSetupHole(); RS.treeHole=0; hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
   // last hole's result: style for birdies and better; Pablo sulks after a bogey
@@ -407,7 +410,8 @@ function setupHole(){ tdSetupHole(); RS.treeHole=0; hawkShaky=false; hawkMisses=
   if(sulking) later(()=>{ playerLine={text:pick(["...","Don't talk to me.","That bogey was the wind.","I'm fine. Totally fine."]), until:T+3.5}; quip("Pablo is sulking. Tiny wobble this hole.",2000); },900);
   else if(tdHole.spec) later(()=>{ if(tdHole.spec) grumble(tdHole.spec.k); },1600);
   if(tdHole.goose && !gooseUsed) later(()=>{ playerLine={text:"Goose is watching my feet. Clean releases only.", until:T+3.8}; }, tdHole.spec?5000:2200);
-  state='aim'; tdSnapCam(); updateHud(); quip(`Hole ${hole} · Par ${tdHole.par} · ${Math.round(tdHole.len)} m`, 2000); }
+  state='aim'; tdSnapCam(); updateHud(); quip(`Hole ${hole} · Par ${tdHole.par} · ${Math.round(tdHole.len)} m${tdHole.tight?' · tight OB':''}`, 2000);
+  if(tdHole.tight && !tdHole.spec) later(()=>{ playerLine={text:"Parking lot's right there. Keep it on the grass.", until:T+3.5}; },2200); }
 function resetDisc(){ disc = { x:lieX, y:gnd(lieX)+TEE_Y, vx:0, vy:0, spin:0, trail:[], phase:'aim', treed:false, mandoMiss:false, grannyHit:false }; }
 function updateHud(){
   const rel = scores.reduce((s,v,i)=>s+v-course[i].par,0), th = state==='aim'||state==='idle'?strokes+1:strokes;
@@ -579,7 +583,7 @@ const ACH = [
 ];
 const jget = (k,d) => { try{ const v=JSON.parse(LS.get(k,'null')); return v==null?d:v; }catch(e){ return d; } };
 const jset = (k,v) => LS.set(k, JSON.stringify(v));
-let RS = { trees:0, treeHole:0, c1Att:0, c1Made:0, c1Pend:false };
+let fullRound=false, RS = { trees:0, treeHole:0, c1Att:0, c1Made:0, c1Pend:false };
 function rsReset(){ RS = { trees:0, treeHole:0, c1Att:0, c1Made:0, c1Pend:false }; }
 let toastQ=[], toastBusy=false;
 function ach(id){ const g=jget('frolf_arc_ach',{}); if(g[id]) return; const a=ACH.find(x=>x[0]===id); if(!a) return; g[id]=todayKey(); jset('frolf_arc_ach',g); toastQ.push(a); toastNext(); }
@@ -626,6 +630,31 @@ function showStats(back){
     <div class="row"><button class="big alt" id="stBack">Back</button></div>`;
   showOverlay(); $('overlay').scrollTop=0; $('stBack').onclick = back;
 }
+// ================= online leaderboard: Today's Course only (Supabase; the database rejects impossible cards, one entry per name per day) =================
+const LB_URL='https://ffxgtlzbvkjsrzmbigzi.supabase.co/rest/v1/arcade_daily', LB_KEY='sb_publishable__9Wi97OQCiBHWgJE-CIfjA_P4qQf4R1';
+const lbHead = { apikey:LB_KEY, 'Content-Type':'application/json' };
+const esc = t => String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function lbFetch(day){ const r=await fetch(`${LB_URL}?day=eq.${day}&select=name,total,par,rating,who&order=total.asc,created_at.asc&limit=25`,{headers:lbHead}); if(!r.ok) throw new Error(r.status); return r.json(); }
+async function lbPost(row){ const r=await fetch(LB_URL,{method:'POST', headers:{...lbHead, Prefer:'return=minimal'}, body:JSON.stringify(row)}); if(r.status===409) return 'taken'; if(!r.ok) throw new Error(r.status); return 'ok'; }
+function lbTable(rows, me){ if(!rows.length) return '<p class="best">Nobody on the board yet today. Be the first.</p>';
+  const relS=r=>r===0?'E':(r>0?'+'+r:r);
+  return `<table class="lb"><tr><th>#</th><th>Name</th><th>Score</th><th>Rating</th></tr>${rows.map((r,i)=>`<tr class="${me && r.name.toLowerCase()===me.toLowerCase()?'me':''}"><td>${i+1}</td><td>${esc(r.name)}</td><td>${r.total} (${relS(r.total-r.par)})</td><td>${r.rating??''}</td></tr>`).join('')}</table>`; }
+// the board box on the end card (posting) or on its own screen (menu)
+function lbMount(el, post){ const day=todayKey(), me=LS.get('frolf_arc_name','');
+  const posted = LS.get('frolf_arc_posted_'+day);
+  el.innerHTML = `<h2>Today's leaderboard</h2>${post && !posted ? `<div class="lbpost"><input id="lbName" maxlength="16" placeholder="Your name" value="${esc(me)}"><button id="lbGo">Post score</button></div>` : ''}<p class="lbmsg" id="lbMsg">Loading the board...</p><div id="lbRows"></div>`;
+  const load = () => lbFetch(day).then(rows=>{ el.querySelector('#lbMsg').textContent = posted||LS.get('frolf_arc_posted_'+day) ? 'You\'re on the board as '+LS.get('frolf_arc_posted_'+day)+'.' : ''; el.querySelector('#lbRows').innerHTML=lbTable(rows, LS.get('frolf_arc_posted_'+day)||me); })
+    .catch(()=>{ el.querySelector('#lbMsg').textContent="Couldn't reach the leaderboard. Try again later."; });
+  load();
+  const go=el.querySelector('#lbGo'); if(go) go.onclick = async () => {
+    const name=el.querySelector('#lbName').value.trim().replace(/\s+/g,' ').slice(0,16); if(!name){ el.querySelector('#lbMsg').textContent='Put a name in first.'; return; }
+    go.disabled=true; LS.set('frolf_arc_name',name);
+    try{ const res=await lbPost({...post, name}); if(res==='taken'){ el.querySelector('#lbMsg').textContent='That name already posted today. Try another.'; go.disabled=false; return; }
+      LS.set('frolf_arc_posted_'+day, name); el.querySelector('.lbpost').remove(); load(); }
+    catch(e){ el.querySelector('#lbMsg').textContent="Couldn't post. The board may be down, try again."; go.disabled=false; } };
+}
+function showBoard(back){ $('card').innerHTML=`<h1>Today's Course<small>${todayKey()} · same course for everyone</small></h1><div id="lbBox"></div><div class="row"><button class="big alt" id="lbBack">Back</button></div>`;
+  showOverlay(); lbMount($('lbBox'), null); $('lbBack').onclick=back; }
 // ================= end of round =================
 function normCdf(z){ const t=1/(1+0.2316419*Math.abs(z)), d=0.3989423*Math.exp(-z*z/2); const p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274)))); return z>0?1-p:p; }
 function endGame(){
@@ -648,9 +677,12 @@ function endGame(){
       <button class="big" id="again">Run it back</button>
       ${mode==='daily'?'<button class="big alt" id="share">Copy score</button>':`<button class="big alt" id="daily">Play Today's Course</button>`}
     </div>
+    ${mode==='daily'?'<div id="lbBox"></div>':''}
     <p class="best" style="margin-top:10px"><a href="#" id="toMenu" style="color:inherit">main menu</a> · <a href="#" id="toStats" style="color:inherit">stats & badges</a> · <a href="/games/" style="color:inherit">more games</a></p>`;
   showOverlay();
   $('again').onclick = () => start(mode);
+  endGame.post = mode==='daily' && fullRound && seed===hashStr('frolfclub-arcade-'+todayKey()) ? { day:todayKey(), name:'', holes:scores.slice(), total:tot, par:ptot, rating, who:charKey } : null;
+  if(mode==='daily' && $('lbBox')) lbMount($('lbBox'), endGame.post);
   if($('daily')) $('daily').onclick = () => start('daily');
   if($('share')) $('share').onclick = () => {
     const icons = scores.map((v,i)=>{ const d=v-pars[i]; return v===1||d<=-2?'🟦': d<0?'🟩': d===0?'⬜': d===1?'🟧':'🟥'; }).join('');
@@ -660,7 +692,7 @@ function endGame(){
   $('toMenu').onclick = e => { e.preventDefault(); showMenu(); };
   const card=$('card').innerHTML; $('toStats').onclick = e => { e.preventDefault(); showStats(()=>endGame.reshow(card)); };
 }
-endGame.reshow = html => { $('card').innerHTML=html; showOverlay(); $('again').onclick=()=>start(mode); if($('daily')) $('daily').onclick=()=>start('daily'); $('toMenu').onclick=e=>{ e.preventDefault(); showMenu(); }; $('toStats').onclick=e=>{ e.preventDefault(); showStats(()=>endGame.reshow(html)); }; };
+endGame.reshow = html => { $('card').innerHTML=html; showOverlay(); if($('lbBox')) lbMount($('lbBox'), endGame.post); $('again').onclick=()=>start(mode); if($('daily')) $('daily').onclick=()=>start('daily'); $('toMenu').onclick=e=>{ e.preventDefault(); showMenu(); }; $('toStats').onclick=e=>{ e.preventDefault(); showStats(()=>endGame.reshow(html)); }; };
 // ================= menus =================
 function showOverlay(){ $('overlay').classList.remove('hidden'); drag=null; }
 function hideOverlay(){ $('overlay').classList.add('hidden'); }
@@ -692,6 +724,7 @@ function showMenu(){
     <p class="best">Inside 20 m (circle 2) you switch to putting: drag back and let go.</p>
     <button class="glowbtn${ambOn?' on':''}" id="ambT" style="width:100%;text-align:center;margin:6px 0"><b>🐦 Park sounds: ${ambOn?'On':'Off'}</b></button>
     <button class="glowbtn" id="statsT" style="width:100%;text-align:center;margin:0 0 6px"><b>📊 Stats & badges (${ACH.filter(a=>jget('frolf_arc_ach',{})[a[0]]).length}/${ACH.length})</b></button>
+    <button class="glowbtn" id="boardT" style="width:100%;text-align:center;margin:0 0 6px"><b>🏆 Today's leaderboard</b></button>
     <div class="chars" id="chars">${Object.keys(CHARS).map(k=>`<button class="disc${k===charKey?' on':''}" data-ch="${k}"><i></i><span><b>${CHARS[k].name}</b><small>${CHARS[k].stat}</small><small>+ ${CHARS[k].plus}</small><small>− ${CHARS[k].minus}</small></span></button>`).join('')}</div>
     <div class="modes">
       <button class="big" id="mR">Random 9<small>new course every time · best ${bR}</small></button>
@@ -702,7 +735,7 @@ function showMenu(){
   $('ambT').onclick = () => { ambOn=!ambOn; LS.set('frolf_arc_amb',ambOn?'1':'0'); $('ambT').classList.toggle('on',ambOn); $('ambT').innerHTML=`<b>🐦 Park sounds: ${ambOn?'On':'Off'}</b>`; ambTick(); };
   document.querySelectorAll('#chars [data-ch]').forEach(b=>{ b.querySelector('i').replaceWith(charPortrait(b.dataset.ch));
     b.onclick=()=>{ charKey=b.dataset.ch; LS.set('frolf_arc_char',charKey); document.querySelectorAll('#chars [data-ch]').forEach(x=>x.classList.toggle('on',x===b)); }; });
-  $('statsT').onclick = () => showStats(showMenu);
+  $('statsT').onclick = () => showStats(showMenu); $('boardT').onclick = () => showBoard(showMenu);
   $('mR').onclick = () => start('random');
   $('mD').onclick = () => start('daily');
 }
@@ -1218,9 +1251,11 @@ function tdMakeHole(r, h, par, specs){
 function tdMakeCourse(sd){
   const r=mulberry32(sd), holes=[], p4=new Set();
   while(p4.size<3) p4.add(2+Math.floor(r()*8));
+  const tightH = 2+Math.floor(r()*6);   // one hole a round with the parking lot right along the fairway (John)
   const cap={granny:2, phone:2, yoga:2}, used={granny:0, phone:0, yoga:0};
   for(let h=1;h<=HOLES;h++){ const specs=Object.keys(cap).filter(k=>used[k]<cap[k]);
-    const hd=tdMakeHole(r,h,p4.has(h)?4:3,specs); if(hd.spec) used[hd.spec.k]++; holes.push(hd); }
+    const hd=tdMakeHole(r,h,p4.has(h)?4:3,specs); if(hd.spec) used[hd.spec.k]++;
+    if(h===tightH){ hd.tight=true; hd.OB=hd.fw/2+4.5; } holes.push(hd); }
   return holes;
 }
 function scoreName(n,par){ if(n===1) return 'ACE'; const r=n-par; return ({'-3':'Albatross','-2':'Eagle','-1':'Birdie','0':'Par','1':'Bogey','2':'Double bogey','3':'Triple bogey'})[r] || ('+'+r); }
@@ -1405,6 +1440,9 @@ function tdResolve(){
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
   if(r.outcome==='ob'){ buzz(); strokes++; quip(pick(["OB. +1, play it from where it went out.","Out of bounds. The parking lot thanks you. +1.","Past the rope. +1."])); quipped=true;
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
+  if(!locUsed && r.outcome==='lie' && (nearest(tdHole.li,r.end).d > tdHole.OB-2 || tdHole.ponds.some(q=>inEllipse(q,r.end,2)))){
+    const wet=tdHole.ponds.some(q=>inEllipse(q,r.end,2)); state='wait'; buzz(); quip(wet?'Marshal: "That\'s in the water." Uh oh...':'Marshal: "That\'s out." Uh oh...',1200); quipped=true;
+    later(()=>startFight({drop:{x:r.end.x,y:r.end.y}}, wet?'closewet':'close'),1100); return; }
   if(r.rolled && !quipped){ quip(pick(["And it's rolling... downhill. Of course.","Gravity has opinions about that one.","Rolled "+Math.round(r.rolled)+" m. The hill giveth and the hill taketh."]),1500); quipped=true; }
   // Dude only (John): about 1 in 10 big drives gets a dig at John's buddy Ryan
   const flew=dist2(prevLie2,r.end); if(charKey==='dude' && flew>=60 && Math.random()<0.1){ const ft=Math.round(flew*3.281/5)*5;
@@ -1596,7 +1634,7 @@ function tdDrawGround(hd,v,path){ const p=v.ppm, sx=v.sx, sy=v.sy;
   hd.tufts.forEach(t=>{ const x=sx(t.x), y=sy(t.y); if(x<-5||x>W+5||y<-5||y>H+5) return; ctx.moveTo(x-2,y+2); ctx.lineTo(x-3,y-3); ctx.moveTo(x,y+2); ctx.lineTo(x+1,y-4); ctx.moveTo(x+2,y+2); ctx.lineTo(x+4,y-2); }); ctx.stroke();
   // OB signs
   ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillStyle='rgba(239,230,204,.8)';
-  [0.25,0.75].forEach(f=>{ const c=pointAt(hd.li,hd.len*f); [-1,1].forEach(sd=>{ const q={x:c.x-c.uy*sd*(hd.OB+3), y:c.y+c.ux*sd*(hd.OB+3)}; ctx.fillText('OB',sx(q.x),sy(q.y)+4); }); });
+  [0.25,0.75].forEach(f=>{ const c=pointAt(hd.li,hd.len*f); [-1,1].forEach(sd=>{ const q={x:c.x-c.uy*sd*(hd.OB+3), y:c.y+c.ux*sd*(hd.OB+3)}; ctx.fillText(hd.tight?'OB · PARKING LOT':'OB',sx(q.x),sy(q.y)+4); }); });
   // hills: lighter on top, darker in hollows
   // shading is painted once per hole into a small world-space layer (big gradients every frame were laggy)
   if(!hd.hillLayer) hd.hillLayer=tdHillLayer(hd);
@@ -1741,7 +1779,7 @@ function tdDrawMeter(){
 // Your first OB or splash of the round, Locrashtro storms over to argue the call with the marshal. Mash to back him up.
 // Win: the call is waved off (no penalty). Lose: the penalty stands, plus 1 more.
 function startFight(r, kind){ state='fight'; locUsed=true; fight={t:0, p:0.5, drop:{...r.drop}, kind, done:false}; playerLine=null; buzz();
-  quip(kind==='water' ? 'Locrashtro: "That was NOT in the water." STEP BACK!' : 'Locrashtro: "That was NOT out." STEP BACK!',1800); quipped=true; updateHud(); }
+  quip(kind==='water'||kind==='closewet' ? 'Locrashtro: "That was NOT in the water." STEP BACK!' : kind==='close' ? 'Locrashtro: "That was IN!" STEP BACK!' : 'Locrashtro: "That was NOT out." STEP BACK!',1800); quipped=true; updateHud(); }
 function fightTap(){ const f=fight; if(!f || f.done || f.t<1.0) return; f.p=Math.min(1,f.p+0.06); tick(420+f.p*500); f.kick=0.12; if(f.p>=1) endFight(true); }
 function fightStep(dt){ const f=fight; if(!f || f.done) return; f.t+=dt; if(f.kick>0) f.kick-=dt; if(f.t>1.0) f.p-=dt*(0.3+0.025*(f.t-1)); if(f.p<=0) endFight(false); else if(f.t>7.5) endFight(f.p>=0.7); }  // he pushes back harder the longer it goes
 function endFight(win){ const f=fight; f.done=true; f.win=win;
