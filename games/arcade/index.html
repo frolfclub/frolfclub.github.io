@@ -92,8 +92,8 @@
   #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:auto; top:44px; right:auto; left:6px; }  /* putting view: top-left in the sky, clear of the basket and the power meter */
   @media (max-width:640px) { #modeBtn.inputt { top:118px; } } #modeBtn.hide { display:none; }
   .card table td.u { background:#dfe9c8; } .card table td.o { background:#f1d3c2; } .card table td.uu { background:#9fc475; } .card table td.oo { background:#de9878; }
-  #toast { position:fixed; left:50%; top:52px; z-index:30; transform:translate(-50%,-140%) rotate(-1.5deg); transition:transform .35s; background:var(--grain), #f3ead2; border:2px solid var(--ink); box-shadow:3px 4px 0 rgba(0,0,0,.35); padding:6px 14px 7px; text-align:center; pointer-events:none; max-width:86vw; }
-  #toast.on { transform:translate(-50%,0) rotate(-1.5deg); }
+  #toast { position:fixed; left:50%; top:52px; z-index:30; transform:translate(-50%,-30px) rotate(-1.5deg); opacity:0; visibility:hidden; transition:transform .35s, opacity .35s, visibility 0s .35s; background:var(--grain), #f3ead2; border:2px solid var(--ink); box-shadow:3px 4px 0 rgba(0,0,0,.35); padding:6px 14px 7px; text-align:center; pointer-events:none; max-width:86vw; }
+  #toast.on { transform:translate(-50%,0) rotate(-1.5deg); opacity:1; visibility:visible; transition:transform .35s, opacity .35s; }
   #toast small { display:block; font:11px "Special Elite",monospace; color:var(--rust); text-transform:uppercase; letter-spacing:1px; } #toast b { display:block; font:20px "Permanent Marker",cursive; } #toast span { font:12px "Special Elite",monospace; }
   .statgrid { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; margin:6px 0; } .statgrid div { border:1px solid #b9a47c; padding:3px 2px; text-align:center; font:11px "Special Elite",monospace; } .statgrid b { display:block; font:17px "Permanent Marker",cursive; }
   .badges { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin:6px 0; text-align:left; } .badges div { border:1px dashed #b9a47c; padding:3px 6px; font:11px "Special Elite",monospace; opacity:.45; } .badges div.got { opacity:1; border-style:solid; background:#efe4c4; } .badges b { font:13px "Permanent Marker",cursive; display:block; }
@@ -638,7 +638,7 @@ async function lbFetch(day){ const r=await fetch(`${LB_URL}?day=eq.${day}&select
 async function lbPost(row){ const r=await fetch(LB_URL,{method:'POST', headers:{...lbHead, Prefer:'return=minimal'}, body:JSON.stringify(row)}); if(r.status===409) return 'taken'; if(!r.ok) throw new Error(r.status); return 'ok'; }
 function lbTable(rows, me){ if(!rows.length) return '<p class="best">Nobody on the board yet today. Be the first.</p>';
   const relS=r=>r===0?'E':(r>0?'+'+r:r);
-  return `<table class="lb"><tr><th>#</th><th>Name</th><th>Score</th><th>Rating</th></tr>${rows.map((r,i)=>`<tr class="${me && r.name.toLowerCase()===me.toLowerCase()?'me':''}"><td>${i+1}</td><td>${esc(r.name)}</td><td>${r.total} (${relS(r.total-r.par)})</td><td>${r.rating??''}</td></tr>`).join('')}</table>`; }
+  return `<table class="lb"><tr><th>#</th><th>Name</th><th>Played as</th><th>Score</th><th>Rating</th></tr>${rows.map((r,i)=>`<tr class="${me && r.name.toLowerCase()===me.toLowerCase()?'me':''}"><td>${i+1}</td><td>${esc(r.name)}</td><td>${(CHARS[r.who]||{name:'?'}).name}</td><td>${r.total} (${relS(r.total-r.par)})</td><td>${r.rating??''}</td></tr>`).join('')}</table>`; }
 // the board box on the end card (posting) or on its own screen (menu)
 function lbMount(el, post){ const day=todayKey(), me=LS.get('frolf_arc_name','');
   const posted = LS.get('frolf_arc_posted_'+day);
