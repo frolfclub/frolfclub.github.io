@@ -71,6 +71,7 @@
   /* arcade: bottom bar with the bag and the throw button (top-down view only) */
   #bar { position:fixed; left:6px; right:6px; bottom:6px; display:flex; justify-content:space-between; align-items:flex-end; z-index:3; pointer-events:none; }
   #bar.hide { display:none; }
+  @media (orientation:portrait) { #bar { flex-direction:column-reverse; align-items:stretch; gap:6px; } #throwBtn { align-self:stretch; padding:8px 12px 6px; } }  /* portrait: THROW full width above the bag, the meter above it */
   #bagBtns { display:flex; flex-direction:column; align-items:flex-start; gap:4px; pointer-events:auto; } .brow { display:flex; gap:5px; }
   .brow:first-child .bagb { padding-top:2px; padding-bottom:2px; } .brow:first-child .bagb b { font-size:13px; }
   .bagb { font:inherit; text-align:left; background:var(--grain), #f6efd9; border:1px dashed #8a7a58; padding:4px 7px; cursor:pointer; color:var(--ink); box-shadow:2px 2px 0 rgba(0,0,0,.35); min-width:76px; }
@@ -136,6 +137,10 @@ const $ = id => document.getElementById(id);
 let W, H;
 function resize(){ const d = window.devicePixelRatio||1; W = innerWidth; H = innerHeight; cv.width=W*d; cv.height=H*d; cv.style.width=W+'px'; cv.style.height=H+'px'; ctx.setTransform(d,0,0,d,0,0); }
 addEventListener('resize', resize); resize();
+// phones report the new size late after a rotation (iOS especially): measure again a few times once it settles
+const resizeSoon = () => [60,250,600,1200].forEach(ms=>setTimeout(resize,ms));
+addEventListener('orientationchange', resizeSoon); if(window.visualViewport) visualViewport.addEventListener('resize', resizeSoon);
+addEventListener('pageshow', resizeSoon);
 const LS = { get(k,d=null){ try{ const v=localStorage.getItem(k); return v===null?d:v; }catch(e){ return d; } }, set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} } };
 
 // ================= seeded randomness =================
@@ -1560,7 +1565,8 @@ function tdCamTarget(){
   if(fl){ pts.push(fl.pos, fl.res.end); }
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; pts.forEach(p=>{ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); y0=Math.min(y0,p.y); y1=Math.max(y1,p.y); });
   const pad=10; let bw=x1-x0+pad*2, bh=y1-y0+pad*2; bw=Math.max(bw,50); bh=Math.max(bh,30);
-  const top=W<=640?84:46, bot=H-(state==='idle'||state==='over'?20:118);
+  const top=W<=640?84:46, barTop=$('bar').classList.contains('hide')?H:$('bar').getBoundingClientRect().top;
+  const bot = state==='idle'||state==='over' ? H-20 : H>W ? barTop-60 : H-118;
   let ppm=Math.min((W-30)/bw, Math.max(60,bot-top)/bh, 14), cx=(x0+x1)/2, cy=(y0+y1)/2;
   if(tdZoom!==1){ ppm*=tdZoom; if(tdZoom>1){ const f=fl?fl.pos:lie, k=Math.min(1,(tdZoom-1)*1.5); cx+=(f.x-cx)*k; cy+=(f.y-cy)*k; } }   // zoomed in: follow you (or the disc)
   return {cx, cy, ppm, my:(top+bot)/2};
@@ -1762,7 +1768,8 @@ function tdDrawDisc(v,q){
 }
 function tdDrawMeter(){
   const bl=$('bagBtns').getBoundingClientRect().right, br=$('throwBtn').getBoundingClientRect().left;
-  const mw=Math.max(150,Math.min(440,br-bl-24)), x0=(bl+br)/2-mw/2, y=H-34, h=16, X=v=>x0+(v-METER_LO)/(1-METER_LO)*mw;
+  const portrait = H>W, tb=$('throwBtn').getBoundingClientRect();
+  const mw = portrait ? W-36 : Math.max(150,Math.min(440,br-bl-24)), x0 = portrait ? 18 : (bl+br)/2-mw/2, y = portrait ? tb.top-30 : H-34, h=16, X=v=>x0+(v-METER_LO)/(1-METER_LO)*mw;
   const disc=BAG[bagKey], reach=disc.max*charDist()*(tdInRough(lie)?0.88:1)*SHOT_H[shotH].dist*(shot==='fh'?0.95:1);
   ctx.fillStyle='rgba(239,230,204,.92)'; ctx.fillRect(x0-6,y-30,mw+12,h+46); ctx.strokeStyle='#8a7a58'; ctx.lineWidth=1; ctx.strokeRect(x0-6,y-30,mw+12,h+46);
   const g=ctx.createLinearGradient(X(0),0,X(1),0); g.addColorStop(0,'#3a5a2e'); g.addColorStop(0.6,'#e8c547'); g.addColorStop(1,'#8a3a12');
