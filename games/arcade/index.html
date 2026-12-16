@@ -409,7 +409,7 @@ const gnd = x => groundAt(terr,x);
 function newGame(m){
   gen++; mode=m; squirrel=null; particles=[]; night=false;
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
-  course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; setupHole();
+  genV2 = m!=='daily' || todayKey()>='2026-12-17'; course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; setupHole();
 }
 function setupHole(){ tdSetupHole(); setZoom(1); RS.treeHole=0; hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
   // last hole's result: style for birdies and better; Pablo sulks after a bogey
@@ -419,7 +419,7 @@ function setupHole(){ tdSetupHole(); setZoom(1); RS.treeHole=0; hawkShaky=false;
   else if(tdHole.spec) later(()=>{ if(tdHole.spec) grumble(tdHole.spec.k); },1600);
   if(tdHole.goose && !gooseUsed) later(()=>{ playerLine={text:"Goose is watching my feet. Clean releases only.", until:T+3.8}; }, tdHole.spec?5000:2200);
   state='aim'; tdSnapCam(); updateHud(); quip(`Hole ${hole} · Par ${tdHole.par} · ${Math.round(tdHole.len)} m${tdHole.tight?' · tight OB':''}`, 2000);
-  if(tdHole.tight && !tdHole.spec) later(()=>{ playerLine={text:"Parking lot's right there. Keep it on the grass.", until:T+3.5}; },2200); }
+  if(tdHole.tight && !tdHole.spec) later(()=>{ playerLine={text:"Tight OB on this one. Keep it on the grass.", until:T+3.5}; },2200); }
 function resetDisc(){ disc = { x:lieX, y:gnd(lieX)+TEE_Y, vx:0, vy:0, spin:0, trail:[], phase:'aim', treed:false, mandoMiss:false, grannyHit:false }; }
 function updateHud(){
   const rel = scores.reduce((s,v,i)=>s+v-course[i].par,0), th = state==='aim'||state==='idle'?strokes+1:strokes;
@@ -607,9 +607,9 @@ function rsHole(madeFrom, putt){ const i=scores.length-1, v=scores[i], par=cours
   if(v===1) ach('ace'); if(v<=par-2) ach('eagle');
   if(i>=2 && [0,1,2].every(k=>scores[i-k]<course[i-k].par)) ach('chain3');
   if(!putt && madeFrom>=40) ach('downtown'); if(putt && madeFrom>=15) ach('sniper'); }
-// rating: 960 = about 3 over on an average course; 20 points a stroke (9 holes). Tougher courses (more water, trees, length) expect more.
-function courseExp(c){ const sum=f=>c.reduce((s,h)=>s+f(h),0); return sum(h=>h.par)+3+0.4*(sum(h=>h.ponds.length)-4.4)+(sum(h=>h.trees.length)-636)/60+(sum(h=>h.len)-993)/60; }
-const roundRating = (tot,c) => Math.round(960+20*(courseExp(c)-tot));
+// rating: ~970 = even par on an average course (John: was too generous); 20 points a stroke (9 holes). Tougher courses (more water, trees, length) expect more.
+function courseExp(c){ const sum=f=>c.reduce((s,h)=>s+f(h),0); return sum(h=>h.par)+3+0.4*(sum(h=>h.ponds.filter(q=>!q.lobe).length)-4.4)+(sum(h=>h.trees.length)-636)/60+(sum(h=>h.len)-993)/60; }
+const roundRating = (tot,c) => Math.round(910+20*(courseExp(c)-tot));
 const ratingTier = r => r>=1050?'Frolf Messiah': r>=1010?'Touring Am': r>=970?'Chain Banger': r>=930?'League Night Hero': r>=880?'Weekend Warrior': r>=820?'Parking Lot Pro':'Bag Carrier Emeritus';
 // end of round bookkeeping: lifetime, last 10, streak, badges. Returns what the card needs.
 function rsFinish(tot, ptot, rating){
@@ -1175,6 +1175,7 @@ let shot='bh', shotH='normal', ang=0,  // release angle: -2 big hyzer .. 0 flat 
 const SHOT_H={ normal:{label:'Normal', note:'regular height', peak:1, dist:1, wind:1}, low:{label:'Low', note:'stays under ~2 m', peak:0, dist:0.85, wind:0.8}, high:{label:'High', note:'clears small trees', peak:1.7, dist:0.88, wind:1.3} };
 let meter=null, fl=null, tdDrag=false, tdLine=null, tdPv=null, tdSplashFx=null;
 const tcam={cx:60,cy:0,ppm:4,my:200};
+let genV2=true;   // course generation v2: tighter OB, bigger lobed ponds (Today's Course uses it from 2026-12-17)
 let tdZoom=1, tdPinch=null, tdAimBefore=null; const tdPtrs=new Map();
 function setZoom(z){ tdZoom=Math.max(0.5,Math.min(3.5,z)); if(Math.abs(tdZoom-1)<0.04) tdZoom=1; $('zoomChip').classList.toggle('hide', tdZoom===1 || scene!=='td'); }
 function tdPinchStart(){ const [a,b]=[...tdPtrs.values()]; tdPinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1, z0:tdZoom}; if(tdDrag && tdAimBefore) aim=tdAimBefore; tdDrag=false; }
@@ -1209,12 +1210,17 @@ function tdMakeHole(r, h, par, specs){
   const dog = par===4 ? (r()<0.8 ? (r()<0.5?-1:1)*(16+r()*22) : 0) : (r()<0.55 ? (r()*2-1)*16 : 0);
   const bend={x:len0*(0.5+r()*0.12), y:dog}, bk={x:len0, y:dog*(0.3+r()*0.9)+(r()*2-1)*6};
   const li=lineInfo([{x:0,y:0},bend,bk]);
-  const fw=Math.max(12, 24-h*0.9+(r()*2-1)*3), OB=fw/2+22+r()*6;
+  const fw=Math.max(12, 24-h*0.9+(r()*2-1)*3), OB=fw/2+(genV2?13:22)+r()*6;
   const trees=[], ponds=[], tee={x:0,y:0};
   const norm=(c,lat)=>({x:c.x-c.uy*lat, y:c.y+c.ux*lat});
   // pond first, so the trees stay out of it
-  if(r() < 0.3+h*0.04){ for(let i=0;i<10;i++){ const c=pointAt(li,li.len*(0.3+r()*0.42)), q={...norm(c,(r()*2-1)*fw*0.7), rx:6+r()*9, ry:4+r()*5, rot:r()*Math.PI, duck:r()<0.6};
-    if(dist2(q,tee)<q.rx+22 || dist2(q,bk)<q.rx+14) continue; ponds.push(q); break; } }
+  if(r() < 0.3+h*0.04){ for(let i=0;i<10;i++){ const c=pointAt(li,li.len*(0.3+r()*0.42)), big=genV2?1.35:1, q={...norm(c,(r()*2-1)*fw*0.7), rx:(6+r()*9)*big, ry:(4+r()*5)*big, rot:r()*Math.PI, duck:r()<0.6};
+    if(dist2(q,tee)<q.rx+22 || dist2(q,bk)<q.rx+14) continue; ponds.push(q);
+    // v2: 1-3 overlapping lobes so ponds come out as blobs, kidneys and bays instead of plain ovals
+    if(genV2){ const nl=1+Math.floor(r()*3); for(let j=0;j<nl;j++){ const a=r()*Math.PI*2, k=0.55+r()*0.35, lx=Math.cos(a)*q.rx*k, ly=Math.sin(a)*q.ry*k, cr=Math.cos(q.rot), sr=Math.sin(q.rot);
+      const L={x:q.x+lx*cr-ly*sr, y:q.y+lx*sr+ly*cr, rx:q.rx*(0.4+r()*0.3), ry:q.ry*(0.5+r()*0.35), rot:q.rot+(r()-0.5)*1.6, lobe:true};
+      if(dist2(L,tee)<L.rx+18 || dist2(L,bk)<L.rx+12) continue; ponds.push(L); } }
+    break; } }
   const clear=(p,R)=> trees.every(t=>dist2(t,p) > (t.R+R)*0.6) && !ponds.some(q=>inEllipse(q,p,R*0.5+1));
   const mk=(p,k)=>{ const t = k==='oak' ? {k, R:2.4+r()*2.2, lo:2.0+r()*1.4, hi:7+r()*4}
     : k==='pine' ? {k, R:1.5+r()*1.1, lo:0.7+r()*1.3, hi:9+r()*6} : {k:'bush', R:0.9+r()*1.0, lo:0, hi:1.1+r()*0.5};
@@ -1595,9 +1601,9 @@ function tdDraw(dt){
   else tdDrawGround(hd,v,path);
   tdBg.last=bgKey;
   // ponds
-  hd.ponds.forEach(q=>{ ctx.save(); ctx.translate(sx(q.x),sy(q.y)); ctx.rotate(q.rot);
-    ctx.fillStyle='#4b7788'; ctx.beginPath(); ctx.ellipse(0,0,q.rx*p+3,q.ry*p+3,0,0,7); ctx.fill();
-    ctx.fillStyle='#5f8fa0'; ctx.beginPath(); ctx.ellipse(0,0,q.rx*p,q.ry*p,0,0,7); ctx.fill();
+  // edges first, then water, so overlapping lobes read as one pond
+  [['#4b7788',3],['#5f8fa0',0]].forEach(([col,pad])=>{ ctx.fillStyle=col; hd.ponds.forEach(q=>{ ctx.beginPath(); ctx.ellipse(sx(q.x),sy(q.y),q.rx*p+pad,q.ry*p+pad,q.rot,0,7); ctx.fill(); }); });
+  hd.ponds.forEach(q=>{ if(q.lobe) return; ctx.save(); ctx.translate(sx(q.x),sy(q.y)); ctx.rotate(q.rot);
     ctx.strokeStyle='rgba(255,255,255,.45)'; ctx.lineWidth=1.5; for(let i=0;i<3;i++){ const xx=(i-1)*q.rx*p*0.45+Math.sin(T*1.3+i)*4, yy=(i%2?0.3:-0.2)*q.ry*p; ctx.beginPath(); ctx.moveTo(xx-6,yy); ctx.lineTo(xx+6,yy); ctx.stroke(); }
     if(q.duck){ const a=T*0.25, dx=Math.cos(a)*q.rx*p*0.5, dy=Math.sin(a)*q.ry*p*0.5; ctx.fillStyle='#f4ead0'; ctx.beginPath(); ctx.ellipse(dx,dy,5,3.5,a+Math.PI/2,0,7); ctx.fill(); ctx.fillStyle='#3a6a30'; ctx.beginPath(); ctx.arc(dx+Math.cos(a+Math.PI/2)*4,dy+Math.sin(a+Math.PI/2)*4,2.3,0,7); ctx.fill(); }
     ctx.restore(); });
@@ -1650,7 +1656,7 @@ function tdDrawGround(hd,v,path){ const p=v.ppm, sx=v.sx, sy=v.sy;
   hd.tufts.forEach(t=>{ const x=sx(t.x), y=sy(t.y); if(x<-5||x>W+5||y<-5||y>H+5) return; ctx.moveTo(x-2,y+2); ctx.lineTo(x-3,y-3); ctx.moveTo(x,y+2); ctx.lineTo(x+1,y-4); ctx.moveTo(x+2,y+2); ctx.lineTo(x+4,y-2); }); ctx.stroke();
   // OB signs
   ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillStyle='rgba(239,230,204,.8)';
-  [0.25,0.75].forEach(f=>{ const c=pointAt(hd.li,hd.len*f); [-1,1].forEach(sd=>{ const q={x:c.x-c.uy*sd*(hd.OB+3), y:c.y+c.ux*sd*(hd.OB+3)}; ctx.fillText(hd.tight?'OB · PARKING LOT':'OB',sx(q.x),sy(q.y)+4); }); });
+  [0.25,0.75].forEach(f=>{ const c=pointAt(hd.li,hd.len*f); [-1,1].forEach(sd=>{ const q={x:c.x-c.uy*sd*(hd.OB+3), y:c.y+c.ux*sd*(hd.OB+3)}; ctx.fillText('OB',sx(q.x),sy(q.y)+4); }); });
   // hills: lighter on top, darker in hollows
   // shading is painted once per hole into a small world-space layer (big gradients every frame were laggy)
   if(!hd.hillLayer) hd.hillLayer=tdHillLayer(hd);
