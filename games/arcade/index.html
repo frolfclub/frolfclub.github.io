@@ -718,7 +718,6 @@ function charPortrait(k){ const c=document.createElement('canvas'), d=2; c.width
   const keep=ctx; ctx=g; drawGuy(k, 19, 59, 0.42, 1); ctx=keep; return c; }
 function showMenu(){
   gen++; state='idle'; pausedFrom=null; night=false; scene='td'; updateHud();
-  const bR=LS.get('frolf_arc_best_random','—'), bD=LS.get('frolf_arc_daily_'+todayKey(),'—');
   $('card').innerHTML = `<h1>Frolf Club Super Arcade<small>Full 9 · Est. 1983 · Carry in, carry out</small></h1>
     <p>Drive it, lay up, then putt it out. Pick a disc, aim, hit <b>THROW</b>, tap once for power and again on the line for accuracy.</p>
     <p class="best">Inside 20 m (circle 2) you switch to putting: drag back and let go.</p>
@@ -727,8 +726,8 @@ function showMenu(){
     <button class="glowbtn" id="boardT" style="width:100%;text-align:center;margin:0 0 6px"><b>🏆 Today's leaderboard</b></button>
     <div class="chars" id="chars">${Object.keys(CHARS).map(k=>`<button class="disc${k===charKey?' on':''}" data-ch="${k}"><i></i><span><b>${CHARS[k].name}</b><small>${CHARS[k].stat}</small><small>+ ${CHARS[k].plus}</small><small>− ${CHARS[k].minus}</small></span></button>`).join('')}</div>
     <div class="modes">
-      <button class="big" id="mR">Random 9<small>new course every time · best ${bR}</small></button>
-      <button class="big alt" id="mD">Today's Course<small>same course for everyone today · best ${bD}${curStreak()?' · 🔥'+curStreak():''}</small></button>
+      <button class="big" id="mR">Random 9<small>new course every time</small></button>
+      <button class="big alt" id="mD">Today's Course<small>same course for everyone today${curStreak()?' · 🔥'+curStreak():''}</small></button>
     </div>
     <p class="rot">📱 Turn your phone sideways. Fairways are wide, phones are not.</p>`;
   showOverlay();
