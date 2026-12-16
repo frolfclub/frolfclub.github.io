@@ -1394,7 +1394,7 @@ function tdEvent(ev){
 }
 function tdResolve(){
   const r=fl.res, par=tdHole.par;
-  if(r.outcome==='in'){ state='in'; tdConfetti(); scores.push(strokes); rsHole(dist2(prevLie2,tdHole.bk), false); if(strokes===1) addStyle(500);
+  if(r.outcome==='in'){ state='in'; tdConfetti(); gooseBye(); scores.push(strokes); rsHole(dist2(prevLie2,tdHole.bk), false); if(strokes===1) addStyle(500);
     const big=strokes===1 || strokes-par<=-2; if(big) bigCelebrate(strokes,par);
     quip(`${strokes===1?'ACE! ':'CHAINS from '+Math.round(dist2(prevLie2,tdHole.bk))+' m! '}${scoreName(strokes,par)}.`,2600); updateHud(); later(nextHole,big?(strokes===1?4400:3600):2400); return; }
   if(r.outcome==='water') ach('splash'); if(r.outcome==='ob') ach('ob'); if(r.outcome==='spec') ach('fore');
@@ -1406,8 +1406,8 @@ function tdResolve(){
   if(r.outcome==='ob'){ buzz(); strokes++; quip(pick(["OB. +1, play it from where it went out.","Out of bounds. The parking lot thanks you. +1.","Past the rope. +1."])); quipped=true;
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
   if(r.rolled && !quipped){ quip(pick(["And it's rolling... downhill. Of course.","Gravity has opinions about that one.","Rolled "+Math.round(r.rolled)+" m. The hill giveth and the hill taketh."]),1500); quipped=true; }
-  // Dude only (John): a big drive sometimes gets a dig at John's buddy Ryan
-  const flew=dist2(prevLie2,r.end); if(charKey==='dude' && flew>=60 && Math.random()<0.4){ const ft=Math.round(flew*3.281/5)*5;
+  // Dude only (John): about 1 in 10 big drives gets a dig at John's buddy Ryan
+  const flew=dist2(prevLie2,r.end); if(charKey==='dude' && flew>=60 && Math.random()<0.1){ const ft=Math.round(flew*3.281/5)*5;
     later(()=>{ playerLine={text:pick([`${ft} ft! Hope Ryan packed a distance driver.`, `${ft} ft. Ryan's still on the tee.`, `${ft} ft! Ryan's gonna need a bigger arm.`]), until:T+3.2}; },700); }
   later(()=>{ lie={x:r.end.x,y:r.end.y}; tdAfterLie(); },500);
 }
@@ -1417,7 +1417,7 @@ function tdAfterLie(){
   const cap=tdHole.par+6;
   if(strokes>=cap){ ach('mercy'); state='wait'; quip(`Mercy rule. We'll call it a ${cap}.`); scores.push(cap); updateHud(); later(nextHole,1400); return; }
   const d=tdDistPin(lie);
-  if(d<=C2 && !stayTD){ state='wait'; updateHud(); if(performance.now()>quipLock-800) quip(d<=C1?"Parked! Putter time.":"Circle 2. Putter time.",1300); later(enterPutt,1000); return; }
+  if(d<=C2 && !stayTD){ state='wait'; updateHud(); const gb=gooseBye(); if(performance.now()>quipLock-800 && !gb) quip(d<=C1?"Parked! Putter time.":"Circle 2. Putter time.",1300); later(enterPutt,gb?2800:1000); return; }
   bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; ang=0; state='aim'; tdRenderBag(); updateHud();
 }
 
@@ -1664,8 +1664,12 @@ function tdDrawPlayer(v){
   ctx.restore();
 }
 function gooseHonk(){ const a=A(); if(!a) return; const t=a.currentTime; [0,0.22].forEach(o=>{ const os=a.createOscillator(), g=a.createGain(); os.type='sawtooth'; os.frequency.setValueAtTime(420,t+o); os.frequency.exponentialRampToValueAtTime(300,t+o+0.16); env(g,t+o,0.05,0.01,0.17); os.connect(g).connect(OUT); os.start(t+o); os.stop(t+o+0.2); }); }
+// Goose made it through hole 8 without a call: he's relieved and waddles off (John)
+function gooseBye(){ if(!(tdHole && tdHole.goose && !gooseUsed)) return false; gooseUsed=true;
+  gooseTalk={until:T+3.2, text:"Glad I didn't have to be that guy.", leave:T+1.4}; gooseHonk(); const hd=tdHole; later(()=>{ hd.goose=false; },5200); return true; }
 function tdDrawGoose(v,g){
-  const wx=g.x+Math.sin(T*0.4+g.ph)*0.3, wy=g.y+Math.cos(T*0.3+g.ph)*0.2, x=v.sx(wx), y=v.sy(wy), s=Math.max(2,v.ppm/5), a=Math.cos(T*0.4+g.ph)>0?0.2:Math.PI-0.2;
+  const off = gooseTalk && gooseTalk.leave && T>gooseTalk.leave ? (T-gooseTalk.leave)*3.5 : 0;
+  const wx=g.x+Math.sin(T*0.4+g.ph)*0.3-off*0.4, wy=g.y+Math.cos(T*0.3+g.ph)*0.2+off, x=v.sx(wx), y=v.sy(wy), s=Math.max(2,v.ppm/5), a=off?1.8:Math.cos(T*0.4+g.ph)>0?0.2:Math.PI-0.2;
   if(x<-40||x>W+40||y<-40||y>H+40) return;
   ctx.save(); ctx.translate(x,y); ctx.rotate(a);
   ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(1.5*s,2*s,5*s,3.2*s,0,0,7); ctx.fill();
@@ -1677,7 +1681,7 @@ function tdDrawGoose(v,g){
   ctx.restore();
   ctx.font='11px "Permanent Marker",cursive'; ctx.textAlign='center'; const tw=ctx.measureText('Goose').width+8, ty=y+5*s+4;
   ctx.fillStyle='rgba(239,230,204,.9)'; ctx.fillRect(x-tw/2,ty,tw,14); ctx.fillStyle='#1d1d1d'; ctx.fillText('Goose',x,ty+11);
-  if(gooseTalk && T<gooseTalk.until) bubble(x, y-6*s-30, "I don't want to be that guy.");
+  if(gooseTalk && T<gooseTalk.until) bubble(x, y-6*s-30, gooseTalk.text||"I don't want to be that guy.");
 }
 function tdDrawSpec(v,sp){
   const c=specPos(sp,T), x=v.sx(c.x), y=v.sy(c.y), s=Math.max(2.2,v.ppm/4), L=SPEC_LEN, ux=(sp.P1.x-sp.P0.x)/L, uy=(sp.P1.y-sp.P0.y)/L;
