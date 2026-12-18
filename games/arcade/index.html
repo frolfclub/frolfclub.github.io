@@ -651,14 +651,20 @@ const LB_URL='https://ffxgtlzbvkjsrzmbigzi.supabase.co/rest/v1/arcade_daily', LB
 const lbHead = { apikey:LB_KEY, 'Content-Type':'application/json' };
 const esc = t => String(t).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function lbFetch(day){ const r=await fetch(`${LB_URL}?day=eq.${day}&select=name,total,par,rating,who&order=total.asc,created_at.asc&limit=25`,{headers:lbHead}); if(!r.ok) throw new Error(r.status); return r.json(); }
-async function lbPost(row){ const r=await fetch(LB_URL,{method:'POST', headers:{...lbHead, Prefer:'return=minimal'}, body:JSON.stringify(row)}); if(r.status===409) return 'taken'; if(!r.ok) throw new Error(r.status); return 'ok'; }
+// posts through arcade_post(): keeps each name's best score of the day; only the device that first posted a name can improve it
+function lbTok(){ let t=LS.get('frolf_arc_tok',''); if(t.length<16){ t=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''); LS.set('frolf_arc_tok',t); } return t; }
+async function lbPost(row){ const r=await fetch(LB_URL.replace('/arcade_daily','/rpc/arcade_post'),{method:'POST', headers:lbHead,
+    body:JSON.stringify({p_day:row.day,p_name:row.name,p_holes:row.holes,p_par:row.par,p_rating:row.rating,p_who:row.who,p_tok:lbTok()})});
+  if(r.status===404){ const o=await fetch(LB_URL,{method:'POST', headers:{...lbHead, Prefer:'return=minimal'}, body:JSON.stringify(row)}); if(o.status===409) return 'taken'; if(!o.ok) throw new Error(o.status); return 'ok'; } // before the database update
+  if(!r.ok) throw new Error(r.status); return r.json(); }
 function lbTable(rows, me){ if(!rows.length) return '<p class="best">Nobody on the board yet today. Be the first.</p>';
   const relS=r=>r===0?'E':(r>0?'+'+r:r);
   return `<table class="lb"><tr><th>#</th><th>Name</th><th>Played as</th><th>Score</th><th>Rating</th></tr>${rows.map((r,i)=>`<tr class="${me && r.name.toLowerCase()===me.toLowerCase()?'me':''}"><td>${i+1}</td><td>${esc(r.name)}</td><td>${(CHARS[r.who]||{name:'?'}).name}</td><td>${r.total} (${relS(r.total-r.par)})</td><td>${r.rating??''}</td></tr>`).join('')}</table>`; }
 // the board box on the end card (posting) or on its own screen (menu)
 function lbMount(el, post){ const day=todayKey(), me=LS.get('frolf_arc_name','');
-  const posted = LS.get('frolf_arc_posted_'+day);
-  el.innerHTML = `<h2>Today's leaderboard</h2>${post && !posted ? `<div class="lbpost"><input id="lbName" maxlength="16" placeholder="Your name" value="${esc(me)}"><button id="lbGo">Post score</button></div>` : ''}<p class="lbmsg" id="lbMsg">Loading the board...</p><div id="lbRows"></div>`;
+  const posted = LS.get('frolf_arc_posted_'+day), best=+LS.get('frolf_arc_postbest_'+day,'0');
+  const canPost = post && !post.sent && (!posted || !best || post.total<best);
+  el.innerHTML = `<h2>Today's leaderboard</h2>${canPost ? `<div class="lbpost">${posted ? `<input id="lbName" type="hidden" value="${esc(posted)}"><button id="lbGo">Post new best as ${esc(posted)}</button>` : `<input id="lbName" maxlength="16" placeholder="Your name" value="${esc(me)}"><button id="lbGo">Post score</button>`}</div>` : ''}<p class="lbmsg" id="lbMsg">Loading the board...</p><div id="lbRows"></div>`;
   const load = () => lbFetch(day).then(rows=>{ el.querySelector('#lbMsg').textContent = posted||LS.get('frolf_arc_posted_'+day) ? 'You\'re on the board as '+LS.get('frolf_arc_posted_'+day)+'.' : ''; el.querySelector('#lbRows').innerHTML=lbTable(rows, LS.get('frolf_arc_posted_'+day)||me); })
     .catch(()=>{ el.querySelector('#lbMsg').textContent="Couldn't reach the leaderboard. Try again later."; });
   load();
@@ -666,8 +672,12 @@ function lbMount(el, post){ const day=todayKey(), me=LS.get('frolf_arc_name','')
     const name=el.querySelector('#lbName').value.trim().replace(/\s+/g,' ').slice(0,16); if(!name){ el.querySelector('#lbMsg').textContent='Put a name in first.'; return; }
     if(!nameOK(name)){ el.querySelector('#lbMsg').textContent='Pick a different name.'; return; }
     go.disabled=true; LS.set('frolf_arc_name',name);
-    try{ const res=await lbPost({...post, name}); if(res==='taken'){ el.querySelector('#lbMsg').textContent='That name already posted today. Try another.'; go.disabled=false; return; }
-      LS.set('frolf_arc_posted_'+day, name); el.querySelector('.lbpost').remove(); load(); }
+    try{ const res=await lbPost({...post, name});
+      if(res==='taken'){ el.querySelector('#lbMsg').textContent='That name is already on the board from another device. Try another.'; go.disabled=false; return; }
+      if(res==='bad'){ el.querySelector('#lbMsg').textContent='Pick a different name.'; go.disabled=false; return; }
+      post.sent=true; LS.set('frolf_arc_posted_'+day, name); el.querySelector('.lbpost').remove();
+      if(res==='kept'){ el.querySelector('#lbMsg').textContent='Your earlier score today is still better, so it stays.'; lbFetch(day).then(rows=>{ el.querySelector('#lbRows').innerHTML=lbTable(rows,name); }).catch(()=>{}); return; }
+      LS.set('frolf_arc_postbest_'+day, String(post.total)); load(); }
     catch(e){ el.querySelector('#lbMsg').textContent="Couldn't post. The board may be down, try again."; go.disabled=false; } };
 }
 function showBoard(back){ $('card').innerHTML=`<h1>Today's Course<small>${todayKey()} · same course for everyone</small></h1><div id="lbBox"></div><div class="row"><button class="big alt" id="lbBack">Back</button></div>`;
