@@ -641,6 +641,11 @@ function showStats(back){
     <div class="row"><button class="big alt" id="stBack">Back</button></div>`;
   showOverlay(); $('overlay').scrollTop=0; $('stBack').onclick = back;
 }
+const BAD_NAMES='nazi hitler siegheil thirdreich aryan swastika whitepower whitepride gasthe holocaust fuhrer niger niga nigr kike chink wetback beaner raghead towelhead fagot fag dyke trany retard paki cunt cocksuck pusy penis vagina dildo porn rapist raping pedophile molest incest jiz blowjob handjob cumshot cumslut creampie gangbang whore slut tits'.split(' ');
+// name filter (John): mild stuff like "butthole" is fine; slurs, hate terms and very explicit words are not. Same rule runs in the database.
+function nameOK(n){ const raw=n.toLowerCase(); if(/1488|14\s*words|88\s*$|k\W*k\W*k/.test(raw.replace(/[^a-z0-9 ]/g,''))) return false;
+  const t=raw.replace(/[0@4]/g,c=>({'0':'o','@':'a','4':'a'}[c])).replace(/[1!|]/g,'i').replace(/3/g,'e').replace(/[5$]/g,'s').replace(/7/g,'t').replace(/[^a-z]/g,'').replace(/(.)\1+/g,'$1');
+  return !BAD_NAMES.some(w=>t.includes(w)); }
 // ================= online leaderboard: Today's Course only (Supabase; the database rejects impossible cards, one entry per name per day) =================
 const LB_URL='https://ffxgtlzbvkjsrzmbigzi.supabase.co/rest/v1/arcade_daily', LB_KEY='sb_publishable__9Wi97OQCiBHWgJE-CIfjA_P4qQf4R1';
 const lbHead = { apikey:LB_KEY, 'Content-Type':'application/json' };
@@ -659,6 +664,7 @@ function lbMount(el, post){ const day=todayKey(), me=LS.get('frolf_arc_name','')
   load();
   const go=el.querySelector('#lbGo'); if(go) go.onclick = async () => {
     const name=el.querySelector('#lbName').value.trim().replace(/\s+/g,' ').slice(0,16); if(!name){ el.querySelector('#lbMsg').textContent='Put a name in first.'; return; }
+    if(!nameOK(name)){ el.querySelector('#lbMsg').textContent='Pick a different name.'; return; }
     go.disabled=true; LS.set('frolf_arc_name',name);
     try{ const res=await lbPost({...post, name}); if(res==='taken'){ el.querySelector('#lbMsg').textContent='That name already posted today. Try another.'; go.disabled=false; return; }
       LS.set('frolf_arc_posted_'+day, name); el.querySelector('.lbpost').remove(); load(); }
