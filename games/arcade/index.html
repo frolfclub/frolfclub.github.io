@@ -94,6 +94,7 @@
   .chars canvas { flex:none; width:42px; height:60px; } .chars span { display:block; } .chars small { display:block; font-size:10.5px; color:#5b4a30; line-height:1.25; }
   #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:auto; top:44px; right:auto; left:6px; }  /* putting view: top-left in the sky, clear of the basket and the power meter */
   @media (max-width:640px) { #modeBtn.inputt { top:118px; } } #modeBtn.hide { display:none; }
+  .bagb.stolen { opacity:.45; filter:grayscale(1); cursor:not-allowed; }
   .card table td.u { background:#dfe9c8; } .card table td.o { background:#f1d3c2; } .card table td.uu { background:#9fc475; } .card table td.oo { background:#de9878; }
   #toast { position:fixed; left:50%; top:52px; z-index:30; transform:translate(-50%,-30px) rotate(-1.5deg); opacity:0; visibility:hidden; transition:transform .35s, opacity .35s, visibility 0s .35s; background:var(--grain), #f3ead2; border:2px solid var(--ink); box-shadow:3px 4px 0 rgba(0,0,0,.35); padding:6px 14px 7px; text-align:center; pointer-events:none; max-width:86vw; }
   #toast.on { transform:translate(-50%,0) rotate(-1.5deg); opacity:1; visibility:visible; transition:transform .35s, opacity .35s; }
@@ -409,7 +410,7 @@ const gnd = x => groundAt(terr,x);
 function newGame(m){
   gen++; mode=m; squirrel=null; particles=[]; night=false;
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
-  genV2 = m!=='daily' || todayKey()>='2026-12-17'; course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; setupHole();
+  genV2 = m!=='daily' || todayKey()>='2026-12-17'; course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; woods=null; woodsUsed=false; stolen=null; setupHole();
 }
 function setupHole(){ tdSetupHole(); setZoom(1); RS.treeHole=0; hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
   // last hole's result: style for birdies and better; Pablo sulks after a bogey
@@ -590,6 +591,7 @@ const ACH = [
   ['splash','Wet Sock','Find the water'], ['ob','Past the Rope','Go OB'], ['fore','FORE!','Hit a spectator'], ['spit','Spit Take','Get spit out of the chains'],
   ['squirrel',"Squirrel'd",'Get your disc moved by a squirrel'], ['goose','Goose Victim','Get a foot fault from Goose'], ['locwin','Stepped Back','Win the argument for Locrashtro'],
   ['loclose','Made a Scene','Lose the argument with Locrashtro'], ['punch','Turf Puncher','Make Hawk punch the ground'], ['mull','Do-Over',"Use Champ's mulligan"],
+  ['mugged','Good Samaritan','Help the woods guys find their disc'], ['karma','Bad Karma','Walk away from the woods guys'],
   ['mercy','Mercy Rule','Get picked up by the mercy rule'], ['legends','Full Roster','Finish a round with every character'], ['streak3','Daily Grinder',"Play Today's Course 3 days in a row"],
 ];
 const jget = (k,d) => { try{ const v=JSON.parse(LS.get(k,'null')); return v==null?d:v; }catch(e){ return d; } };
@@ -739,7 +741,7 @@ const LOOKS = {
 let charKey = LS.get('frolf_arc_char','dude'); if(!CHARS[charKey]) charKey='dude';
 const CH = () => CHARS[charKey];
 const charDist = () => CH().dist*(shot==='fh'?CH().fh:1);
-let locUsed=false, gooseUsed=false, hawkMisses=0, punchT=0, sulking=false, hawkShaky=false, mulUsed=false, mulSnap=null, ironUsed=false, footFault=false, gooseTalk=null, fight=null;
+let locUsed=false, gooseUsed=false, hawkMisses=0, punchT=0, sulking=false, hawkShaky=false, mulUsed=false, mulSnap=null, ironUsed=false, footFault=false, gooseTalk=null, fight=null, woods=null, woodsUsed=false, stolen=null;
 function addStyle(n){ style += n*(charKey==='pablo'?2:1); }
 function charPortrait(k){ const c=document.createElement('canvas'), d=2; c.width=42*d; c.height=60*d; const g=c.getContext('2d'); g.setTransform(d,0,0,d,0,0);
   const keep=ctx; ctx=g; drawGuy(k, 19, 59, 0.42, 1); ctx=keep; return c; }
@@ -1312,7 +1314,8 @@ function tdSetupHole(){
   fl=null; meter=null; particles=[]; tdSplashFx=null; granny=null; squirrel=null; obs=[]; coins=[]; terr={hills:[],bz:0};
   bagKey=tdAutoDisc(); aim=tdDefaultAim(); shotH='normal'; ang=0; tdRenderBag(); playerLine=null;
 }
-function tdAutoDisc(){ const d=tdDistPin(lie)/(tdInRough(lie)?0.88:1); return d>98?'driver': d>66?'mid':'putter'; }
+function tdAutoDisc(){ const d=tdDistPin(lie)/(tdInRough(lie)?0.88:1); const k=d>98?'driver': d>66?'mid':'putter';
+  return k!==stolen ? k : k==='driver' ? 'mid' : d>82 ? 'driver' : 'putter'; }
 function tdDefaultAim(){
   const hd=tdHole, n=nearest(hd.li,lie), bs=hd.li.segs[0].l, bk=hd.bk;
   if(n.s < bs-12){ // is the bend far off the straight line to the basket? then aim just past the bend
@@ -1442,6 +1445,7 @@ function tdThrow(p,e){
 function tdStep(dt){
   if(state==='meter') return tdMeterStep(dt);
   if(state==='fight') return fightStep(dt);
+  if(state==='woods') return woodsStep(dt);
   if(state!=='fly' || !fl) return;
   fl.t+=dt; const r=fl.res, pts=r.pts;
   while(fl.ei<r.ev.length && r.ev[fl.ei].t<=fl.t) tdEvent(r.ev[fl.ei++]);
@@ -1480,6 +1484,10 @@ function tdResolve(){
     const wet=tdHole.ponds.some(q=>inEllipse(q,r.end,2)); state='wait'; buzz(); quip(wet?'Marshal: "That\'s in the water." Uh oh...':'Marshal: "That\'s out." Uh oh...',1200); quipped=true;
     later(()=>startFight({drop:{x:r.end.x,y:r.end.y}}, wet?'closewet':'close'),1100); return; }
   if(r.rolled && !quipped){ quip(pick(["And it's rolling... downhill. Of course.","Gravity has opinions about that one.","Rolled "+Math.round(r.rolled)+" m. The hill giveth and the hill taketh."]),1500); quipped=true; }
+  // the woods guys (John): a throw that ends deep in the trees off the fairway, holes 2-8, once per round, about 1 in 3 times
+  if(!woodsUsed && hole>=2 && hole<=8 && r.outcome==='lie' && dist2(prevLie2,r.end)>=25 && tdDistPin(r.end)>C2+5 && nearest(tdHole.li,r.end).d > tdHole.fw/2+4
+     && tdHole.trees.filter(t=>t.k!=='bush' && dist2(t,r.end)<9).length>=2 && Math.random()<0.35){
+    state='wait'; quipped=true; quip("Deep in the woods. Someone's out here...",1300); later(()=>startWoods({x:r.end.x,y:r.end.y}),1100); return; }
   // Dude only (John): about 1 in 10 big drives gets a dig at John's buddy Ryan
   const flew=dist2(prevLie2,r.end); if(charKey==='dude' && flew>=60 && Math.random()<0.1){ const ft=Math.round(flew*3.281/5)*5;
     later(()=>{ playerLine={text:pick([`${ft} ft! Hope Ryan packed a distance driver.`, `${ft} ft. Ryan's still on the tee.`, `${ft} ft! Ryan's gonna need a bigger arm.`]), until:T+3.2}; },700); }
@@ -1548,7 +1556,7 @@ function tdKey(e){
   if(e.key===' ' || e.key==='Enter'){ e.preventDefault(); if(!e.repeat) tdThrowBtn(); return; }
   if(state!=='aim') return;
   if(e.key==='ArrowLeft' || e.key==='ArrowRight'){ e.preventDefault(); const a=aimAngle()+(e.key==='ArrowLeft'?-1:1)*(e.shiftKey?6:1.5)*Math.PI/180, r=Math.max(10,dist2(aim,lie)); aim={x:lie.x+Math.cos(a)*r, y:lie.y+Math.sin(a)*r}; }
-  const i=['1','2','3'].indexOf(e.key); if(i>=0){ bagKey=BAG_KEYS[i]; tdRenderBag(); }
+  const i=['1','2','3'].indexOf(e.key); if(i>=0 && BAG_KEYS[i]!==stolen){ bagKey=BAG_KEYS[i]; tdRenderBag(); }
   if(e.key==='h' || e.key==='H') cycleH();
   if(e.key==='ArrowUp' || e.key==='ArrowDown'){ e.preventDefault(); stepH(e.key==='ArrowUp'?1:-1); }
   if(e.key==='q' || e.key==='Q') setAng(ang-1);
@@ -1561,7 +1569,7 @@ const H_ORDER=['low','normal','high'];
 function stepH(d){ const i=Math.max(0,Math.min(2,H_ORDER.indexOf(shotH)+d)); if(H_ORDER[i]===shotH) return; shotH=H_ORDER[i]; tdRenderBag(); quip(shotH==='low'?'Low punch. Stays under the branches.':shotH==='high'?'High shot. Over the small stuff.':'Normal height.',1000); }
 function cycleH(){ shotH = shotH==='normal'?'low':shotH==='low'?'high':'normal'; tdRenderBag(); quip(shotH==='low'?'Low punch. Stays under the branches.':shotH==='high'?'High shot. Over the small stuff.':'Normal height.',1000); }
 function tdRenderBag(){
-  $('bagBtns').innerHTML = BAG_KEYS.map(k=>{ const b=BAG[k]; return `<button class="bagb${k===bagKey?' on':''}" data-k="${k}" title="${b.name}"><b><i style="background:${b.color}"></i>${b.short}</b><small>${b.fn.join(' | ')} · ${b.max} m</small></button>`; }).join('')
+  $('bagBtns').innerHTML = BAG_KEYS.map(k=>{ const b=BAG[k]; return k===stolen ? `<button class="bagb stolen" data-k="${k}" disabled title="Stolen in the woods"><b><s>${b.short}</s></b><small>STOLEN</small></button>` : `<button class="bagb${k===bagKey?' on':''}" data-k="${k}" title="${b.name}"><b><i style="background:${b.color}"></i>${b.short}</b><small>${b.fn.join(' | ')} · ${b.max} m</small></button>`; }).join('')
     + `<button class="bagb shot${shot==='fh'?' fh':''}" id="shotT" title="Backhand or forehand (F)"><b>${shot==='fh'?'Forehand':'Backhand'}</b><small>${shot==='fh'?'fades right':'fades left'} · tap to switch</small></button>`;
   $('bagBtns').insertAdjacentHTML('beforeend', `<div class="bagb angb${shotH!=='normal'?' fh':''}" title="Shot height (↑ / ↓ or H)"><button id="htD" aria-label="Lower">▼</button><span><b>${SHOT_H[shotH].label}</b><small>${SHOT_H[shotH].note}</small></span><button id="htU" aria-label="Higher">▲</button></div>`);
   $('bagBtns').insertAdjacentHTML('beforeend', `<div class="bagb angb${ang?' fh':''}" title="Release angle (Q / E)"><button id="angL" aria-label="More hyzer">‹</button><span><b>${ANG_NAMES[ang]}</b><small>${ang<0?'curves '+(shot==='fh'?'right':'left'):ang>0?'curves '+(shot==='fh'?'left':'right'):'release angle'}</small></span><button id="angR" aria-label="More anhyzer">›</button></div>`);
@@ -1570,7 +1578,7 @@ function tdRenderBag(){
   $('htD').onclick=e=>{ e.stopPropagation(); if(state==='aim') stepH(-1); };
   $('htU').onclick=e=>{ e.stopPropagation(); if(state==='aim') stepH(1); };
   $('shotT').onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; shot=shot==='fh'?'bh':'fh'; tdRenderBag(); quip(shot==='fh'?'Forehand. Fades right.':'Backhand. Fades left.',1000); };
-  document.querySelectorAll('.bagb[data-k]').forEach(x=>{ x.onclick=e=>{ e.stopPropagation(); if(state!=='aim') return; bagKey=x.dataset.k; tdRenderBag(); x.blur(); }; });
+  document.querySelectorAll('.bagb[data-k]').forEach(x=>{ x.onclick=e=>{ e.stopPropagation(); if(state!=='aim' || x.dataset.k===stolen) return; bagKey=x.dataset.k; tdRenderBag(); x.blur(); }; });
   // two rows: shot controls on top, discs below
   const bb=$('bagBtns'), r1=document.createElement('div'), r2=document.createElement('div'); r1.className='brow'; r2.className='brow';
   [...bb.children].forEach(c=>(c.dataset.k?r2:r1).appendChild(c)); bb.append(r1,r2);
@@ -1841,6 +1849,76 @@ function drawFight(dt){ const f=fight; if(!f) return;
   ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5; ctx.strokeRect(cx-bw/2,by,bw,18);
   ctx.font='14px "Special Elite",monospace'; ctx.fillStyle='#fffaf0'; if(!f.done) ctx.fillText((isTouch?'Tap fast':'Mash Space (or click) fast')+' to back up Locrashtro!', cx, by+40);
   ctx.restore(); }
+// ================= the woods guys (John): help them find their blue Deestroyer and they mug you for a disc; walk away = +1 bad karma =================
+function startWoods(drop){ state='woods'; woodsUsed=true; playerLine=null; woods={t:0, ph:'ask', drop, took:null, btns:[]}; updateHud(); }
+function woodsPick(help){ const w=woods; if(!w || w.ph!=='ask' || w.t<0.6) return; tick(700);
+  if(help){ w.ph='look'; w.t=0; w.took=pick(['driver','mid']); }
+  else { w.ph='walk'; w.t=0; strokes++; ach('karma'); oof(0.9); quip("Bad karma. +1.",2200); updateHud(); } }
+function woodsStep(dt){ const w=woods; if(!w) return; w.t+=dt;
+  if(w.ph==='look' && w.t>3.2){ w.ph='beat'; w.t=0; oof(1); }
+  else if(w.ph==='beat' && w.t>2.0){ w.ph='done'; w.t=0; stolen=w.took; ach('mugged'); flashT=0.4;
+    quip(`They took ${BAG[w.took].name}, your ${BAG[w.took].short.toLowerCase()}. Play the rest of the round without it.`,3200); }
+  else if((w.ph==='done' && w.t>2.8) || (w.ph==='walk' && w.t>2.0)){ const d=w.drop; woods=null; lie={...d}; tdAfterLie(); } }
+function woodsGuy(x,y,s,o){ ctx.save(); ctx.translate(x,y); ctx.scale(o.flip?-s:s,s); ctx.lineCap='round';
+  const bob=Math.sin(T*3+(o.ph||0))*1.5;
+  ctx.strokeStyle=o.skin; ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(-3,-48); ctx.lineTo(-7,0); ctx.moveTo(3,-48); ctx.lineTo(7,0); ctx.stroke();
+  ctx.fillStyle=o.pants; ctx.fillRect(-12,-58,24,14);
+  ctx.fillStyle=o.shirt; ctx.fillRect(-12,-98+bob,24,44-bob);
+  ctx.strokeStyle=o.shirt; ctx.lineWidth=7;
+  ctx.beginPath(); if(o.pole){ ctx.moveTo(8,-92+bob); ctx.lineTo(18,-112); } else if(o.point){ ctx.moveTo(8,-92+bob); ctx.lineTo(24,-118); } else { ctx.moveTo(8,-92+bob); ctx.lineTo(12,-62); } ctx.moveTo(-8,-92+bob); ctx.lineTo(-12,-62); ctx.stroke();
+  if(o.pole){ ctx.strokeStyle='#8a8f96'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(14,-100); ctx.lineTo(40,-215); ctx.stroke();       // disc retriever pole
+    ctx.strokeStyle='#c8c8c8'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.arc(41,-219,5,0,7); ctx.stroke(); }
+  ctx.fillStyle=o.skin; ctx.beginPath(); ctx.arc(0,-108+bob,11,0,7); ctx.fill();
+  ctx.fillStyle='#1d1d1d'; ctx.fillRect(4,-111+bob,2,2);
+  if(o.hat==='beanie'){ ctx.fillStyle=o.hatC; ctx.beginPath(); ctx.arc(0,-112+bob,11.5,Math.PI,0); ctx.fill(); ctx.fillRect(-12,-114+bob,24,5); }
+  else if(o.hat==='bucket'){ ctx.fillStyle=o.hatC; ctx.fillRect(-10,-124+bob,20,10); ctx.fillRect(-15,-116+bob,30,3); }
+  else if(o.hat==='back'){ ctx.fillStyle=o.hatC; ctx.beginPath(); ctx.arc(0,-112+bob,11.5,Math.PI,0); ctx.fill(); ctx.fillRect(-20,-114+bob,10,3); }
+  if(o.beard){ ctx.fillStyle='#4a3020'; ctx.beginPath(); ctx.moveTo(-6,-104+bob); ctx.quadraticCurveTo(2,-90+bob,11,-102+bob); ctx.lineTo(11,-106+bob); ctx.lineTo(-6,-106+bob); ctx.fill(); }
+  ctx.restore(); }
+const WOODS_GUYS=[{shirt:'#4a5a3a',pants:'#3a3a3a',skin:'#d9a57a',hat:'beanie',hatC:'#c8662a',pole:true,beard:true},
+  {shirt:'#7a2e3a',pants:'#5a5040',skin:'#b07a50',hat:'bucket',hatC:'#a8a080',ph:1.3},
+  {shirt:'#2e4a6e',pants:'#3a3a3a',skin:'#e0b48e',hat:'back',hatC:'#1d1d1d',flip:true,ph:2.1}];
+function drawWoods(dt){ const w=woods; if(!w) return;
+  ctx.save(); ctx.fillStyle='rgba(16,26,14,.72)'; ctx.fillRect(0,0,W,H);
+  const k=Math.min(1.05,H/560), cx=W/2, gy=H*0.62;
+  // the tree, with a blue disc stuck in it
+  ctx.fillStyle='#4a3424'; ctx.fillRect(cx-60*k-9*k, gy-210*k, 18*k, 210*k);
+  [[-60,-250,70],[-110,-215,52],[-10,-215,56],[-60,-195,60],[-95,-265,40],[-25,-268,42]].forEach(([dx,dy,r],i)=>{ ctx.fillStyle=i%2?'#2f4a26':'#3a5a2e'; ctx.beginPath(); ctx.arc(cx+dx*k,gy+dy*k,r*k,0,7); ctx.fill(); });
+  const spotted = w.ph!=='ask' && w.ph!=='walk', dx=cx-28*k, dy=gy-262*k;
+  ctx.fillStyle='#2f6fd0'; ctx.beginPath(); ctx.ellipse(dx,dy,9*k,3.5*k,-0.4,0,7); ctx.fill();
+  if(spotted && w.ph==='look'){ ctx.strokeStyle='#ffe36a'; ctx.lineWidth=2; for(let i=0;i<8;i++){ const a=i*Math.PI/4+T*2, r1=13*k, r2=(19+Math.sin(T*10)*3)*k; ctx.beginPath(); ctx.moveTo(dx+Math.cos(a)*r1,dy+Math.sin(a)*r1); ctx.lineTo(dx+Math.cos(a)*r2,dy+Math.sin(a)*r2); ctx.stroke(); } }
+  // the guys (and, when it goes bad, a cartoon dust-up)
+  const gx=[cx+30*k, cx+95*k, cx+165*k];
+  if(w.ph==='beat'){ const px=cx+100*k, py=gy-60*k;
+    for(let i=0;i<14;i++){ const a=i*2.4+T*9, r=(40+Math.sin(T*13+i)*14)*k; ctx.fillStyle=i%3?'#cfc6ae':'#a89f88'; ctx.beginPath(); ctx.arc(px+Math.cos(a)*r*1.3, py+Math.sin(a)*r*0.7, (24+i%4*6)*k, 0, 7); ctx.fill(); }
+    ctx.strokeStyle='#d9a57a'; ctx.lineWidth=6*k; for(let i=0;i<4;i++){ const a=T*14+i*1.7, r=70*k; ctx.beginPath(); ctx.moveTo(px+Math.cos(a)*r*0.5, py+Math.sin(a)*r*0.3); ctx.lineTo(px+Math.cos(a)*r, py+Math.sin(a)*r*0.6); ctx.stroke(); }
+    ctx.font=`${28*k}px "Permanent Marker",cursive`; ctx.fillStyle='#e8c547'; ctx.textAlign='center'; ['POW','BONK','OOF'].forEach((t,i)=>{ if(Math.sin(T*7+i*2)>0) ctx.fillText(t, px+(i-1)*90*k, py-70*k+i*24*k); });
+    ctx.font=`${22*k}px serif`; for(let i=0;i<5;i++){ const a=T*5+i*1.26; ctx.fillText('★', px+Math.cos(a)*60*k, py-30*k+Math.sin(a)*18*k); } }
+  else {
+    const leave = w.ph==='done' ? Math.min(1,w.t/1.6) : 0;
+    WOODS_GUYS.forEach((g,i)=>woodsGuy(gx[i]+leave*W*0.6, gy, 0.82*k, {...g, flip: leave>0 ? false : g.flip}));
+    if(w.ph==='done' && w.took){ ctx.fillStyle=BAG[w.took].color; ctx.beginPath(); ctx.ellipse(gx[1]+leave*W*0.6+14*k, gy-66*k, 8*k, 3*k, 0, 0, 7); ctx.fill(); } }
+  // headline + who's talking
+  ctx.textAlign='center'; ctx.font=`${Math.min(56,W/11)}px "Permanent Marker",cursive`; ctx.lineWidth=7; ctx.strokeStyle='#1d1d1d'; ctx.fillStyle='#e8c547';
+  const big = w.ph==='ask' ? 'LOST DISC' : w.ph==='look' ? 'THERE IT IS!' : w.ph==='beat' ? 'HEY!' : w.ph==='walk' ? 'BAD KARMA +1' : `NO MORE ${BAG[w.took].short.toUpperCase()}`;
+  ctx.strokeText(big,cx,H*0.14); ctx.fillText(big,cx,H*0.14);
+  const line = w.ph==='ask' ? (w.t<2.2 ? 'Yo. You seen a blue Deestroyer up in there?' : 'Been looking for like an hour, bro.')
+    : w.ph==='look' ? (w.t<1.4 ? 'Wait... top branch! Right there!' : w.t<2.4 ? 'Sick. Thanks, man.' : '...That\'s a nice bag, bro.')
+    : w.ph==='walk' ? 'Cool. Cool cool cool. Enjoy your round.' : w.ph==='done' ? 'Thanks for the help!' : '';
+  if(line){ const sx = w.ph==='look' && w.t<1.4 ? cx-150*k : gx[0]+10*k; bubble(sx, gy-170*k, line); }
+  if(w.ph==='look' && w.t<1.4) woodsGuy(cx-150*k, gy, 0.82*k, {shirt:'#efe6cc',pants:'#3a4a5a',skin:'#d9a57a',point:true,hat:'back',hatC:'#3a5a2e'});
+  // the choice
+  w.btns=[];
+  if(w.ph==='ask'){ const bw=Math.min(190,W*0.4), bh=46, by=H*0.8;
+    [['Help look','#3a5a2e',true],['Walk away','#8a3a12',false]].forEach(([t,c,h],i)=>{ const bx=cx+(i?10:-bw-10);
+      ctx.globalAlpha=w.t<0.6?0.5:1; ctx.fillStyle=c; ctx.fillRect(bx,by,bw,bh); ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=2; ctx.strokeRect(bx,by,bw,bh);
+      ctx.fillStyle='#fffaf0'; ctx.font='22px "Permanent Marker",cursive'; ctx.fillText(t, bx+bw/2, by+31); ctx.globalAlpha=1; w.btns.push({x:bx,y:by,w:bw,h:bh,help:h}); });
+    ctx.font='13px "Special Elite",monospace'; ctx.fillStyle='#fffaf0'; ctx.fillText(isTouch?'Help them or keep walking?':'Help them (H) or keep walking (W)?', cx, by+bh+22); }
+  ctx.restore(); }
+addEventListener('pointerdown', e=>{ if(state!=='woods') return; if(e.target.closest && e.target.closest('#menuBtn,#mute,.corner')) return; e.preventDefault(); e.stopPropagation();
+  const w=woods, r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top; if(!w) return;
+  const b=w.btns.find(b=>x>=b.x && x<=b.x+b.w && y>=b.y && y<=b.y+b.h); if(b) woodsPick(b.help); }, true);
+addEventListener('keydown', e=>{ if(state!=='woods') return; const k=e.key.toLowerCase(); if(k==='h'||k==='w'||e.key===' '||e.key==='Enter'){ e.preventDefault(); e.stopPropagation(); if(k==='h') woodsPick(true); else if(k==='w') woodsPick(false); } }, true);
 function drawMarshal(x,y,s,beaten){ ctx.save(); ctx.translate(x,y); ctx.scale(-s,s); ctx.lineCap='round'; if(beaten) ctx.rotate(-0.2);
   // the marshal: gray polo, gray cap, beard, standing his ground
   ctx.strokeStyle='#d0a27a'; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(-4,-48); ctx.lineTo(-8,0); ctx.moveTo(4,-48); ctx.lineTo(8,0); ctx.stroke();
@@ -1905,7 +1983,7 @@ function drawCeleb(dt){ if(!celeb) return; const c=celeb; c.t+=dt; if(c.t>c.dur)
 
 // ================= loop =================
 let last=performance.now();
-function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t; for(let i=0;i<4;i++) step(dt/4); sndFrame(scene==='td'?tdSndDisc():disc); if(scene==='td') tdDraw(dt); else draw(dt); if(fight) drawFight(dt); drawCeleb(dt); requestAnimationFrame(loop); }
+function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t; for(let i=0;i<4;i++) step(dt/4); sndFrame(scene==='td'?tdSndDisc():disc); if(scene==='td') tdDraw(dt); else draw(dt); if(fight) drawFight(dt); if(woods) drawWoods(dt); drawCeleb(dt); requestAnimationFrame(loop); }
 
 // ================= easter eggs =================
 const konami=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
@@ -1938,6 +2016,8 @@ window.__arc = { snd:{ ac, chains, spitSnd, clank, treeSnd, thud, releaseSnd, sp
   fightState:()=>fight&&fight.done?(fight.win?'WIN':'LOSE'):null,
   demoFight:()=>{ if(scene!=='td' || state!=='aim') return false; startFight({drop:{...lie}}, 'ob'); return true; },
   demoSquirrel:()=>{ if(scene!=='putt' || state!=='aim' || Math.abs(lieX)<3) return false; runSquirrel(); return true; },
+  demoWoods:()=>{ if(scene!=='td' || state!=='aim') return false; startWoods({...lie}); return true; },
+  stolen:()=>stolen,
   demoGoose:()=>{ if(scene!=='td' || state!=='aim') return false; tdHole.goose=true; gooseUsed=false; playerLine={text:"Goose is watching my feet. Clean releases only.", until:T+3.8}; return true; } };
 })();
 
