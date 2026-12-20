@@ -69,6 +69,7 @@
   .streak { display:inline-block; background:#1d1d1d; color:var(--mustard); padding:3px 10px; margin:4px 0; font-size:14px; transform:rotate(-1deg); }
   @media (max-height:480px) { .discs { grid-template-columns:repeat(3,1fr); } .disc small { display:none; } }
   /* arcade: bottom bar with the bag and the throw button (top-down view only) */
+  body.evt #bar, body.evt #zoomChip { visibility:hidden; }
   #bar { position:fixed; left:6px; right:6px; bottom:6px; display:flex; justify-content:space-between; align-items:flex-end; z-index:3; pointer-events:none; }
   #bar.hide { display:none; }
   @media (orientation:portrait) { #bar { flex-direction:column-reverse; align-items:stretch; gap:6px; } #throwBtn { align-self:stretch; padding:8px 12px 6px; } }  /* portrait: THROW full width above the bag, the meter above it */
@@ -1853,12 +1854,11 @@ function drawFight(dt){ const f=fight; if(!f) return;
 function startWoods(drop){ state='woods'; woodsUsed=true; playerLine=null; woods={t:0, ph:'ask', drop, took:null, btns:[]}; updateHud(); }
 function woodsPick(help){ const w=woods; if(!w || w.ph!=='ask' || w.t<0.6) return; tick(700);
   if(help){ w.ph='look'; w.t=0; w.took=pick(['driver','mid']); }
-  else { w.ph='walk'; w.t=0; strokes++; ach('karma'); oof(0.9); quip("Bad karma. +1.",2200); updateHud(); } }
+  else { w.ph='walk'; w.t=0; strokes++; oof(0.9); updateHud(); } }
 function woodsStep(dt){ const w=woods; if(!w) return; w.t+=dt;
   if(w.ph==='look' && w.t>3.2){ w.ph='beat'; w.t=0; oof(1); }
-  else if(w.ph==='beat' && w.t>2.0){ w.ph='done'; w.t=0; stolen=w.took; ach('mugged'); flashT=0.4;
-    quip(`They took ${BAG[w.took].name}, your ${BAG[w.took].short.toLowerCase()}. Play the rest of the round without it.`,3200); }
-  else if((w.ph==='done' && w.t>2.8) || (w.ph==='walk' && w.t>2.0)){ const d=w.drop; woods=null; lie={...d}; tdAfterLie(); } }
+  else if(w.ph==='beat' && w.t>2.0){ w.ph='done'; w.t=0; stolen=w.took; flashT=0.4; }
+  else if((w.ph==='done' && w.t>3.2) || (w.ph==='walk' && w.t>2.2)){ const d=w.drop, ph=w.ph; woods=null; lie={...d}; tdAfterLie(); ach(ph==='done'?'mugged':'karma'); } }  // badge after the scene so the toast doesn't cover it
 function woodsGuy(x,y,s,o){ ctx.save(); ctx.translate(x,y); ctx.scale(o.flip?-s:s,s); ctx.lineCap='round';
   const bob=Math.sin(T*3+(o.ph||0))*1.5;
   ctx.strokeStyle=o.skin; ctx.lineWidth=6; ctx.beginPath(); ctx.moveTo(-3,-48); ctx.lineTo(-7,0); ctx.moveTo(3,-48); ctx.lineTo(7,0); ctx.stroke();
@@ -1880,7 +1880,8 @@ const WOODS_GUYS=[{shirt:'#4a5a3a',pants:'#3a3a3a',skin:'#d9a57a',hat:'beanie',h
   {shirt:'#2e4a6e',pants:'#3a3a3a',skin:'#e0b48e',hat:'back',hatC:'#1d1d1d',flip:true,ph:2.1}];
 function drawWoods(dt){ const w=woods; if(!w) return;
   ctx.save(); ctx.fillStyle='rgba(16,26,14,.72)'; ctx.fillRect(0,0,W,H);
-  const k=Math.min(1.05,H/560), cx=W/2, gy=H*0.62;
+  const hs=Math.min(56,W/11,H/9), top=(W<=640?84:46)+40, bh=46, by=H-bh-(isTouch?30:40), headY=top+hs*0.5-(H<500?14:0);
+  const gy=(w.ph==='ask'?by:H-20)-14, k=Math.max(0.35,Math.min(1.05,(gy-headY-34)/330,W/620)), cx=W/2+10*k;
   // the tree, with a blue disc stuck in it
   ctx.fillStyle='#4a3424'; ctx.fillRect(cx-60*k-9*k, gy-210*k, 18*k, 210*k);
   [[-60,-250,70],[-110,-215,52],[-10,-215,56],[-60,-195,60],[-95,-265,40],[-25,-268,42]].forEach(([dx,dy,r],i)=>{ ctx.fillStyle=i%2?'#2f4a26':'#3a5a2e'; ctx.beginPath(); ctx.arc(cx+dx*k,gy+dy*k,r*k,0,7); ctx.fill(); });
@@ -1899,9 +1900,12 @@ function drawWoods(dt){ const w=woods; if(!w) return;
     WOODS_GUYS.forEach((g,i)=>woodsGuy(gx[i]+leave*W*0.6, gy, 0.82*k, {...g, flip: leave>0 ? false : g.flip}));
     if(w.ph==='done' && w.took){ ctx.fillStyle=BAG[w.took].color; ctx.beginPath(); ctx.ellipse(gx[1]+leave*W*0.6+14*k, gy-66*k, 8*k, 3*k, 0, 0, 7); ctx.fill(); } }
   // headline + who's talking
-  ctx.textAlign='center'; ctx.font=`${Math.min(56,W/11)}px "Permanent Marker",cursive`; ctx.lineWidth=7; ctx.strokeStyle='#1d1d1d'; ctx.fillStyle='#e8c547';
+  ctx.textAlign='center'; ctx.font=`${hs}px "Permanent Marker",cursive`; ctx.lineWidth=7; ctx.strokeStyle='#1d1d1d'; ctx.fillStyle='#e8c547';
   const big = w.ph==='ask' ? 'LOST DISC' : w.ph==='look' ? 'THERE IT IS!' : w.ph==='beat' ? 'HEY!' : w.ph==='walk' ? 'BAD KARMA +1' : `NO MORE ${BAG[w.took].short.toUpperCase()}`;
-  ctx.strokeText(big,cx,H*0.14); ctx.fillText(big,cx,H*0.14);
+  ctx.strokeText(big,W/2,headY+18); ctx.fillText(big,W/2,headY+18);
+  const sub = w.ph==='done' ? [`They took ${BAG[w.took].name}.`, `No ${BAG[w.took].short.toLowerCase()} for the rest of the round.`] : w.ph==='walk' ? ['Walked away.','Bad karma costs a stroke.'] : [];
+  ctx.font=`${Math.min(17,W/24)}px "Special Elite",monospace`; ctx.lineWidth=4; ctx.strokeStyle='#1d1d1d'; ctx.fillStyle='#fffaf0';
+  sub.forEach((t,i)=>{ ctx.strokeText(t,W/2,headY+46+i*22); ctx.fillText(t,W/2,headY+46+i*22); });
   const line = w.ph==='ask' ? (w.t<2.2 ? 'Yo. You seen a blue Deestroyer up in there?' : 'Been looking for like an hour, bro.')
     : w.ph==='look' ? (w.t<1.4 ? 'Wait... top branch! Right there!' : w.t<2.4 ? 'Sick. Thanks, man.' : '...That\'s a nice bag, bro.')
     : w.ph==='walk' ? 'Cool. Cool cool cool. Enjoy your round.' : w.ph==='done' ? 'Thanks for the help!' : '';
@@ -1909,11 +1913,11 @@ function drawWoods(dt){ const w=woods; if(!w) return;
   if(w.ph==='look' && w.t<1.4) woodsGuy(cx-150*k, gy, 0.82*k, {shirt:'#efe6cc',pants:'#3a4a5a',skin:'#d9a57a',point:true,hat:'back',hatC:'#3a5a2e'});
   // the choice
   w.btns=[];
-  if(w.ph==='ask'){ const bw=Math.min(190,W*0.4), bh=46, by=H*0.8;
+  if(w.ph==='ask'){ const bw=Math.min(190,W*0.42), cx=W/2;
     [['Help look','#3a5a2e',true],['Walk away','#8a3a12',false]].forEach(([t,c,h],i)=>{ const bx=cx+(i?10:-bw-10);
       ctx.globalAlpha=w.t<0.6?0.5:1; ctx.fillStyle=c; ctx.fillRect(bx,by,bw,bh); ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=2; ctx.strokeRect(bx,by,bw,bh);
-      ctx.fillStyle='#fffaf0'; ctx.font='22px "Permanent Marker",cursive'; ctx.fillText(t, bx+bw/2, by+31); ctx.globalAlpha=1; w.btns.push({x:bx,y:by,w:bw,h:bh,help:h}); });
-    ctx.font='13px "Special Elite",monospace'; ctx.fillStyle='#fffaf0'; ctx.fillText(isTouch?'Help them or keep walking?':'Help them (H) or keep walking (W)?', cx, by+bh+22); }
+      ctx.fillStyle='#fffaf0'; ctx.textAlign='center'; ctx.font='22px "Permanent Marker",cursive'; ctx.fillText(t, bx+bw/2, by+31); ctx.globalAlpha=1; w.btns.push({x:bx,y:by,w:bw,h:bh,help:h}); });
+    ctx.textAlign='center'; ctx.font='13px "Special Elite",monospace'; ctx.fillStyle='#fffaf0'; ctx.fillText(isTouch?'Help them or keep walking?':'Help them (H) or keep walking (W)?', cx, by+bh+18); }
   ctx.restore(); }
 addEventListener('pointerdown', e=>{ if(state!=='woods') return; if(e.target.closest && e.target.closest('#menuBtn,#mute,.corner')) return; e.preventDefault(); e.stopPropagation();
   const w=woods, r=cv.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top; if(!w) return;
@@ -1983,7 +1987,7 @@ function drawCeleb(dt){ if(!celeb) return; const c=celeb; c.t+=dt; if(c.t>c.dur)
 
 // ================= loop =================
 let last=performance.now();
-function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t; for(let i=0;i<4;i++) step(dt/4); sndFrame(scene==='td'?tdSndDisc():disc); if(scene==='td') tdDraw(dt); else draw(dt); if(fight) drawFight(dt); if(woods) drawWoods(dt); drawCeleb(dt); requestAnimationFrame(loop); }
+function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t; for(let i=0;i<4;i++) step(dt/4); sndFrame(scene==='td'?tdSndDisc():disc); if(scene==='td') tdDraw(dt); else draw(dt); document.body.classList.toggle('evt', !!(fight||woods)); if(fight) drawFight(dt); if(woods) drawWoods(dt); drawCeleb(dt); requestAnimationFrame(loop); }
 
 // ================= easter eggs =================
 const konami=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
