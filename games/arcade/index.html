@@ -1697,10 +1697,10 @@ function tdDraw(dt){
   if(hd.kind==='mound'){ const g=ctx.createRadialGradient(bx,by,0,bx,by,Math.max(10,3*p)); g.addColorStop(0,'rgba(240,240,190,.35)'); g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(bx,by,Math.max(10,3*p),0,7); ctx.fill(); }
   // aim line + preview of a perfect throw at this power
   if(tdPv && state!=='idle'){
-    const P=tdPv.pts; ctx.fillStyle='rgba(255,250,235,.8)';
-    for(let i=2;i<P.length;i+=4){ ctx.beginPath(); ctx.arc(sx(P[i].x),sy(P[i].y),1.8,0,7); ctx.fill(); }
-    const e=tdPv.end; ctx.strokeStyle='rgba(255,250,235,.9)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(sx(e.x),sy(e.y),6,0,7); ctx.stroke();
-    ctx.font='11px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillStyle='#fffaf0'; ctx.fillText(`${Math.round(meter&&meter.ph===2?meter.p*100:100)}% · ${Math.round(dist2(lie,e))} m`, sx(e.x)+9, sy(e.y)+4);
+    const wiA=hd.winter, P=tdPv.pts; ctx.fillStyle=wiA?'#c2452d':'rgba(255,250,235,.8)';   // winter: orange-red so it shows on snow (John)
+    for(let i=2;i<P.length;i+=4){ ctx.beginPath(); ctx.arc(sx(P[i].x),sy(P[i].y),wiA?2.3:1.8,0,7); ctx.fill(); }
+    const e=tdPv.end; ctx.strokeStyle=wiA?'#c2452d':'rgba(255,250,235,.9)'; ctx.lineWidth=wiA?2.5:2; ctx.beginPath(); ctx.arc(sx(e.x),sy(e.y),6,0,7); ctx.stroke();
+    ctx.font='11px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillStyle=wiA?'#24394a':'#fffaf0'; ctx.fillText(`${Math.round(meter&&meter.ph===2?meter.p*100:100)}% · ${Math.round(dist2(lie,e))} m`, sx(e.x)+9, sy(e.y)+4);
     ctx.setLineDash([4,6]); ctx.strokeStyle='rgba(29,29,29,.5)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(sx(lie.x),sy(lie.y)); ctx.lineTo(sx(aim.x),sy(aim.y)); ctx.stroke(); ctx.setLineDash([]);
     ctx.strokeStyle='#8a3a12'; ctx.lineWidth=2.5; const ax=sx(aim.x), ay=sy(aim.y); ctx.beginPath(); ctx.moveTo(ax-6,ay-6); ctx.lineTo(ax+6,ay+6); ctx.moveTo(ax+6,ay-6); ctx.lineTo(ax-6,ay+6); ctx.stroke();
   }
@@ -1869,7 +1869,7 @@ function tdDrawSpec(v,sp){
 }
 function tdDrawDisc(v,q){
   const c=BAG[fl.disc].color, x=v.sx(q.x), y=v.sy(q.y), hz=v.hz(q.h), r=Math.max(3.5,0.22*v.ppm)*(1+q.h/14);
-  ctx.fillStyle='rgba(255,250,235,.55)'; fl.trail.forEach((t,i)=>{ if(i%3) return; ctx.beginPath(); ctx.arc(v.sx(t.x),v.sy(t.y)-v.hz(t.h),1.6,0,7); ctx.fill(); });
+  ctx.fillStyle=tdHole.winter?'rgba(194,69,45,.6)':'rgba(255,250,235,.55)'; fl.trail.forEach((t,i)=>{ if(i%3) return; ctx.beginPath(); ctx.arc(v.sx(t.x),v.sy(t.y)-v.hz(t.h),1.6,0,7); ctx.fill(); });
   ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x,y,r,r*0.7,0,0,7); ctx.fill();
   ctx.fillStyle=c; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.ellipse(x,y-hz,r,r*0.85,0,0,7); ctx.fill(); ctx.stroke();
   ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(x-r*0.3,y-hz-r*0.25,r*0.35,r*0.2,0,0,7); ctx.fill();
