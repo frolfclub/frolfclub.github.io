@@ -95,7 +95,7 @@
   .chars canvas { flex:none; width:42px; height:60px; } .chars span { display:block; } .chars small { display:block; font-size:10.5px; color:#5b4a30; line-height:1.25; }
   #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:auto; top:44px; right:auto; left:6px; }  /* putting view: top-left in the sky, clear of the basket and the power meter */
   @media (max-width:640px) { #modeBtn.inputt { top:118px; } } #modeBtn.hide { display:none; }
-  #card .big.winter { background:linear-gradient(#e9f0f4,#c9d6de); color:#24394a; }
+  #card .big.winter { background:linear-gradient(#e9f0f4,#c9d6de); color:#24394a; grid-column:1/-1; flex-basis:100%; }
   .bagb.stolen { opacity:.45; filter:grayscale(1); cursor:not-allowed; }
   .card table td.u { background:#dfe9c8; } .card table td.o { background:#f1d3c2; } .card table td.uu { background:#9fc475; } .card table td.oo { background:#de9878; }
   #toast { position:fixed; left:50%; top:52px; z-index:30; transform:translate(-50%,-30px) rotate(-1.5deg); opacity:0; visibility:hidden; transition:transform .35s, opacity .35s, visibility 0s .35s; background:var(--grain), #f3ead2; border:2px solid var(--ink); box-shadow:3px 4px 0 rgba(0,0,0,.35); padding:6px 14px 7px; text-align:center; pointer-events:none; max-width:86vw; }
