@@ -95,6 +95,7 @@
   .chars canvas { flex:none; width:42px; height:60px; } .chars span { display:block; } .chars small { display:block; font-size:10.5px; color:#5b4a30; line-height:1.25; }
   #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:auto; top:44px; right:auto; left:6px; }  /* putting view: top-left in the sky, clear of the basket and the power meter */
   @media (max-width:640px) { #modeBtn.inputt { top:118px; } } #modeBtn.hide { display:none; }
+  #card .big.winter { background:linear-gradient(#e9f0f4,#c9d6de); color:#24394a; }
   .bagb.stolen { opacity:.45; filter:grayscale(1); cursor:not-allowed; }
   .card table td.u { background:#dfe9c8; } .card table td.o { background:#f1d3c2; } .card table td.uu { background:#9fc475; } .card table td.oo { background:#de9878; }
   #toast { position:fixed; left:50%; top:52px; z-index:30; transform:translate(-50%,-30px) rotate(-1.5deg); opacity:0; visibility:hidden; transition:transform .35s, opacity .35s, visibility 0s .35s; background:var(--grain), #f3ead2; border:2px solid var(--ink); box-shadow:3px 4px 0 rgba(0,0,0,.35); padding:6px 14px 7px; text-align:center; pointer-events:none; max-width:86vw; }
@@ -411,7 +412,7 @@ const gnd = x => groundAt(terr,x);
 function newGame(m){
   gen++; mode=m; squirrel=null; particles=[]; night=false;
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
-  genV2 = m!=='daily' || todayKey()>='2026-12-17'; course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; woods=null; woodsUsed=false; stolen=null; setupHole();
+  genV2 = m!=='daily' || todayKey()>='2026-12-17'; genWinter = m==='winter'; course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; woods=null; woodsUsed=false; stolen=null; setupHole();
 }
 function setupHole(){ tdSetupHole(); setZoom(1); RS.treeHole=0; hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
   // last hole's result: style for birdies and better; Pablo sulks after a bogey
@@ -431,7 +432,7 @@ function updateHud(){
   $('mulBtn').classList.toggle('hide', !(charKey==='champ' && !mulUsed && mulSnap && scene==='td' && state==='aim'));
   $('modeBtn').classList.toggle('hide', !mOK); $('modeBtn').classList.toggle('inputt', scene==='putt');
   $('modeBtn').innerHTML = scene==='putt' ? 'Throw it instead<small>top-down view, meter</small>' : 'Putt it<small>switch to putting view</small>';
-  $('hHole').textContent = (mode==='daily'?'★ ':'')+`Hole ${hole}/${HOLES} · Par ${tdHole?tdHole.par:3}`;
+  $('hHole').textContent = (mode==='daily'?'★ ':mode==='winter'?'❄ ':'')+`Hole ${hole}/${HOLES} · Par ${tdHole?tdHole.par:3}`;
   if(scene==='td'){
     $('hDist').textContent = `${Math.round(tdDistPin(lie))} m to pin${tdInRough(lie)?' · rough':''} · Throw ${th}`;
     const wm=Math.hypot(tdWind.x,tdWind.y);
@@ -611,7 +612,7 @@ function rsHole(madeFrom, putt){ const i=scores.length-1, v=scores[i], par=cours
   if(i>=2 && [0,1,2].every(k=>scores[i-k]<course[i-k].par)) ach('chain3');
   if(!putt && madeFrom>=40) ach('downtown'); if(putt && madeFrom>=15) ach('sniper'); }
 // rating: ~970 = even par on an average course (John: was too generous); 20 points a stroke (9 holes). Tougher courses (more water, trees, length) expect more.
-function courseExp(c){ const sum=f=>c.reduce((s,h)=>s+f(h),0); return sum(h=>h.par)+3+0.4*(sum(h=>h.ponds.filter(q=>!q.lobe).length)-4.4)+(sum(h=>h.trees.length)-636)/60+(sum(h=>h.len)-993)/60; }
+function courseExp(c){ const sum=f=>c.reduce((s,h)=>s+f(h),0); return sum(h=>h.par)+3+0.4*(sum(h=>h.ponds.filter(q=>!q.lobe).length)-4.4)+(sum(h=>h.trees.length*(h.winter?0.55:1))-636)/60+(c[0]&&c[0].winter?2:0)+(sum(h=>h.len)-993)/60; }
 const roundRating = (tot,c) => Math.round(910+20*(courseExp(c)-tot));
 const ratingTier = r => r>=1050?'Frolf Messiah': r>=1010?'Touring Am': r>=970?'Chain Banger': r>=930?'League Night Hero': r>=880?'Weekend Warrior': r>=820?'Parking Lot Pro':'Bag Carrier Emeritus';
 // end of round bookkeeping: lifetime, last 10, streak, badges. Returns what the card needs.
@@ -691,12 +692,12 @@ function endGame(){
   state='over'; scene='td'; setZoom(1); updateHud();
   const pars=course.map(h=>h.par), tot=scores.reduce((s,v)=>s+v,0), ptot=pars.reduce((a,b)=>a+b,0), rel=tot-ptot;
   const rating = roundRating(tot, course), title = ratingTier(rating);
-  const key = mode==='daily' ? 'frolf_arc_daily_'+todayKey() : 'frolf_arc_best_random';
+  const key = mode==='daily' ? 'frolf_arc_daily_'+todayKey() : mode==='winter' ? 'frolf_arc_best_winter' : 'frolf_arc_best_random';
   let best=+LS.get(key,0)||null, newBest=false; if(!best || tot<best){ LS.set(key,tot); newBest=true; best=tot; }
   const relS = rel===0?'even':(rel>0?'+'+rel:rel);
   const fin = rsFinish(tot, ptot, rating);
   const cell=(v,i)=>{ const d=v-pars[i]; return `<td class="${d<=-2||v===1?'uu':d<0?'u':d>=2?'oo':d>0?'o':''}">${v}</td>`; };
-  $('card').innerHTML = `<h1>${title}<small>${mode==='daily'?"Today's Course · "+todayKey():'Random 9'}</small></h1>
+  $('card').innerHTML = `<h1>${title}<small>${mode==='daily'?"Today's Course · "+todayKey():modeName(mode)}</small></h1>
     <p class="rating">Round rating <b>${rating}</b>${fin.streak?` · 🔥 ${fin.streak}-day streak`:''}</p>
     <p>${tot} throws (${relS}) on a par ${ptot}</p>
     <table><tr><th>Hole</th>${pars.map((_,i)=>`<td>${i+1}</td>`).join('')}<td><b>Tot</b></td></tr>
@@ -758,6 +759,7 @@ function showMenu(){
     <div class="modes">
       <button class="big" id="mR">Random 9<small>new course every time</small></button>
       <button class="big alt" id="mD">Today's Course<small>same course for everyone today${curStreak()?' · 🔥'+curStreak():''}</small></button>
+      <button class="big alt winter" id="mW">❄ Winter Woods<small>curvy fairways through snowy pines</small></button>
     </div>
     <p class="rot">📱 Turn your phone sideways. Fairways are wide, phones are not.</p>`;
   showOverlay();
@@ -767,13 +769,14 @@ function showMenu(){
   $('statsT').onclick = () => showStats(showMenu); $('boardT').onclick = () => showBoard(showMenu);
   $('mR').onclick = () => start('random');
   $('mD').onclick = () => start('daily');
+  $('mW').onclick = () => start('winter');
 }
 function pauseMenu(){
   if(state==='idle' || state==='over') return showMenu();
   if(state==='paused') return resume();
   pausedFrom=state; state='paused'; meter=null;
   const other = mode==='daily' ? 'random' : 'daily', otherName = mode==='daily' ? 'Random 9' : "Today's Course";
-  $('card').innerHTML = `<h1>Timeout<small>${mode==='daily'?"Today's Course":'Random 9'} · hole ${hole} of ${HOLES}</small></h1>
+  $('card').innerHTML = `<h1>Timeout<small>${modeName(mode)} · hole ${hole} of ${HOLES}</small></h1>
     <p>Go ahead, re-tie your tube socks.</p>
     <div class="stack">
       <button class="big alt" id="pResume">Resume</button>
@@ -848,6 +851,7 @@ function draw(dt){
   // sky
   const g=ctx.createLinearGradient(0,0,0,v.groundY);
   if(night){ g.addColorStop(0,'#070b1c'); g.addColorStop(0.7,'#141d3a'); g.addColorStop(1,'#26304f'); }
+  else if(tdHole && tdHole.winter){ g.addColorStop(0,'#a9b9c6'); g.addColorStop(0.7,'#dfe5ea'); g.addColorStop(1,'#eef1f3'); }
   else { g.addColorStop(0,'#9cc3c0'); g.addColorStop(0.7,'#e9dcae'); g.addColorStop(1,'#f0c98a'); }
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   if(night){
@@ -855,16 +859,17 @@ function draw(dt){
     ctx.fillStyle='#f4ead0'; ctx.beginPath(); ctx.arc(W*0.8,H*0.2,Math.min(W,H)*0.06,0,7); ctx.fill();
     ctx.fillStyle='#141d3a'; ctx.beginPath(); ctx.arc(W*0.8+Math.min(W,H)*0.025,H*0.2-Math.min(W,H)*0.012,Math.min(W,H)*0.055,0,7); ctx.fill();
   } else {
-    ctx.fillStyle='rgba(240,140,60,.55)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.22,Math.min(W,H)*0.09,0,7); ctx.fill();
+    ctx.fillStyle=tdHole&&tdHole.winter?'rgba(255,250,235,.7)':'rgba(240,140,60,.55)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.22,Math.min(W,H)*0.09,0,7); ctx.fill();
   }
   clouds.forEach(c=>{ if(state!=='paused') c.x += (wind*0.00025 + 0.00002)*dt*60; if(c.x>1.25)c.x=-0.25; if(c.x<-0.25)c.x=1.25;
     ctx.fillStyle= night ? 'rgba(60,70,100,.5)' : 'rgba(255,250,235,.85)'; const x=c.x*W, y=c.y*H, s=c.s*34; ctx.beginPath(); ctx.arc(x,y,s,0,7); ctx.arc(x+s,y+5,s*0.8,0,7); ctx.arc(x-s,y+8,s*0.7,0,7); ctx.fill(); });
-  const par=-cam.left*cam.ppm*0.15, horizon=v.sy(0); ctx.fillStyle= night ? '#111a26' : '#4a6a3a';
-  for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50), base=Math.min(v.sy(gnd(cam.left+(x-30)/cam.ppm)), v.sy(gnd(cam.left+(x+30)/cam.ppm)), v.sy(gnd(cam.left+x/cam.ppm))); ctx.beginPath(); ctx.moveTo(x-30,base+40); ctx.lineTo(x,base-h-30); ctx.lineTo(x+30,base+40); ctx.fill(); }
+  const wiS=!!(tdHole&&tdHole.winter), par=-cam.left*cam.ppm*0.15, horizon=v.sy(0); ctx.fillStyle= night ? '#111a26' : wiS ? '#5d7468' : '#4a6a3a';
+  for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50), base=Math.min(v.sy(gnd(cam.left+(x-30)/cam.ppm)), v.sy(gnd(cam.left+(x+30)/cam.ppm)), v.sy(gnd(cam.left+x/cam.ppm))); ctx.beginPath(); ctx.moveTo(x-30,base+40); ctx.lineTo(x,base-h-30); ctx.lineTo(x+30,base+40); ctx.fill();
+    if(wiS){ const f=0.28, ty=base-h-30, by=ty+(h+70)*f, hw=30*f; ctx.fillStyle='#f2f5f7'; ctx.beginPath(); ctx.moveTo(x,ty); ctx.lineTo(x+hw,by); ctx.lineTo(x+hw*0.3,by-4); ctx.lineTo(x-hw*0.4,by+1); ctx.lineTo(x-hw,by); ctx.closePath(); ctx.fill(); ctx.fillStyle='#5d7468'; } }
   // terrain
-  ctx.fillStyle = night ? '#24331f' : '#6f8f3a'; ctx.beginPath(); ctx.moveTo(0,H);
+  ctx.fillStyle = night ? '#24331f' : wiS ? '#f2f5f7' : '#6f8f3a'; ctx.beginPath(); ctx.moveTo(0,H);
   for(let px=0; px<=W+6; px+=6){ ctx.lineTo(px, v.sy(gnd(cam.left+px/cam.ppm))); } ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = night ? '#1c2a18' : '#5d7c30';
+  ctx.fillStyle = night ? '#1c2a18' : wiS ? '#c6d2da' : '#5d7c30';
   for(let px=((-cam.left*cam.ppm)%14+14)%14; px<W; px+=14){ ctx.fillRect(px, v.sy(gnd(cam.left+px/cam.ppm)), 2, 5+((px*7)%4)); }
   if(terr.kind==='deck'){ // wooden platform under the basket, with a ladder
     const k=terr.hills.find(q=>q.box), top=v.sy(terr.g0), x0=v.sx(-k.w-0.05), x1=v.sx(k.w+0.05), base=v.sy(gnd(-k.w-0.2));
@@ -931,6 +936,12 @@ function drawCoins(v){
 }
 function drawPond(v,o){
   const x0=v.sx(o.x0), x1=v.sx(o.x1), y=v.sy(o.gy||0), d=Math.max(8,0.18*v.ppm);
+  if(tdHole && tdHole.winter){ // a hole in the ice
+    ctx.fillStyle='#bcd6e4'; ctx.fillRect(x0-18,y-2,x1-x0+36,5);
+    ctx.fillStyle='#3e6478'; ctx.beginPath(); ctx.moveTo(x0,y); ctx.quadraticCurveTo((x0+x1)/2,y+d*2.2,x1,y); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1.5; ctx.beginPath(); [x0-14,x0-6,x1+5,x1+13].forEach((cx,i)=>{ ctx.moveTo(cx,y-1); ctx.lineTo(cx+(i%2?4:-4),y+3); }); ctx.stroke();
+    if(Math.abs(o.x-lieX) < 30){ ctx.fillStyle='#24394a'; ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('THIN ICE',(x0+x1)/2,y+d*2.2+14); }
+    return; }
   ctx.fillStyle= night ? '#2a4a63' : '#5f8fa0'; ctx.beginPath(); ctx.moveTo(x0-4,y); ctx.quadraticCurveTo((x0+x1)/2,y+d*2.2,x1+4,y); ctx.closePath(); ctx.fill();
   ctx.fillStyle= night ? '#1f3a50' : '#4b7788'; ctx.fillRect(x0-4,y-1,x1-x0+8,3);
   ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=1.5;
@@ -950,6 +961,11 @@ function drawOak(v,o){
   ctx.fillStyle='#5e3a1c'; ctx.fillRect(x-0.14*p, top, 0.28*p, base-top);
   ctx.strokeStyle='#3d2412'; ctx.lineWidth=1; ctx.strokeRect(x-0.14*p, top, 0.28*p, base-top); ctx.globalAlpha=1;
   const blobs=[[0,0,1],[-.55,.2,.7],[.55,.15,.72],[-.25,-.45,.7],[.3,-.4,.68],[0,.35,.6]];
+  if(tdHole && tdHole.winter){ // bare branches with snow along the tops
+    ctx.strokeStyle='#4a3626'; ctx.lineCap='round'; const R=o.cr*p;
+    [[-1,-0.2],[1,-0.3],[-0.6,-0.9],[0.5,-0.95],[0,-1.1],[-1.1,0.4],[1.05,0.35]].forEach(([dx,dy],i)=>{ ctx.lineWidth=Math.max(1.5,R*0.07); ctx.beginPath(); ctx.moveTo(x,top+R*0.4); ctx.quadraticCurveTo(x+dx*R*0.4,top+dy*R*0.3,x+dx*R,top+dy*R); ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=Math.max(1,R*0.03); ctx.beginPath(); ctx.moveTo(x+dx*R*0.5,top+dy*R*0.45-2); ctx.lineTo(x+dx*R,top+dy*R-2); ctx.stroke(); ctx.strokeStyle='#4a3626'; });
+    ctx.lineCap='butt'; return; }
   ctx.fillStyle='#2f5a2a'; blobs.forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*o.cr*p, top+b[1]*o.cr*p, b[2]*o.cr*p*0.85, 0, 7); ctx.fill(); });
   ctx.fillStyle='#3f6b35'; blobs.slice(0,4).forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*o.cr*p-3, top+b[1]*o.cr*p-4, b[2]*o.cr*p*0.55, 0, 7); ctx.fill(); });
   ctx.fillStyle='#3fa7c9'; ctx.beginPath(); ctx.ellipse(x+o.cr*p*0.4, top-o.cr*p*0.2, 0.1*p, 0.04*p, 0.4, 0, 7); ctx.fill(); // someone else's disc, forever
@@ -960,14 +976,16 @@ function drawPine(v,o){
   const tiers=3;
   for(let i=0;i<tiers;i++){
     const b=o.gap+(o.top-o.gap)*(i/tiers)*0.85, tp=o.top-(o.top-o.gap)*(0.25*(tiers-1-i)/tiers), hw=o.w*(o.top-b)/(o.top-o.gap);
-    ctx.fillStyle = i%2 ? '#2a5230' : '#24472a';
+    const wiP=tdHole && tdHole.winter; ctx.fillStyle = wiP ? (i%2 ? '#2a4d38' : '#1f3d2c') : i%2 ? '#2a5230' : '#24472a';
     ctx.beginPath(); ctx.moveTo(x-hw*p, v.sy(gy+b)); ctx.lineTo(x, v.sy(gy+tp)); ctx.lineTo(x+hw*p, v.sy(gy+b)); ctx.closePath(); ctx.fill();
+    if(wiP){ ctx.fillStyle='rgba(248,251,253,.92)'; ctx.beginPath(); ctx.moveTo(x-hw*p, v.sy(gy+b)); ctx.lineTo(x-hw*p*0.55, v.sy(gy+b+(tp-b)*0.3)); ctx.lineTo(x, v.sy(gy+b+(tp-b)*0.12)); ctx.lineTo(x+hw*p*0.55, v.sy(gy+b+(tp-b)*0.3)); ctx.lineTo(x+hw*p, v.sy(gy+b)); ctx.closePath(); ctx.fill();
+      if(i===tiers-1){ ctx.beginPath(); ctx.moveTo(x-hw*p*0.25, v.sy(gy+tp-(tp-b)*0.22)); ctx.lineTo(x, v.sy(gy+tp)); ctx.lineTo(x+hw*p*0.25, v.sy(gy+tp-(tp-b)*0.22)); ctx.closePath(); ctx.fill(); } }
   }
   ctx.fillStyle= night ? 'rgba(239,230,204,.6)' : 'rgba(29,29,29,.6)'; ctx.font='11px "Special Elite",monospace'; ctx.textAlign='center'; ctx.fillText('↓ gap ↓', x, v.sy(gy+o.gap)+14);
 }
 function drawBush(v,o){
   const x=v.sx(o.x), p=v.ppm, gy=v.sy(o.gy||0), w=o.w*p, h=o.h*p;
-  ctx.fillStyle='#3a6a30';
+  ctx.fillStyle=tdHole && tdHole.winter ? '#e6edf1' : '#3a6a30';
   [[0,0.45,1],[-0.5,0.3,0.6],[0.5,0.32,0.62],[-0.2,0.7,0.55],[0.25,0.68,0.55]].forEach(b=>{ ctx.beginPath(); ctx.ellipse(x+b[0]*w, gy-b[1]*h, w*b[2]*0.75, h*b[2]*0.6, 0, 0, 7); ctx.fill(); });
   ctx.fillStyle='#c0392b'; [[-0.3,0.5],[0.2,0.7],[0.45,0.35]].forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*w, gy-b[1]*h, Math.max(2,0.03*p), 0, 7); ctx.fill(); });
 }
@@ -1194,6 +1212,8 @@ let shot='bh', shotH='normal', ang=0,  // release angle: -2 big hyzer .. 0 flat 
 const SHOT_H={ normal:{label:'Normal', note:'regular height', peak:1, dist:1, wind:1}, low:{label:'Low', note:'stays under ~2 m', peak:0, dist:0.85, wind:0.8}, high:{label:'High', note:'clears small trees', peak:1.7, dist:0.88, wind:1.3} };
 let meter=null, fl=null, tdDrag=false, tdLine=null, tdPv=null, tdSplashFx=null;
 const tcam={cx:60,cy:0,ppm:4,my:200};
+let genWinter=false;   // Winter Woods (John): curvy fairways cut through dense snowy pines, frozen ponds, deep snow
+const modeName = m => m==='daily' ? "Today's Course" : m==='winter' ? 'Winter Woods' : 'Random 9';
 let genV2=true;   // course generation v2: tighter OB, bigger lobed ponds (Today's Course uses it from 2026-12-17)
 let tdZoom=1, tdPinch=null, tdAimBefore=null; const tdPtrs=new Map();
 function setZoom(z){ tdZoom=Math.max(0.5,Math.min(3.5,z)); if(Math.abs(tdZoom-1)<0.04) tdZoom=1; $('zoomChip').classList.toggle('hide', tdZoom===1 || scene!=='td'); }
@@ -1212,7 +1232,9 @@ function nearest(li,p){ let best={d:1e9,s:0};
   for(const g of li.segs){ const k=Math.max(0,Math.min(g.l,(p.x-g.a.x)*g.ux+(p.y-g.a.y)*g.uy)), d=Math.hypot(p.x-g.a.x-g.ux*k, p.y-g.a.y-g.uy*k);
     if(d<best.d) best={d, s:g.s0+k}; } return best; }
 function inEllipse(q,p,pad=0){ const c=Math.cos(q.rot), s=Math.sin(q.rot), dx=p.x-q.x, dy=p.y-q.y, u=(dx*c+dy*s)/(q.rx+pad), v=(-dx*s+dy*c)/(q.ry+pad); return u*u+v*v<1; }
-const tdInPond = p => tdHole.ponds.some(q=>inEllipse(q,p));
+const tdInPond = p => tdHole.ponds.some(q=>inEllipse(q.core||q,p));   // frozen ponds: only the thin ice in the middle
+const tdOnIce = p => tdHole.winter && tdHole.ponds.some(q=>q.ice && inEllipse(q,p));
+const tdDeepSnow = p => tdHole.winter && tdInRough(p) && !tdOnIce(p);
 const tdDistPin = p => dist2(p,tdHole.bk);
 const tdInRough = p => dist2(p,{x:0,y:0})>3 && nearest(tdHole.li,p).d > tdHole.fw/2;
 const tdIsOB = p => nearest(tdHole.li,p).d > tdHole.OB;
@@ -1224,33 +1246,46 @@ function height2D(hills,p){ let g=0; for(const k of hills){ const d=dist2(k,p);
   if(k.box){ const e=d-k.w; g += e<=0 ? k.a : e>=0.1 ? 0 : k.a*(1-e/0.1); } else g+=k.a*Math.exp(-(d*d)/(k.w*k.w)); } return g; }
 
 // ----- course generation -----
+function tdWinterLine(r, par){
+  // Winter Woods: 1-2 bends on par 3s, 2-3 on par 4s; mostly S-curves, sometimes a hard dogleg the same way twice
+  const len = par===3 ? 75+r()*40 : 140+r()*45, nb = par===3 ? 1+(r()<0.55?1:0) : 2+(r()<0.45?1:0);
+  const fr=[]; for(let i=0;i<=nb;i++) fr.push(0.7+r()*0.6); fr[0]+=0.25; fr[nb]+=0.15; const fs=fr.reduce((a,b)=>a+b,0);
+  const pts=[{x:0,y:0}]; let hd=(r()*2-1)*0.15, sg=r()<0.5?-1:1;
+  for(let i=0;i<=nb;i++){ const L=len*fr[i]/fs, q=pts[pts.length-1]; pts.push({x:q.x+Math.cos(hd)*L, y:q.y+Math.sin(hd)*L});
+    if(i<nb){ if(r()<0.65) sg=-sg; hd=Math.max(-1.15,Math.min(1.15, hd+sg*(0.4+r()*0.38))); } }
+  return pts;
+}
 function tdMakeHole(r, h, par, specs){
   const len0 = par===3 ? 62+r()*48 : 128+r()*50;
   const dog = par===4 ? (r()<0.8 ? (r()<0.5?-1:1)*(16+r()*22) : 0) : (r()<0.55 ? (r()*2-1)*16 : 0);
-  const bend={x:len0*(0.5+r()*0.12), y:dog}, bk={x:len0, y:dog*(0.3+r()*0.9)+(r()*2-1)*6};
-  const li=lineInfo([{x:0,y:0},bend,bk]);
-  const fw=Math.max(12, 24-h*0.9+(r()*2-1)*3), OB=fw/2+(genV2?13:22)+r()*6;
+  let bend={x:len0*(0.5+r()*0.12), y:dog}, bk={x:len0, y:dog*(0.3+r()*0.9)+(r()*2-1)*6};
+  let lp=[{x:0,y:0},bend,bk]; if(genWinter){ lp=tdWinterLine(r,par); bend=lp[1]; bk=lp[lp.length-1]; }
+  const li=lineInfo(lp);
+  const fw=genWinter ? 11+r()*4 : Math.max(12, 24-h*0.9+(r()*2-1)*3), OB=fw/2+(genWinter?15:genV2?13:22)+r()*6;
   const trees=[], ponds=[], tee={x:0,y:0};
   const norm=(c,lat)=>({x:c.x-c.uy*lat, y:c.y+c.ux*lat});
   // pond first, so the trees stay out of it
-  if(r() < 0.3+h*0.04){ for(let i=0;i<10;i++){ const c=pointAt(li,li.len*(0.3+r()*0.42)), big=genV2?1.35:1, q={...norm(c,(r()*2-1)*fw*0.7), rx:(6+r()*9)*big, ry:(4+r()*5)*big, rot:r()*Math.PI, duck:r()<0.6};
+  if(r() < 0.3+h*0.04){ for(let i=0;i<10;i++){ const c=pointAt(li,li.len*(0.3+r()*0.42)), big=genV2?1.35:1, q={...norm(c,(r()*2-1)*fw*0.7), rx:(6+r()*9)*big, ry:(4+r()*5)*big, rot:r()*Math.PI, duck:!genWinter && r()<0.6};
     if(dist2(q,tee)<q.rx+22 || dist2(q,bk)<q.rx+14) continue; ponds.push(q);
     // v2: 1-3 overlapping lobes so ponds come out as blobs, kidneys and bays instead of plain ovals
     if(genV2){ const nl=1+Math.floor(r()*3); for(let j=0;j<nl;j++){ const a=r()*Math.PI*2, k=0.55+r()*0.35, lx=Math.cos(a)*q.rx*k, ly=Math.sin(a)*q.ry*k, cr=Math.cos(q.rot), sr=Math.sin(q.rot);
-      const L={x:q.x+lx*cr-ly*sr, y:q.y+lx*sr+ly*cr, rx:q.rx*(0.4+r()*0.3), ry:q.ry*(0.5+r()*0.35), rot:q.rot+(r()-0.5)*1.6, lobe:true};
+      const L={x:q.x+lx*cr-ly*sr, y:q.y+lx*sr+ly*cr, rx:q.rx*(0.4+r()*0.3), ry:q.ry*(0.5+r()*0.35), rot:q.rot+(r()-0.5)*1.6, lobe:true, duck:false};
       if(dist2(L,tee)<L.rx+18 || dist2(L,bk)<L.rx+12) continue; ponds.push(L); } }
     break; } }
+  // frozen ponds: the disc skids across the ice; only the thin ice in the middle is a penalty
+  if(genWinter) ponds.forEach(q=>{ q.ice=true; q.core={x:q.x, y:q.y, rx:q.rx*0.42, ry:q.ry*0.42, rot:q.rot}; });
   const clear=(p,R)=> trees.every(t=>dist2(t,p) > (t.R+R)*0.6) && !ponds.some(q=>inEllipse(q,p,R*0.5+1));
   const mk=(p,k)=>{ const t = k==='oak' ? {k, R:2.4+r()*2.2, lo:2.0+r()*1.4, hi:7+r()*4}
     : k==='pine' ? {k, R:1.5+r()*1.1, lo:0.7+r()*1.3, hi:9+r()*6} : {k:'bush', R:0.9+r()*1.0, lo:0, hi:1.1+r()*0.5};
     t.x=p.x; t.y=p.y; t.v=r(); if(!clear(p,t.R)) return null; trees.push(t); return t; };
-  const kind=()=>{ const q=r(); return q<0.45?'oak':q<0.78?'pine':'bush'; };
-  // the woods along both sides
-  const nEdge=60+Math.floor(r()*40);
-  for(let i=0;i<nEdge;i++){ const c=pointAt(li,r()*(li.len+16)-8), side=r()<0.5?-1:1, p=norm(c,side*(fw/2+1+r()*(OB-fw/2+3)));
+  const kind=()=>{ const q=r(); return genWinter ? (q<0.14?'oak':q<0.86?'pine':'bush') : q<0.45?'oak':q<0.78?'pine':'bush'; };
+  // the woods along both sides (Winter Woods: packed tight right up to the fairway, inside the bends too)
+  const nEdge=genWinter ? 170+Math.floor(r()*50) : 60+Math.floor(r()*40);
+  for(let i=0;i<nEdge;i++){ const c=pointAt(li,r()*(li.len+16)-8), side=r()<0.5?-1:1, p=norm(c,side*(fw/2+(genWinter?0.4:1)+r()*(OB-fw/2+3)*(genWinter&&r()<0.55?0.45:1)));
+    if(genWinter && nearest(li,p).d < fw/2+0.4) continue;
     if(dist2(p,tee)<8 || dist2(p,bk)<8) continue; mk(p,kind()); }
   // a few guardians in the fairway
-  const g=1+(r()<0.6?1:0)+(h>=5?1:0), guards=[];
+  const g=genWinter ? (r()<0.6?1:0) : 1+(r()<0.6?1:0)+(h>=5?1:0), guards=[];
   for(let i=0;i<25 && guards.length<g;i++){ const c=pointAt(li,28+r()*Math.max(5,li.len-42)), p=norm(c,(r()*2-1)*fw*0.42);
     if(dist2(p,bk)<9 || guards.some(q=>dist2(q,p)<18)) continue; const t=mk(p, r()<0.5?'oak':r()<0.7?'pine':'bush'); if(t) guards.push(t); }
   // something near the green, so putts aren't all wide open
@@ -1274,7 +1309,7 @@ function tdMakeHole(r, h, par, specs){
   let spec=null;
   if(specs.length && r() < (h>=2?0.5:0.2)){ const k=specs[Math.floor(r()*specs.length)], green = k!=='loc' && (li.len<95 || r()<0.5);
     for(let i=0;i<6 && !spec;i++){ let ux, uy, ctr;
-      if(green){ const b2=li.segs[1], back=8+r()*8; ux=b2.ux; uy=b2.uy; ctr={x:bk.x-ux*back, y:bk.y-uy*back}; }
+      if(green){ const b2=li.segs[li.segs.length-1], back=8+r()*8; ux=b2.ux; uy=b2.uy; ctr={x:bk.x-ux*back, y:bk.y-uy*back}; }
       else { const c=pointAt(li, Math.min(li.len-28, 75+r()*35)); ux=c.ux; uy=c.uy; ctr={x:c.x, y:c.y}; }
       const P0={x:ctr.x-uy*SPEC_LEN/2, y:ctr.y+ux*SPEC_LEN/2}, P1={x:ctr.x+uy*SPEC_LEN/2, y:ctr.y-ux*SPEC_LEN/2};
       let wet=false; for(let f=0;f<=1;f+=0.05) if(ponds.some(q=>inEllipse(q,{x:P0.x+(P1.x-P0.x)*f, y:P0.y+(P1.y-P0.y)*f},1))) wet=true;
@@ -1285,7 +1320,7 @@ function tdMakeHole(r, h, par, specs){
   const tufts=[]; for(let i=0;i<260;i++){ const c=pointAt(li,r()*(li.len+30)-15); tufts.push({...norm(c,(r()*2-1)*(OB+18)), k:r()}); }
   // Goose: sometimes on the course. Land within 20 m and he calls a foot fault on your next throw.
   const goose = h===8;   // Goose is always on hole 8 (a nod to the second-to-last hole at Worlds)
-  return { par, li, len:li.len, tee, bend, bk, fw, OB, trees, ponds, hills, kind:kindB, lift, g0, bz, spec, goose, wind:{x:Math.cos(wa)*wm, y:Math.sin(wa)*wm}, tufts };
+  return { par, li, len:li.len, tee, bend, bk, fw, OB, trees, ponds, hills, winter:genWinter, kind:kindB, lift, g0, bz, spec, goose, wind:{x:Math.cos(wa)*wm, y:Math.sin(wa)*wm}, tufts };
 }
 function tdMakeCourse(sd){
   const r=mulberry32(sd), holes=[], p4=new Set();
@@ -1318,10 +1353,11 @@ function tdSetupHole(){
 function tdAutoDisc(){ const d=tdDistPin(lie)/(tdInRough(lie)?0.88:1); const k=d>98?'driver': d>66?'mid':'putter';
   return k!==stolen ? k : k==='driver' ? 'mid' : d>82 ? 'driver' : 'putter'; }
 function tdDefaultAim(){
-  const hd=tdHole, n=nearest(hd.li,lie), bs=hd.li.segs[0].l, bk=hd.bk;
-  if(n.s < bs-12){ // is the bend far off the straight line to the basket? then aim just past the bend
-    const dx=bk.x-lie.x, dy=bk.y-lie.y, L=Math.hypot(dx,dy), off=Math.abs((hd.bend.x-lie.x)*dy-(hd.bend.y-lie.y)*dx)/L;
-    if(off > hd.fw*0.45){ const p=pointAt(hd.li,bs+6); return {x:p.x,y:p.y}; } }
+  const hd=tdHole, n=nearest(hd.li,lie), bk=hd.bk, dx=bk.x-lie.x, dy=bk.y-lie.y, L=Math.hypot(dx,dy)||1;
+  // the next bend ahead: if it's far off the straight line to the basket, aim just past it
+  for(const g of hd.li.segs.slice(0,-1)){ const vs=g.s0+g.l; if(n.s >= vs-12) continue;
+    const off=Math.abs((g.b.x-lie.x)*dy-(g.b.y-lie.y)*dx)/L;
+    if(off > hd.fw*0.45){ const p=pointAt(hd.li,vs+6); return {x:p.x,y:p.y}; } }
   return {x:bk.x,y:bk.y};
 }
 const aimAngle = () => Math.atan2(aim.y-lie.y, aim.x-lie.x);
@@ -1375,10 +1411,10 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
     ev.push({t:landT, k:'land'});
     // skip and slide along the ground
     const a=pts[pts.length-1], b=pts[pts.length-2]||a, dl=Math.hypot(a.x-b.x,a.y-b.y)||1, sx=hit?0:(a.x-b.x)/dl, sy=hit?0:(a.y-b.y)/dl;
-    const sk=hit?0:(1.2+3.5*p)*(disc===BAG.putter?0.7:1);
+    const sk=hit||tdDeepSnow(a)?0:(1.2+3.5*p)*(disc===BAG.putter?0.7:1)*(tdOnIce(a)?2.2:1);   // deep snow: lands dead; ice: skids
     // skid, then roll: slopes speed it up, slow it down or send it sideways (rough grabs harder)
     let vx=sx*Math.sqrt(2*ROLL_MU*sk), vy=sy*Math.sqrt(2*ROLL_MU*sk), qx=a.x, qy=a.y, tt=landT, moved=0; const DT=0.05;
-    for(let k=0;k<100;k++){ const g=tdSlope(qx,qy), mu=tdInRough({x:qx,y:qy})?ROLL_MU_ROUGH:ROLL_MU, sp=Math.hypot(vx,vy);
+    for(let k=0;k<(tdDeepSnow(a)?0:160);k++){ const g=tdSlope(qx,qy), qq={x:qx,y:qy}, mu=tdOnIce(qq)?0.18:tdDeepSnow(qq)?ROLL_MU_ROUGH*2.5:tdInRough(qq)?ROLL_MU_ROUGH:ROLL_MU, sp=Math.hypot(vx,vy);
       let ax=-ROLL_G*g.x, ay=-ROLL_G*g.y;
       if(sp<0.12){ if(Math.hypot(ax,ay)<=mu*1.15) break; vx+=ax*DT; vy+=ay*DT; }
       else { ax-=mu*vx/sp; ay-=mu*vy/sp; const nvx=vx+ax*DT, nvy=vy+ay*DT; if(nvx*vx+nvy*vy<=0 && Math.hypot(-ROLL_G*g.x,-ROLL_G*g.y)<=mu){ vx=0; vy=0; break; } vx=nvx; vy=nvy; }
@@ -1475,15 +1511,17 @@ function tdResolve(){
     quip(`${strokes===1?'ACE! ':'CHAINS from '+Math.round(dist2(prevLie2,tdHole.bk))+' m! '}${scoreName(strokes,par)}.`,2600); updateHud(); later(nextHole,big?(strokes===1?4400:3600):2400); return; }
   if(r.outcome==='water') ach('splash'); if(r.outcome==='ob') ach('ob'); if(r.outcome==='spec') ach('fore');
   if(r.outcome==='spec'){ playerLine={text:pick(["Sorry! You were in the way though.","My bad! ...Kind of your bad too.","FORE! (Too late.)"]), until:T+3}; strokes++; quip("You hit a spectator. +1 and rethrow.",1800); quipped=true; later(()=>{ lie={...prevLie2}; tdAfterLie(); },1300); return; }
-  if((r.outcome==='water' || r.outcome==='ob') && !locUsed){ if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; } else buzz(); state='wait'; quip(r.outcome==='water'?'SPLASH. Hang on, someone wants a word...':'OB. Hang on, someone wants a word...',1200); quipped=true; later(()=>startFight(r, r.outcome),1100); return; }
+  if((r.outcome==='water' || r.outcome==='ob') && !locUsed){ if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; } else buzz(); state='wait'; quip(r.outcome==='water'?(tdHole.winter?'CRACK. Thin ice. Hang on, someone wants a word...':'SPLASH. Hang on, someone wants a word...'):'OB. Hang on, someone wants a word...',1200); quipped=true; later(()=>startFight(r, r.outcome),1100); return; }
   if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; strokes++;
-    quip(pick(["SPLASH. +1, drop where it went in.","Water hazard! Your disc is now a boat. +1.","Sploosh. That's a stroke and a wet sock."])); quipped=true;
+    quip(pick(tdHole.winter ? ["CRACK. Thin ice. +1, drop where it went in.","Through the ice. See you in April. +1.","Thin ice! That's a stroke and a frozen sock."] : ["SPLASH. +1, drop where it went in.","Water hazard! Your disc is now a boat. +1.","Sploosh. That's a stroke and a wet sock."])); quipped=true;
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
   if(r.outcome==='ob'){ buzz(); strokes++; quip(pick(["OB. +1, play it from where it went out.","Out of bounds. The parking lot thanks you. +1.","Past the rope. +1."])); quipped=true;
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
-  if(!locUsed && r.outcome==='lie' && (nearest(tdHole.li,r.end).d > tdHole.OB-2 || tdHole.ponds.some(q=>inEllipse(q,r.end,2)))){
-    const wet=tdHole.ponds.some(q=>inEllipse(q,r.end,2)); state='wait'; buzz(); quip(wet?'Marshal: "That\'s in the water." Uh oh...':'Marshal: "That\'s out." Uh oh...',1200); quipped=true;
+  if(!locUsed && r.outcome==='lie' && (nearest(tdHole.li,r.end).d > tdHole.OB-2 || tdHole.ponds.some(q=>inEllipse(q.core||q,r.end,2)))){
+    const wet=tdHole.ponds.some(q=>inEllipse(q.core||q,r.end,2)); state='wait'; buzz(); quip(wet?'Marshal: "That\'s in the water." Uh oh...':'Marshal: "That\'s out." Uh oh...',1200); quipped=true;
     later(()=>startFight({drop:{x:r.end.x,y:r.end.y}}, wet?'closewet':'close'),1100); return; }
+  if(!quipped && tdHole.winter && tdDeepSnow(r.end) && Math.random()<0.4){ quip(pick(["Plop. Buried in the snow.","Deep snow. It's not going anywhere.","Snow angel. For your disc."]),1400); quipped=true; }
+  if(!quipped && tdHole.winter && tdOnIce(r.end)){ quip(pick(["Skating! It's on the ice.","Ice skid. Nice and slippery.","On the ice. Careful, it's thin in the middle."]),1500); quipped=true; }
   if(r.rolled && !quipped){ quip(pick(["And it's rolling... downhill. Of course.","Gravity has opinions about that one.","Rolled "+Math.round(r.rolled)+" m. The hill giveth and the hill taketh."]),1500); quipped=true; }
   // the woods guys (John): a throw that ends deep in the trees off the fairway, holes 2-8, once per round, about 1 in 3 times
   if(!woodsUsed && hole>=2 && hole<=8 && r.outcome==='lie' && dist2(prevLie2,r.end)>=25 && tdDistPin(r.end)>C2+5 && nearest(tdHole.li,r.end).d > tdHole.fw/2+4
@@ -1591,7 +1629,7 @@ function tdSndDisc(){ if(!fl || state!=='fly') return null; return {phase: fl.po
 // ----- camera -----
 function tdCamTarget(){
   const hd=tdHole, pts=[lie, hd.bk];
-  if(state==='idle' || state==='over') pts.push(hd.tee, hd.bend);
+  if(state==='idle' || state==='over') pts.push(hd.tee, ...hd.li.pts);
   if(tdPv) pts.push(tdPv.end);
   if(fl){ pts.push(fl.pos, fl.res.end); }
   let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; pts.forEach(p=>{ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); y0=Math.min(y0,p.y); y1=Math.max(y1,p.y); });
@@ -1627,8 +1665,12 @@ function tdDraw(dt){
   tdBg.last=bgKey;
   // ponds
   // edges first, then water, so overlapping lobes read as one pond
-  [['#4b7788',3],['#5f8fa0',0]].forEach(([col,pad])=>{ ctx.fillStyle=col; hd.ponds.forEach(q=>{ ctx.beginPath(); ctx.ellipse(sx(q.x),sy(q.y),q.rx*p+pad,q.ry*p+pad,q.rot,0,7); ctx.fill(); }); });
-  hd.ponds.forEach(q=>{ if(q.lobe) return; ctx.save(); ctx.translate(sx(q.x),sy(q.y)); ctx.rotate(q.rot);
+  [hd.winter?['#9fb7c6',3]:['#4b7788',3], hd.winter?['#cfe3ee',0]:['#5f8fa0',0]].forEach(([col,pad])=>{ ctx.fillStyle=col; hd.ponds.forEach(q=>{ ctx.beginPath(); ctx.ellipse(sx(q.x),sy(q.y),q.rx*p+pad,q.ry*p+pad,q.rot,0,7); ctx.fill(); }); });
+  if(hd.winter){ hd.ponds.forEach(q=>{ const c=q.core; ctx.fillStyle='#6f98ae'; ctx.beginPath(); ctx.ellipse(sx(c.x),sy(c.y),c.rx*p,c.ry*p,c.rot,0,7); ctx.fill();
+      ctx.save(); ctx.translate(sx(c.x),sy(c.y)); ctx.rotate(c.rot); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=1.2; ctx.beginPath();
+      for(let i=0;i<6;i++){ const a=i*1.05+q.rx, r1=0.2, r2=1.6+(i%3)*0.35; ctx.moveTo(Math.cos(a)*c.rx*p*r1,Math.sin(a)*c.ry*p*r1); ctx.lineTo(Math.cos(a+0.2)*c.rx*p*r2*0.7,Math.sin(a+0.2)*c.ry*p*r2*0.7); ctx.lineTo(Math.cos(a)*c.rx*p*r2,Math.sin(a)*c.ry*p*r2); } ctx.stroke(); ctx.restore();
+      if(!q.lobe && q.rx*p>40){ ctx.fillStyle='rgba(36,57,74,.8)'; ctx.font='11px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('THIN ICE',sx(c.x),sy(c.y)+4); } }); }
+  hd.ponds.forEach(q=>{ if(q.lobe || hd.winter) return; ctx.save(); ctx.translate(sx(q.x),sy(q.y)); ctx.rotate(q.rot);
     ctx.strokeStyle='rgba(255,255,255,.45)'; ctx.lineWidth=1.5; for(let i=0;i<3;i++){ const xx=(i-1)*q.rx*p*0.45+Math.sin(T*1.3+i)*4, yy=(i%2?0.3:-0.2)*q.ry*p; ctx.beginPath(); ctx.moveTo(xx-6,yy); ctx.lineTo(xx+6,yy); ctx.stroke(); }
     if(q.duck){ const a=T*0.25, dx=Math.cos(a)*q.rx*p*0.5, dy=Math.sin(a)*q.ry*p*0.5; ctx.fillStyle='#f4ead0'; ctx.beginPath(); ctx.ellipse(dx,dy,5,3.5,a+Math.PI/2,0,7); ctx.fill(); ctx.fillStyle='#3a6a30'; ctx.beginPath(); ctx.arc(dx+Math.cos(a+Math.PI/2)*4,dy+Math.sin(a+Math.PI/2)*4,2.3,0,7); ctx.fill(); }
     ctx.restore(); });
@@ -1658,7 +1700,7 @@ function tdDraw(dt){
   tdDrawBasket(v);
   tdDrawPlayer(v);
   hd.trees.forEach(t=>{ const x=sx(t.x), y=sy(t.y), r=t.R*p; if(x<-r-20||x>W+r+20||y<-r-20||y>H+r+20) return;
-    ctx.fillStyle='rgba(20,30,10,.28)'; ctx.beginPath(); ctx.ellipse(x+r*0.25,y+r*0.3,r,r*0.9,0,0,7); ctx.fill(); });
+    ctx.fillStyle=hd.winter?'rgba(70,95,125,.25)':'rgba(20,30,10,.28)'; ctx.beginPath(); ctx.ellipse(x+r*0.25,y+r*0.3,r,r*0.9,0,0,7); ctx.fill(); });
   hd.trees.forEach(t=>tdDrawTree(v,t));
   if(hd.goose && state!=='over') tdDrawGoose(v,{x:(fl?fl.res.pts[0]:lie).x-2.2, y:(fl?fl.res.pts[0]:lie).y+3.2, ph:0});
   if(hd.spec) tdDrawSpec(v,hd.spec);   // drawn over the trees so they're never hidden under a canopy
@@ -1669,18 +1711,25 @@ function tdDraw(dt){
   particles = particles.filter(q=>{ q.life-=dt; q.vy+=12*dt; q.x+=q.vx*dt*38; q.y+=q.vy*dt*38; ctx.fillStyle=q.c; ctx.fillRect(q.x,q.y,q.s,q.s); return q.life>0; });
   if(flashT>0) flashT-=dt;
   if(state!=='idle' && state!=='over'){ const q=fl?fl.res.pts[0]:lie; drawPlayerLine(sx(q.x), sy(q.y)-Math.max(1.4,p/6)*9-34); }
+  if(hd.winter) drawSnowfall(dt);
   if(state==='aim'||state==='meter') tdDrawMeter();
 }
+const FLAKES=Array.from({length:90},()=>({x:Math.random(), y:Math.random(), s:1+Math.random()*2.2, v:0.03+Math.random()*0.05, ph:Math.random()*7}));
+function drawSnowfall(dt){ ctx.fillStyle='rgba(255,255,255,.85)';
+  FLAKES.forEach(f=>{ if(state!=='paused'){ f.y+=f.v*dt; f.x+=Math.sin(T*0.8+f.ph)*0.0006+(tdWind?tdWind.x:0)*0.0015*dt; if(f.y>1.02){ f.y=-0.02; f.x=Math.random(); } f.x=(f.x+1)%1; }
+    ctx.beginPath(); ctx.arc(f.x*W, f.y*H, f.s, 0, 7); ctx.fill(); }); }
 const tdBg={c:document.createElement('canvas'), key:'', last:''};
 function tdDrawGround(hd,v,path){ const p=v.ppm, sx=v.sx, sy=v.sy;
-  ctx.fillStyle='#4e5a34'; ctx.fillRect(0,0,W,H);
-  path((hd.OB*2+0.5)*p+3,'#efe6cc'); path(hd.OB*2*p,'#5d7a34'); path(hd.fw*p,'#86a24a');
-  ctx.globalAlpha=0.16; path(hd.fw*0.4*p,'#d8e6a0'); ctx.globalAlpha=1;
-  // tufts of grass
-  ctx.strokeStyle='rgba(40,55,25,.45)'; ctx.lineWidth=1.2; ctx.beginPath();
+  const wi=hd.winter;
+  ctx.fillStyle=wi?'#aebcc7':'#4e5a34'; ctx.fillRect(0,0,W,H);
+  path((hd.OB*2+0.5)*p+3,wi?'#b0413e':'#efe6cc'); path(hd.OB*2*p,wi?'#cfd9e1':'#5d7a34'); if(wi) path(hd.fw*p+4,'#a9b9c5'); path(hd.fw*p,wi?'#fbfcfd':'#86a24a');
+  ctx.globalAlpha=wi?0.5:0.16; path(hd.fw*0.4*p,wi?'#e9f0f5':'#d8e6a0'); ctx.globalAlpha=1;
+  if(wi){ ctx.globalAlpha=0.35; ctx.setLineDash([2,10]); path(Math.max(1,0.12*p),'#9fb0bd'); ctx.setLineDash([]); ctx.globalAlpha=1; }   // footprints down the middle
+  // tufts of grass (winter: twigs poking out of the snow)
+  ctx.strokeStyle=wi?'rgba(90,100,110,.35)':'rgba(40,55,25,.45)'; ctx.lineWidth=1.2; ctx.beginPath();
   hd.tufts.forEach(t=>{ const x=sx(t.x), y=sy(t.y); if(x<-5||x>W+5||y<-5||y>H+5) return; ctx.moveTo(x-2,y+2); ctx.lineTo(x-3,y-3); ctx.moveTo(x,y+2); ctx.lineTo(x+1,y-4); ctx.moveTo(x+2,y+2); ctx.lineTo(x+4,y-2); }); ctx.stroke();
   // OB signs
-  ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillStyle='rgba(239,230,204,.8)';
+  ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillStyle=wi?'rgba(140,40,36,.85)':'rgba(239,230,204,.8)';
   [0.25,0.75].forEach(f=>{ const c=pointAt(hd.li,hd.len*f); [-1,1].forEach(sd=>{ const q={x:c.x-c.uy*sd*(hd.OB+3), y:c.y+c.ux*sd*(hd.OB+3)}; ctx.fillText('OB',sx(q.x),sy(q.y)+4); }); });
   // hills: lighter on top, darker in hollows
   // shading is painted once per hole into a small world-space layer (big gradients every frame were laggy)
@@ -1708,6 +1757,24 @@ function tdHillLayer(hd){
 }
 function tdDrawTree(v,t){
   const x=v.sx(t.x), y=v.sy(t.y), r=Math.max(3,t.R*v.ppm); if(x<-r-5||x>W+r+5||y<-r-5||y>H+r+5) return;
+  if(tdHole.winter){
+    if(t.k==='oak'){ // bare winter tree: branches from above, snow on them
+      ctx.strokeStyle='#4a3626'; ctx.lineCap='round';
+      for(let i=0;i<7;i++){ const a=i*0.9+t.v*6, rr=r*(0.75+0.25*((i*7)%3)/2); ctx.lineWidth=Math.max(1,r*0.09); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr); ctx.stroke();
+        ctx.lineWidth=Math.max(0.8,r*0.05); ctx.beginPath(); ctx.moveTo(x+Math.cos(a)*rr*0.55,y+Math.sin(a)*rr*0.55); ctx.lineTo(x+Math.cos(a+0.5)*rr*0.85,y+Math.sin(a+0.5)*rr*0.85); ctx.stroke(); }
+      ctx.fillStyle='rgba(255,255,255,.75)'; for(let i=0;i<7;i++){ const a=i*0.9+t.v*6; ctx.beginPath(); ctx.arc(x+Math.cos(a)*r*0.5,y+Math.sin(a)*r*0.5,Math.max(1,r*0.07),0,7); ctx.fill(); }
+      ctx.fillStyle='#3a2a1c'; ctx.beginPath(); ctx.arc(x,y,Math.max(1.5,r*0.12),0,7); ctx.fill(); ctx.lineCap='butt';
+    } else if(t.k==='pine'){
+      [['#1f3d2c',1],['#2a4d38',0.62]].forEach(([c,k])=>{ ctx.fillStyle=c; ctx.beginPath();
+        for(let i=0;i<16;i++){ const a=i*Math.PI/8+t.v, rr=(i%2?0.62:1)*r*k; ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr); } ctx.closePath(); ctx.fill(); });
+      ctx.fillStyle='rgba(248,251,253,.88)'; for(let i=0;i<8;i++){ const a=i*Math.PI/4+t.v+0.2; ctx.beginPath(); ctx.ellipse(x+Math.cos(a)*r*0.62,y+Math.sin(a)*r*0.62,Math.max(1.2,r*0.16),Math.max(0.8,r*0.09),a,0,7); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(x,y,Math.max(1.5,r*0.2),0,7); ctx.fill();
+    } else {
+      ctx.fillStyle='#e9eff3'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); ctx.strokeStyle='rgba(120,140,160,.6)'; ctx.lineWidth=1; ctx.stroke();
+      ctx.fillStyle='#3a5a3a'; ctx.beginPath(); ctx.arc(x+r*0.35,y+r*0.35,r*0.3,0,7); ctx.fill();
+      ctx.fillStyle='#c0392b'; [[-0.3,0.2],[0.35,-0.1]].forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*r,y+b[1]*r,Math.max(1.2,r*0.08),0,7); ctx.fill(); });
+    }
+    return; }
   if(t.k==='oak'){
     const bl=[[0,0,1],[-.45,.2,.65],[.45,.15,.68],[-.2,-.42,.66],[.3,-.38,.64]];
     ctx.fillStyle='#2f5a2a'; bl.forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*r,y+b[1]*r,b[2]*r*0.85,0,7); ctx.fill(); });
@@ -1987,7 +2054,7 @@ function drawCeleb(dt){ if(!celeb) return; const c=celeb; c.t+=dt; if(c.t>c.dur)
 
 // ================= loop =================
 let last=performance.now();
-function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t; for(let i=0;i<4;i++) step(dt/4); sndFrame(scene==='td'?tdSndDisc():disc); if(scene==='td') tdDraw(dt); else draw(dt); document.body.classList.toggle('evt', !!(fight||woods)); if(fight) drawFight(dt); if(woods) drawWoods(dt); drawCeleb(dt); requestAnimationFrame(loop); }
+function loop(t){ const dt=Math.min(0.033,(t-last)/1000); last=t; for(let i=0;i<4;i++) step(dt/4); sndFrame(scene==='td'?tdSndDisc():disc); if(scene==='td') tdDraw(dt); else { draw(dt); if(tdHole && tdHole.winter) drawSnowfall(dt); } document.body.classList.toggle('evt', !!(fight||woods)); if(fight) drawFight(dt); if(woods) drawWoods(dt); drawCeleb(dt); requestAnimationFrame(loop); }
 
 // ================= easter eggs =================
 const konami=['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a'];
@@ -2020,6 +2087,7 @@ window.__arc = { snd:{ ac, chains, spitSnd, clank, treeSnd, thud, releaseSnd, sp
   fightState:()=>fight&&fight.done?(fight.win?'WIN':'LOSE'):null,
   demoFight:()=>{ if(scene!=='td' || state!=='aim') return false; startFight({drop:{...lie}}, 'ob'); return true; },
   demoSquirrel:()=>{ if(scene!=='putt' || state!=='aim' || Math.abs(lieX)<3) return false; runSquirrel(); return true; },
+  goHole:h=>{ hole=h; setupHole(); return true; },
   demoWoods:()=>{ if(scene!=='td' || state!=='aim') return false; startWoods({...lie}); return true; },
   stolen:()=>stolen,
   demoGoose:()=>{ if(scene!=='td' || state!=='aim') return false; tdHole.goose=true; gooseUsed=false; playerLine={text:"Goose is watching my feet. Clean releases only.", until:T+3.8}; return true; } };
