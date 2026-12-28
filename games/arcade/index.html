@@ -1376,7 +1376,13 @@ const THEMES=['park','winter','urban','disco'];
 const THEME_NAME={park:'Park', winter:'Winter Woods', urban:'Urban Industrial', disco:'Disco Night'};
 const THEME_ICON={park:'', winter:'❄ ', urban:'🏭 ', disco:'🪩 '};
 const ROT_FROM='2026-12-29';   // Today's Course starts picking a random theme each day from this day (so a day's leaderboard course never changes mid-day)
-function dailyTheme(k=todayKey()){ if(k<ROT_FROM) return 'park'; return THEMES[hashStr('frolfclub-theme-'+k)%THEMES.length]; }   // John: a random theme each day, the same for everyone
+// John: a random course each day, the same for everyone, never the same one two days in a row (random pick from the other three)
+const _dayTh={};
+function dailyTheme(k=todayKey()){ if(k<ROT_FROM) return 'park'; if(_dayTh[k]) return _dayTh[k];
+  let prev='park', d=new Date(ROT_FROM+'T00:00:00Z'), key;
+  for(let i=0;i<20000;i++){ key=d.toISOString().slice(0,10); if(!_dayTh[key]){ const opts=THEMES.filter(t=>t!==prev); _dayTh[key]=opts[hashStr('frolfclub-theme-'+key)%opts.length]; }
+    prev=_dayTh[key]; if(key>=k) break; d.setUTCDate(d.getUTCDate()+1); }
+  return _dayTh[k]||prev; }
 const modeName = m => m==='daily' ? 'Daily Throwdown' : m==='random' ? 'Random 9' : THEME_NAME[m]||'Random 9';
 let genV2=true;   // course generation v2: tighter OB, bigger lobed ponds (Today's Course uses it from 2026-12-17)
 let tdZoom=1, tdPinch=null, tdAimBefore=null; const tdPtrs=new Map();
