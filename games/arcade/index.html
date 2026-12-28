@@ -608,7 +608,7 @@ const ACH = [
   ['squirrel',"Squirrel'd",'Get your disc moved by local wildlife'], ['goose','Goose Victim','Get a foot fault from Goose'], ['locwin','Stepped Back','Win the argument for Locrashtro'],
   ['loclose','Made a Scene','Lose the argument with Locrashtro'], ['punch','Turf Puncher','Make Hawk punch the ground'], ['mull','Do-Over',"Use Champ's mulligan"],
   ['mugged','Good Samaritan','Help the woods guys find their disc'], ['karma','Bad Karma','Walk away from the woods guys'],
-  ['mercy','Mercy Rule','Get picked up by the mercy rule'], ['legends','Full Roster','Finish a round with every character'], ['streak3','Daily Grinder',"Play Today's Course 3 days in a row"],
+  ['mercy','Mercy Rule','Get picked up by the mercy rule'], ['legends','Full Roster','Finish a round with every character'], ['streak3','Daily Grinder',"Play the Daily Throwdown 3 days in a row"],
 ];
 const jget = (k,d) => { try{ const v=JSON.parse(LS.get(k,'null')); return v==null?d:v; }catch(e){ return d; } };
 const jset = (k,v) => LS.set(k, JSON.stringify(v));
@@ -682,7 +682,7 @@ function lbTable(rows, me){ if(!rows.length) return '<p class="best">Nobody on t
 function lbMount(el, post){ const day=todayKey(), me=LS.get('frolf_arc_name','');
   const posted = LS.get('frolf_arc_posted_'+day), best=+LS.get('frolf_arc_postbest_'+day,'0');
   const canPost = post && !post.sent && (!posted || !best || post.total<best);
-  el.innerHTML = `<h2>Today's leaderboard</h2>${canPost ? `<div class="lbpost">${posted ? `<input id="lbName" type="hidden" value="${esc(posted)}"><button id="lbGo">Post new best as ${esc(posted)}</button>` : `<input id="lbName" maxlength="16" placeholder="Your name" value="${esc(me)}"><button id="lbGo">Post score</button>`}</div>` : ''}<p class="lbmsg" id="lbMsg">Loading the board...</p><div id="lbRows"></div>`;
+  el.innerHTML = `<h2>Daily Throwdown leaderboard</h2>${canPost ? `<div class="lbpost">${posted ? `<input id="lbName" type="hidden" value="${esc(posted)}"><button id="lbGo">Post new best as ${esc(posted)}</button>` : `<input id="lbName" maxlength="16" placeholder="Your name" value="${esc(me)}"><button id="lbGo">Post score</button>`}</div>` : ''}<p class="lbmsg" id="lbMsg">Loading the board...</p><div id="lbRows"></div>`;
   const load = () => lbFetch(day).then(rows=>{ el.querySelector('#lbMsg').textContent = posted||LS.get('frolf_arc_posted_'+day) ? 'You\'re on the board as '+LS.get('frolf_arc_posted_'+day)+'.' : ''; el.querySelector('#lbRows').innerHTML=lbTable(rows, LS.get('frolf_arc_posted_'+day)||me); })
     .catch(()=>{ el.querySelector('#lbMsg').textContent="Couldn't reach the leaderboard. Try again later."; });
   load();
@@ -698,7 +698,7 @@ function lbMount(el, post){ const day=todayKey(), me=LS.get('frolf_arc_name','')
       LS.set('frolf_arc_postbest_'+day, String(post.total)); load(); }
     catch(e){ el.querySelector('#lbMsg').textContent="Couldn't post. The board may be down, try again."; go.disabled=false; } };
 }
-function showBoard(back){ $('card').innerHTML=`<h1>Today's Course<small>${todayKey()} · same course for everyone</small></h1><div id="lbBox"></div><div class="row"><button class="big alt" id="lbBack">Back</button></div>`;
+function showBoard(back){ $('card').innerHTML=`<h1>Daily Throwdown<small>${todayKey()} · same course for everyone</small></h1><div id="lbBox"></div><div class="row"><button class="big alt" id="lbBack">Back</button></div>`;
   showOverlay(); lbMount($('lbBox'), null); $('lbBack').onclick=back; }
 // ================= end of round =================
 function normCdf(z){ const t=1/(1+0.2316419*Math.abs(z)), d=0.3989423*Math.exp(-z*z/2); const p=d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274)))); return z>0?1-p:p; }
@@ -711,7 +711,7 @@ function endGame(){
   const relS = rel===0?'even':(rel>0?'+'+rel:rel);
   const fin = rsFinish(tot, ptot, rating);
   const cell=(v,i)=>{ const d=v-pars[i]; return `<td class="${d<=-2||v===1?'uu':d<0?'u':d>=2?'oo':d>0?'o':''}">${v}</td>`; };
-  $('card').innerHTML = `<h1>${title}<small>${mode==='daily'?"Today's Course · "+todayKey():modeName(mode)}</small></h1>
+  $('card').innerHTML = `<h1>${title}<small>${mode==='daily'?"Daily Throwdown · "+todayKey():modeName(mode)}</small></h1>
     <p class="rating">Round rating <b>${rating}</b>${fin.streak?` · 🔥 ${fin.streak}-day streak`:''}</p>
     <p>${tot} throws (${relS}) on a par ${ptot}</p>
     <table><tr><th>Hole</th>${pars.map((_,i)=>`<td>${i+1}</td>`).join('')}<td><b>Tot</b></td></tr>
@@ -720,7 +720,7 @@ function endGame(){
     ${newBest?'<div class="stamp">Personal best!</div>':`<p class="best">Your best here: ${best}</p>`}
     <div class="row">
       <button class="big" id="again">Run it back</button>
-      ${mode==='daily'?'<button class="big alt" id="share">Copy score</button>':`<button class="big alt" id="daily">Play Today's Course</button>`}
+      ${mode==='daily'?'<button class="big alt" id="share">Copy score</button>':`<button class="big alt" id="daily">Play the Daily Throwdown</button>`}
     </div>
     ${mode==='daily'?'<div id="lbBox"></div>':''}
     <p class="best" style="margin-top:10px"><a href="#" id="toMenu" style="color:inherit">main menu</a> · <a href="#" id="toStats" style="color:inherit">stats & badges</a> · <a href="/games/" style="color:inherit">more games</a></p>`;
@@ -731,7 +731,7 @@ function endGame(){
   if($('daily')) $('daily').onclick = () => start('daily');
   if($('share')) $('share').onclick = () => {
     const icons = scores.map((v,i)=>{ const d=v-pars[i]; return v===1||d<=-2?'🟦': d<0?'🟩': d===0?'⬜': d===1?'🟧':'🟥'; }).join('');
-    const txt = `Frolf Club Super Arcade · ${todayKey()}\n${tot} (${relS}) · Rating ${rating}${fin.streak?` · 🔥${fin.streak}-day streak`:''}\n${icons}\nfrolfclub.com/games/arcade/`;
+    const txt = `Frolf Club Super Arcade · Daily Throwdown · ${todayKey()}\n${tot} (${relS}) · Rating ${rating}${fin.streak?` · 🔥${fin.streak}-day streak`:''}\n${icons}\nfrolfclub.com/games/arcade/`;
     (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(()=>{ $('share').textContent='Copied!'; }).catch(()=>{ prompt('Copy this:', txt); });
   };
   $('toMenu').onclick = e => { e.preventDefault(); showMenu(); };
@@ -768,11 +768,11 @@ function showMenu(){
     <p class="best">Inside 20 m (circle 2) you switch to putting: drag back and let go.</p>
     <button class="glowbtn${ambOn?' on':''}" id="ambT" style="width:100%;text-align:center;margin:6px 0"><b>🐦 Park sounds: ${ambOn?'On':'Off'}</b></button>
     <button class="glowbtn" id="statsT" style="width:100%;text-align:center;margin:0 0 6px"><b>📊 Stats & badges (${ACH.filter(a=>jget('frolf_arc_ach',{})[a[0]]).length}/${ACH.length})</b></button>
-    <button class="glowbtn" id="boardT" style="width:100%;text-align:center;margin:0 0 6px"><b>🏆 Today's leaderboard</b></button>
+    <button class="glowbtn" id="boardT" style="width:100%;text-align:center;margin:0 0 6px"><b>🏆 Daily Throwdown leaderboard</b></button>
     <div class="chars" id="chars">${Object.keys(CHARS).map(k=>`<button class="disc${k===charKey?' on':''}" data-ch="${k}"><i></i><span><b>${CHARS[k].name}</b><small>${CHARS[k].stat}</small><small>+ ${CHARS[k].plus}</small><small>− ${CHARS[k].minus}</small></span></button>`).join('')}</div>
     <div class="modes">
       <button class="big" id="mR">Random 9<small>new holes every time, all the courses mixed</small></button>
-      <button class="big alt" id="mD">Today's Course<small>${THEME_NAME[dailyTheme()]} · same for everyone today${curStreak()?' · 🔥'+curStreak():''}</small></button>
+      <button class="big alt" id="mD">Daily Throwdown<small>${THEME_NAME[dailyTheme()]} · same for everyone today${curStreak()?' · 🔥'+curStreak():''}</small></button>
       <button class="big alt winter" id="mP">Pick a course<small>Park · Winter Woods · Urban · Disco Night</small></button>
     </div>
     <p class="rot">📱 Turn your phone sideways. Fairways are wide, phones are not.</p>`;
@@ -797,7 +797,7 @@ function pauseMenu(){
   if(state==='idle' || state==='over') return showMenu();
   if(state==='paused') return resume();
   pausedFrom=state; state='paused'; meter=null;
-  const other = mode==='daily' ? 'random' : 'daily', otherName = mode==='daily' ? 'Random 9' : "Today's Course";
+  const other = mode==='daily' ? 'random' : 'daily', otherName = mode==='daily' ? 'Random 9' : 'Daily Throwdown';
   $('card').innerHTML = `<h1>Timeout<small>${modeName(mode)} · hole ${hole} of ${HOLES}</small></h1>
     <p>Go ahead, re-tie your tube socks.</p>
     <div class="stack">
@@ -1377,7 +1377,7 @@ const THEME_NAME={park:'Park', winter:'Winter Woods', urban:'Urban Industrial', 
 const THEME_ICON={park:'', winter:'❄ ', urban:'🏭 ', disco:'🪩 '};
 const ROT_FROM='2026-12-29';   // Today's Course starts picking a random theme each day from this day (so a day's leaderboard course never changes mid-day)
 function dailyTheme(k=todayKey()){ if(k<ROT_FROM) return 'park'; return THEMES[hashStr('frolfclub-theme-'+k)%THEMES.length]; }   // John: a random theme each day, the same for everyone
-const modeName = m => m==='daily' ? "Today's Course" : m==='random' ? 'Random 9' : THEME_NAME[m]||'Random 9';
+const modeName = m => m==='daily' ? 'Daily Throwdown' : m==='random' ? 'Random 9' : THEME_NAME[m]||'Random 9';
 let genV2=true;   // course generation v2: tighter OB, bigger lobed ponds (Today's Course uses it from 2026-12-17)
 let tdZoom=1, tdPinch=null, tdAimBefore=null; const tdPtrs=new Map();
 let tdWhole=false, tdPan={x:0,y:0}, tdAim0=null, tdPanDrag=null, tdBlindSaid=false;
