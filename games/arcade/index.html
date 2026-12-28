@@ -605,7 +605,7 @@ const ACH = [
   ['messiah','Frolf Messiah','Finish 5 under or better'], ['r1000','Thousand Rated','Get a 1000+ round rating'], ['downtown','From Downtown','Throw in from 40 m or more'],
   ['sniper','Circle 2 Sniper','Make a putt from 15 m or more'], ['trees3','Three Trees, One Hole','Hit 3 trees on one hole'], ['tree10','Tree Magnet','Hit 10 trees in one round'],
   ['splash','Wet Sock','Find the water'], ['ob','Past the Rope','Go OB'], ['fore','FORE!','Hit a spectator'], ['spit','Spit Take','Get spit out of the chains'],
-  ['squirrel',"Squirrel'd",'Get your disc moved by a squirrel'], ['goose','Goose Victim','Get a foot fault from Goose'], ['locwin','Stepped Back','Win the argument for Locrashtro'],
+  ['squirrel',"Squirrel'd",'Get your disc moved by local wildlife'], ['goose','Goose Victim','Get a foot fault from Goose'], ['locwin','Stepped Back','Win the argument for Locrashtro'],
   ['loclose','Made a Scene','Lose the argument with Locrashtro'], ['punch','Turf Puncher','Make Hawk punch the ground'], ['mull','Do-Over',"Use Champ's mulligan"],
   ['mugged','Good Samaritan','Help the woods guys find their disc'], ['karma','Bad Karma','Walk away from the woods guys'],
   ['mercy','Mercy Rule','Get picked up by the mercy rule'], ['legends','Full Roster','Finish a round with every character'], ['streak3','Daily Grinder',"Play Today's Course 3 days in a row"],
@@ -1091,10 +1091,71 @@ function drawGuy(k, x, y, s, face, punch=0){ const L=LOOKS[k]||LOOKS.dude;
   else if(L.shades){ ctx.fillStyle='#1d1d1d'; ctx.fillRect(3,-112,12,5); ctx.fillRect(-4,-111,8,2); } else { ctx.fillStyle='#1d1d1d'; ctx.fillRect(7,-110,2,2); }
   ctx.restore();
 }
+// themed casts (John 2026-12-28): same jobs on every course (walker, walk-and-stop, group with changing height, critter), different people
+const CAST={ park:{granny:'Granny', phone:'Chad', yoga:'The Namastays'}, urban:{granny:'Meter Maid', phone:'Delivery Guy', yoga:'The Skate Crew'},
+  disco:{granny:'Disco Granny', phone:'Mr. Boogie', yoga:'The Line Dancers'}, winter:{granny:'Shovel Granny', phone:'Ice Fisherman', yoga:'The Snowman Crew'} };
+const thK = () => (tdHole && tdHole.theme) || 'park';
+const castName = k => k==='loc' ? 'Locrashtro' : (CAST[thK()]||CAST.park)[k];
+const CAST_LINES={
+  urban:{ grumble:{granny:["The meter maid's out. Nobody park badly.","She's ticketing the tee pad.","Don't make eye contact with the meter maid."],
+      phone:["Delivery guy's lost again.","Buddy, the address isn't on the fairway.","Someone's pad thai is getting cold."],
+      yoga:["Skaters. On the fairway. Of course.","Can you kickflip somewhere else?","The Skate Crew is grinding my line."]},
+    mutter:["Expired. Expired. Also expired.","You can't park a frisbee here.","That's a ticket. That's a ticket too.","Frisbee golfers. Not one valid permit."],
+    hit:{granny:"That's assault on a city employee!", phone:"Bro, the food! The FOOD!", yoga:"Sick. Do it again."},
+    talk:["Is it 4B or 4D?","I'm outside. No, other outside.","The app says I'm here.","Leaving it by the dumpster."], crew:["Gnarly.","Did you film that?","One more try."],
+    critter:["A pigeon walked off with your disc. Classic city.","Pigeon interference! He dragged it.","City pigeon. Zero fear, zero manners."] },
+  disco:{ grumble:{granny:["Disco Granny's on skates. Look out.","Granny's got moves and a grudge.","Ma'am, the rink is that way!"],
+      phone:["Mr. Boogie's pointing at the sky again.","Sir, the dance floor is by the basket.","Nice suit. Wrong fairway."],
+      yoga:["Line dancers. Right in my line.","Can you electric slide somewhere else?","Five, six, seven, eight... MOVE."]},
+    mutter:["In my day we danced, we didn't fling frisbees.","Boogie or get off the floor.","Frisbee golfers. No rhythm, the lot of you.","Get down tonight. Not on my rink."],
+    hit:{granny:"Watch it! These skates are vintage!", phone:"You scuffed the suit, man!", yoga:"You broke the line!"},
+    talk:["Night fever!","Feel the groove.","Look! Up there!","Is that the mirror ball? It's beautiful."], crew:["Five, six, seven, eight!","Slide to the left!","And DIP!"],
+    critter:["A raccoon in shades swiped your disc. Smooth.","Raccoon interference! He moonwalked it away.","Trash panda's got moves. And your disc."] },
+  winter:{ grumble:{granny:["Shovel Granny. We're in her driveway again.","Careful, she's armed with a shovel.","Ma'am, this is a fairway, not your driveway!"],
+      phone:["The ice fisherman's telling the fish story again.","Buddy, the lake is that way.","He caught one fish in 1987. He'll tell you."],
+      yoga:["They're building a snowman on the fairway.","That snowman keeps getting taller.","Frosty's in my line."]},
+    mutter:["Off my driveway, you frisbee hooligans.","I just shoveled that.","Frisbee golf in winter. Lunatics.","Plowed this whole path for nobody."],
+    hit:{granny:"I'll shovel YOU next!", phone:"You scared off the fish!", yoga:"You knocked Frosty's head off!"},
+    talk:["It was THIS big.","Biggest walleye of '87.","They're biting today. I can feel it.","Never trust thin ice. Trust me."], crew:["Bigger!","Needs a carrot.","Roll it, roll it!"],
+    critter:["A snowshoe hare hopped off with your disc.","Hare interference! Didn't even see him.","White on white. That hare was invisible."] },
+};
+// what a spectator says right now (or null): muttering, on the phone, the group's chatter, or a yelp right after being hit
+function specText(k, ph, moving){ const L=CAST_LINES[thK()];
+  if(k==='loc') return grannyOof>0 ? "STEP BACK!" : (T+ph)%9<3 ? ["Don't film me.","I'm just walking here.","Who's marshalling this?"][Math.floor((T+ph)/9)%3] : null;
+  if(k==='granny'){ if(grannyOof>0) return L?L.hit.granny:"Watch it, you low life!"; const m=L?L.mutter:MUTTERS; return (T+ph)%9<3.5 ? m[Math.floor((T+ph)/9)%m.length] : null; }
+  if(k==='phone'){ if(grannyOof>0) return L?L.hit.phone:"Hang on, something hit me."; const m=L?L.talk:PHONE_LINES; return !moving ? m[Math.floor((T+ph)/7)%m.length] : null; }
+  if(grannyOof>0) return L?L.hit.yoga:"Excuse me. We're centering."; const m=L?L.crew:["Breathe in...","...and out.","Namaste."]; return (T+ph)%10<3 ? m[Math.floor((T+ph)/10)%m.length] : null; }
+const critterQ = () => (CAST_LINES[thK()]||{}).critter || Q.squirrel;
 const MUTTERS=["Frisbee golfers. Low lifes, the lot of you.","Bunch of frisbee-flinging low lifes.","Frisbee golf. Honestly. Low lifes.","Low lifes, every one of 'em."];
+// a plain side-view person for the themed casts (units: 120 ≈ 1.8 m tall, facing +x); returns where the head and shoulders ended up
+function sidePerson(o){ const w=o.walk||0, c=o.crouch||0, sp=o.spread||0, hip=-55+c*22, sh=-98+c*30;
+  ctx.strokeStyle=o.pants; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(-4,hip); ctx.lineTo(-4-w*8-sp,-5); ctx.moveTo(4,hip); ctx.lineTo(4+w*8+sp,-5); ctx.stroke();
+  ctx.fillStyle=o.shoes||'#1d1d1d'; ctx.fillRect(-11-w*8-sp,-6,13,6); ctx.fillRect(-1+w*8+sp,-6,13,6);
+  ctx.fillStyle=o.top; ctx.fillRect(-12,sh,24,hip-sh+4);
+  ctx.strokeStyle=o.sleeve||o.top; ctx.lineWidth=6; ctx.beginPath(); (o.arms||[[-10-w*4,sh+38],[10+w*4,sh+38]]).forEach(([ax,ay],i)=>{ ctx.moveTo(i?8:-8,sh+4); ctx.lineTo(ax,ay); }); ctx.stroke();
+  const hy=sh-16; ctx.fillStyle=o.skin||'#d9b08c'; ctx.beginPath(); ctx.arc(2,hy,11,0,7); ctx.fill(); ctx.fillStyle='#1d1d1d'; ctx.fillRect(7,hy-1,2,2);
+  if(o.hair){ ctx.fillStyle=o.hair; ctx.beginPath(); ctx.arc(0,hy-5,10,Math.PI,0); ctx.fill(); }
+  return {hy, sh, hip}; }
+function drawGrannyTheme(v,th){
+  const g=granny, gx=grannyX(g,T), dir=grannyDir(g,T), base=v.sy(gnd(gx)), s=v.ppm*GRANNY_H/120, walk=state==='paused'?0:Math.sin(T*g.sp*14), oofT=Math.max(0,grannyOof);
+  ctx.save(); ctx.translate(v.sx(gx), base); ctx.scale(dir*s, s); ctx.lineCap='round'; if(oofT>0) ctx.rotate(-0.15*Math.sin(oofT*12));
+  if(th==='urban'){ const b=sidePerson({pants:'#2f3e6b', top:'#3f5a8a', walk, skin:'#e2c2a4', hair:'#cfcfcf', arms:[[-10-walk*4,-60],[18,-74]]});
+    ctx.fillStyle='#e0c03a'; ctx.fillRect(-12,b.sh+20,24,4);                                                   // reflective stripe
+    ctx.fillStyle='#1d2a4a'; ctx.fillRect(-10,b.hy-16,24,7); ctx.fillRect(4,b.hy-11,14,3);                       // cap and brim
+    ctx.fillStyle='#fffaf0'; ctx.fillRect(16,-82,10,13); ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1; ctx.strokeRect(16,-82,10,13); }   // ticket book
+  else if(th==='disco'){ const b=sidePerson({pants:'#ff4fc0', top:'#c9c9e0', walk:walk*0.4, skin:'#e2c2a4', arms:[[-20,-90],[20,-98]], shoes:'#fffaf0'});
+    ctx.fillStyle='#ff9fd8'; for(let i=0;i<6;i++){ ctx.beginPath(); ctx.arc(-8+i*4,b.hy-8+(i%2)*3,7,0,7); ctx.fill(); }   // big pink curls
+    ctx.fillStyle='#fffaf0'; for(let i=0;i<8;i++) if((i+Math.floor(T*5))%3===0) ctx.fillRect(-10+(i%4)*6,b.sh+6+Math.floor(i/4)*14,2,2);   // sequins
+    ctx.fillStyle='#1d1d1d'; [-8,4].forEach(x=>{ ctx.beginPath(); ctx.arc(x-walk*3,-1,2.5,0,7); ctx.arc(x+6-walk*3,-1,2.5,0,7); ctx.fill(); }); }   // roller skate wheels
+  else { const b=sidePerson({pants:'#3a4a5a', top:'#4f6f8f', walk, skin:'#e2c2a4', arms:[[-10-walk*4,-60],[16,-70]], shoes:'#3a2a1c'});
+    ctx.fillStyle='#b84a3a'; ctx.beginPath(); ctx.arc(1,b.hy-6,11,Math.PI,0); ctx.fill(); ctx.fillStyle='#fffaf0'; ctx.beginPath(); ctx.arc(1,b.hy-18,4,0,7); ctx.fill();   // knit hat
+    ctx.strokeStyle='#7a5a3a'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(16,-70); ctx.lineTo(28,-6); ctx.stroke(); ctx.fillStyle='#8f9aa3'; ctx.fillRect(22,-8,16,6); }   // snow shovel
+  ctx.restore();
+  const text=specText('granny',g.ph,true); if(text) bubble(v.sx(gx), base-GRANNY_H*v.ppm-34, text); }
 function drawGranny(v){
   if(granny.k==='phone') return drawPhoneGuy(v);
   if(granny.k==='yoga') return drawYoga(v);
+  if(thK()!=='park') return drawGrannyTheme(v,thK());
   const gx=grannyX(granny,T), dir=grannyDir(granny,T), base=v.sy(gnd(gx)), s=v.ppm*GRANNY_H/120;
   const walk = state==='paused' ? 0 : Math.sin(T*granny.sp*14), oofT=Math.max(0,grannyOof);
   ctx.save(); ctx.translate(v.sx(gx), base); ctx.scale(dir*s, s); ctx.lineCap='round';
@@ -1117,7 +1178,7 @@ function drawGranny(v){
   ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.arc(7,-107,3,0,7); ctx.stroke();
   ctx.restore();
   // muttering: a few seconds on, a few off; something sharper right after being hit
-  const cyc=(T+granny.ph)%9, text = grannyOof>0 ? "Watch it, you low life!" : cyc<3.5 ? MUTTERS[Math.floor((T+granny.ph)/9)%MUTTERS.length] : null;
+  const text=specText('granny',granny.ph,true);
   if(text) bubble(v.sx(gx), base-GRANNY_H*v.ppm-34, text);
 }
 function bubble(x, by, text){
@@ -1129,7 +1190,24 @@ function bubble(x, by, text){
 }
 // oblivious guy on his phone: wanders, stops to talk, never looks up
 const PHONE_LINES=["No, I'm at the park.","Can you hear me now?","Yeah. Yeah. No. Yeah.","Circle back on that.","Hello? You're breaking up."];
+function drawPhoneTheme(v,th){
+  const g=granny, gx=grannyX(g,T), dir=grannyDir(g,T), base=v.sy(gnd(gx)), s=v.ppm*1.8/120, mov=specMoving(g,T) && state!=='paused', walk=mov?Math.sin(T*9):0, oofT=Math.max(0,grannyOof);
+  ctx.save(); ctx.translate(v.sx(gx), base); ctx.scale(dir*s, s); ctx.lineCap='round'; if(oofT>0) ctx.rotate(-0.12*Math.sin(oofT*12));
+  if(th==='urban'){ ctx.fillStyle='#3aa0a0'; ctx.fillRect(-30,-108,20,30); ctx.fillStyle='#fffaf0'; ctx.font='bold 9px sans-serif'; ctx.textAlign='center'; ctx.fillText('EATS',-20,-90);   // insulated food bag
+    const b=sidePerson({pants:'#2b2b2b', top:'#c8402f', walk, arms:[[-10-walk*4,-60],mov?[12+walk*4,-60]:[16,-104]]});
+    ctx.fillStyle='#c8402f'; ctx.fillRect(-10,b.hy-16,22,7); ctx.fillRect(8,b.hy-11,10,3); if(!mov){ ctx.fillStyle='#1d1d1d'; ctx.fillRect(14,-112,6,10); } }   // cap; phone held out, looking for the address
+  else if(th==='disco'){ const b=sidePerson({pants:'#f4f0e6', top:'#f4f0e6', walk, spread:mov?0:6, shoes:'#1d1d1d', arms:mov?[[-10-walk*4,-60],[10+walk*4,-60]]:[[-14,-62],[22,-150]]});
+    ctx.fillStyle='#1d1d1d'; ctx.beginPath(); ctx.moveTo(-3,b.sh); ctx.lineTo(3,b.sh+18); ctx.lineTo(9,b.sh); ctx.fill();   // black shirt, big collar
+    ctx.fillStyle='#2a1a10'; ctx.beginPath(); ctx.arc(0,b.hy-6,14,0,7); ctx.fill(); }                                   // big hair
+  else { const b=sidePerson({pants:'#5a4a3a', top:'#a83a2a', walk:walk*0.6, arms:mov?[[-10,-60],[18,-80]]:[[-10,-60],[26,-84]]});
+    ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.5; ctx.beginPath(); for(let i=0;i<4;i++){ ctx.moveTo(-12,b.sh+8+i*9); ctx.lineTo(12,b.sh+8+i*9); } ctx.moveTo(0,b.sh); ctx.lineTo(0,b.hip); ctx.stroke();   // plaid
+    ctx.fillStyle='#7a5a3a'; ctx.fillRect(-11,b.hy-18,26,10); ctx.fillRect(-13,b.hy-10,6,14);                             // trapper hat
+    ctx.strokeStyle='#5e3a1c'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(18,-80); ctx.lineTo(-20,-170); ctx.stroke();      // fishing rod over the shoulder
+    if(!mov){ ctx.fillStyle='#8fa080'; ctx.beginPath(); ctx.ellipse(34,-86,11,5,0,0,7); ctx.fill(); ctx.beginPath(); ctx.moveTo(44,-86); ctx.lineTo(50,-92); ctx.lineTo(50,-80); ctx.fill(); } }   // the fish (this big)
+  ctx.restore();
+  const text=specText('phone',g.ph,mov); if(text) bubble(v.sx(gx), base-1.8*v.ppm-34, text); }
 function drawPhoneGuy(v){
+  if(thK()!=='park') return drawPhoneTheme(v,thK());
   const g=granny, gx=grannyX(g,T), dir=grannyDir(g,T), base=v.sy(gnd(gx)), s=v.ppm*1.8/120, mov=specMoving(g,T) && state!=='paused';
   const walk = mov ? Math.sin(T*9) : 0, oofT=Math.max(0,grannyOof);
   ctx.save(); ctx.translate(v.sx(gx), base); ctx.scale(dir*s, s); ctx.lineCap='round';
@@ -1145,11 +1223,31 @@ function drawPhoneGuy(v){
   ctx.fillStyle='#1d1d1d'; ctx.fillRect(8,-121,5,12);                                                                                    // phone
   ctx.fillStyle='#1d1d1d'; ctx.fillRect(4,-116,2,2);                                                                                     // eye, looking at nothing
   ctx.restore();
-  const text = grannyOof>0 ? "Hang on, something hit me." : !mov ? PHONE_LINES[Math.floor((T+g.ph)/7)%PHONE_LINES.length] : null;
+  const text=specText('phone',g.ph,mov);
   if(text) bubble(v.sx(gx), base-1.8*v.ppm-34, text);
 }
 // yoga class: 2-3 people holding the same pose; tree pose is tall, downward dog is low
+function drawCrewTheme(v,th){
+  const g=granny, gx=grannyX(g,T), pose=yogaPose(g,T), s=v.ppm*1.7/120, oofT=Math.max(0,grannyOof);
+  const cols = th==='urban' ? [['#3a3a3a','#5a7a9a'],['#2b4a2b','#c8402f'],['#3a2b2b','#e0a040']] : th==='disco' ? [['#1d1d1d','#ff4fc0'],['#1d1d1d','#35e0ff'],['#1d1d1d','#b6ff3b']] : [['#3a4a5a','#b84a3a'],['#3a4a5a','#3a6a9a'],['#3a4a5a','#5a8a4a']];
+  if(th==='winter'){ const sx=gx+((g.n-1)/2+0.9), b=v.sy(gnd(sx)), Hm=pose==='tree'?2.0:pose==='dog'?0.85:1.6, k=Hm*v.ppm;   // the snowman, taller the longer they work on it
+    ctx.fillStyle='#f4f7f9'; ctx.strokeStyle='#9fb0bd'; ctx.lineWidth=1; [[0.22,0.45],[0.55,0.32],[0.83,0.2]].forEach(([f,r],i)=>{ if(pose==='dog' && i===2) return; ctx.beginPath(); ctx.arc(v.sx(sx), b-k*f*(pose==='dog'?1.4:1), k*r*0.5*(pose==='dog'?1.4:1), 0, 7); ctx.fill(); ctx.stroke(); });
+    if(pose!=='dog'){ ctx.fillStyle='#e07a2a'; ctx.fillRect(v.sx(sx)+k*0.05, b-k*0.84, k*0.1, 3); ctx.fillStyle='#1d1d1d'; ctx.fillRect(v.sx(sx)-k*0.06,b-k*1.0,k*0.12,k*0.08); } }
+  for(let i=0;i<g.n;i++){ const x=gx+(i-(g.n-1)/2)*0.9, base=v.sy(gnd(x)), [pants,top]=cols[i%3];
+    ctx.save(); ctx.translate(v.sx(x), base-2); ctx.scale(s,s); ctx.lineCap='round'; if(oofT>0 && i===0) ctx.rotate(0.15*Math.sin(oofT*12));
+    if(th==='urban'){ const up = pose==='tree' ? 30 : 0; ctx.translate(0,-up);   // ollie: board and skater in the air
+      ctx.fillStyle='#8a5a32'; ctx.fillRect(-20,-4,40,4); ctx.fillStyle='#1d1d1d'; ctx.beginPath(); ctx.arc(-13,2,3,0,7); ctx.arc(13,2,3,0,7); ctx.fill();
+      const b=sidePerson({pants, top, crouch:pose==='dog'?1:0.2, spread:pose==='warrior'?6:2, arms:pose==='dog'?[[-14,-40],[16,-40]]:[[-24,-80],[24,-86]]}); ctx.fillStyle=top; ctx.beginPath(); ctx.arc(1,b.hy-6,10,Math.PI,0); ctx.fill(); }   // beanie
+    else if(th==='disco'){ ctx.fillStyle=NEON[(i*2+Math.floor(T*2.2))%5]; ctx.globalAlpha=0.6; ctx.fillRect(-22,-3,44,4); ctx.globalAlpha=1;
+      if(pose==='tree') sidePerson({pants, top, spread:4, arms:[[-12,-62],[26,-150]]});           // the disco point
+      else if(pose==='dog') sidePerson({pants, top, crouch:1, spread:10, arms:[[-22,-50],[22,-50]]});  // and DIP
+      else sidePerson({pants, top, spread:8, arms:[[-14,-60],[14,-60]]}); }                         // hands on hips
+    else { const b=sidePerson({pants, top, crouch:pose==='dog'?1:0, arms:pose==='tree'?[[18,-130],[24,-126]]:pose==='dog'?[[16,-20],[22,-22]]:[[-14,-60],[20,-70]]});
+      ctx.fillStyle=top; ctx.beginPath(); ctx.arc(1,b.hy-6,11,Math.PI,0); ctx.fill(); }
+    ctx.restore(); }
+  const text=specText('yoga',g.ph,false); if(text) bubble(v.sx(gx), v.sy(gnd(gx))-2.0*v.ppm-30, text); }
 function drawYoga(v){
+  if(thK()!=='park') return drawCrewTheme(v,thK());
   const g=granny, gx=grannyX(g,T), pose=yogaPose(g,T), s=v.ppm*1.7/120, oofT=Math.max(0,grannyOof);
   const cols=[['#d65a8a','#2b2b3a'],['#5aa88a','#3a2b2b'],['#e0a040','#2b3a3a']];
   for(let i=0;i<g.n;i++){ const x=gx+(i-(g.n-1)/2)*0.9, base=v.sy(gnd(x)), [top,bot]=cols[i%3];
@@ -1172,7 +1270,7 @@ function drawYoga(v){
       ctx.fillStyle=skin; ctx.beginPath(); ctx.arc(-1,-94,9,0,7); ctx.fill();
       ctx.strokeStyle=skin; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(-36,-78); ctx.lineTo(34,-78); ctx.stroke(); }
     ctx.restore(); }
-  const cyc=(T+g.ph)%10, text = grannyOof>0 ? "Excuse me. We're centering." : cyc<3 ? ["Breathe in...","...and out.","Namaste."][Math.floor((T+g.ph)/10)%3] : null;
+  const text=specText('yoga',g.ph,false);
   if(text) bubble(v.sx(gx), v.sy(gnd(gx))-2.0*v.ppm-30, text);
 }
 function drawBasket(v){
@@ -1228,16 +1326,27 @@ function drawSquirrel(v,dt){
   const s=squirrel; s.t+=dt; let nx;
   if(s.t<1.3) nx = s.tx - s.dir*9 + s.dir*7*(s.t/1.3);
   else if(s.t<3.8) nx = s.tx - s.dir*2 + Math.sin((s.t-1.3)*2.8)*1.6*s.dir;
-  else if(!s.kicked){ nx = s.x + s.dir*5*dt; if((s.dir>0 && nx>=s.tx) || (s.dir<0 && nx<=s.tx)){ s.kicked=true; s.kt=s.t; disc.x += s.dir*s.amt; disc.y=gnd(disc.x)+0.04; thud(); dust(disc.x); quip(pick(Q.squirrel), 2400); } }
+  else if(!s.kicked){ nx = s.x + s.dir*5*dt; if((s.dir>0 && nx>=s.tx) || (s.dir<0 && nx<=s.tx)){ s.kicked=true; s.kt=s.t; disc.x += s.dir*s.amt; disc.y=gnd(disc.x)+0.04; thud(); dust(disc.x); quip(pick(critterQ()), 2400); } }
   else nx = s.x + s.dir*6*dt;
   if(Math.abs(nx-s.x)>1e-4) s.face = nx>s.x ? 1 : -1; s.x=nx;
   const pause = s.t>1.3 && s.t<3.8 && Math.abs(Math.cos((s.t-1.3)*2.8))<0.25;
   const x=v.sx(s.x), y=v.sy(gnd(s.x)), k=Math.max(0.6, v.ppm/45), hop=pause?0:Math.abs(Math.sin(s.t*16))*6*k;
-  ctx.save(); ctx.translate(x,y-hop); ctx.scale(s.face*k,k);
+  ctx.save(); ctx.translate(x,y-hop); ctx.scale(s.face*k,k); const th=thK();
+  if(th==='urban'){ // city pigeon
+    ctx.fillStyle='#7d8590'; ctx.beginPath(); ctx.ellipse(0,-9,10,7,0,0,7); ctx.fill(); ctx.fillStyle='#5f6772'; ctx.beginPath(); ctx.moveTo(-8,-10); ctx.lineTo(-18,-6); ctx.lineTo(-8,-5); ctx.fill();
+    ctx.fillStyle='#4f7a6a'; ctx.beginPath(); ctx.arc(8,-16,4.5,0,7); ctx.fill(); ctx.fillStyle='#e0a040'; ctx.fillRect(12,-16,4,1.5); ctx.fillStyle='#c84a3a'; ctx.fillRect(-1,-2,1.5,3); ctx.fillRect(3,-2,1.5,3); ctx.fillStyle='#1d1d1d'; ctx.fillRect(9,-18,1.5,1.5); }
+  else if(th==='disco'){ // raccoon in sunglasses
+    ctx.fillStyle='#7a7a7e'; ctx.beginPath(); ctx.ellipse(0,-8,12,7,0,0,7); ctx.fill(); ctx.beginPath(); ctx.arc(11,-14,5.5,0,7); ctx.fill();
+    ctx.fillStyle='#1d1d1d'; ctx.fillRect(9,-16,9,3); ctx.fillStyle='#ff4fc0'; ctx.fillRect(10,-16,3,2); ctx.fillRect(14,-16,3,2);
+    for(let i=0;i<4;i++){ ctx.fillStyle=i%2?'#1d1d1d':'#9a9a9e'; ctx.beginPath(); ctx.ellipse(-12-i*3,-12-i*2,3.5,3,0.6,0,7); ctx.fill(); } }
+  else if(th==='winter'){ // snowshoe hare, white on white
+    ctx.fillStyle='#f4f6f8'; ctx.strokeStyle='#b8c4cc'; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(0,-8,11,7,0,0,7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(10,-14,5,0,7); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(8,-25,2,7,-0.2,0,7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.ellipse(12,-25,2,7,0.2,0,7); ctx.fill(); ctx.stroke(); ctx.fillStyle='#1d1d1d'; ctx.fillRect(11,-16,2,2); }
+  else {
   ctx.fillStyle='#8a5a32'; ctx.beginPath(); ctx.ellipse(0,-8,11,7,0,0,7); ctx.fill();
   ctx.beginPath(); ctx.arc(10,-14,5,0,7); ctx.fill();
   ctx.fillStyle='#a8744a'; ctx.beginPath(); ctx.ellipse(-12,-18,6,12,-0.5,0,7); ctx.fill();
-  ctx.fillStyle='#1d1d1d'; ctx.fillRect(11,-16,2,2);
+  ctx.fillStyle='#1d1d1d'; ctx.fillRect(11,-16,2,2); }
   ctx.restore();
   if(s.kicked && s.t-s.kt>1.5){ squirrel=null; lieX=disc.x; afterLie(); }
 }
@@ -1426,7 +1535,7 @@ const GRUMBLE = {
   loc:["Is that Locrashtro? Do NOT hit him.","Locrashtro's out here. Nobody make eye contact.","Careful. Locrashtro does not like being hit."],
   yoga:["The Namastays. On the fairway. Again.","Can you namaste somewhere else?","Who holds yoga on a fairway?","Downward dog, right in my line."],
 };
-function grumble(k){ if(k && GRUMBLE[k]) playerLine={text:pick(GRUMBLE[k]), until:T+3.8}; }
+function grumble(k){ const L=CAST_LINES[thK()], g=k!=='loc' && L ? L.grumble[k] : GRUMBLE[k]; if(k && g) playerLine={text:pick(g), until:T+3.8}; }
 function drawPlayerLine(x,y){ if(playerLine && T<playerLine.until && state!=='paused') bubble(x,y,playerLine.text); }
 
 // ----- hole setup, disc choice, aiming -----
@@ -2026,6 +2135,8 @@ function tdDrawGoose(v,g){
   ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.6*s; ctx.beginPath(); ctx.moveTo(3*s,0); ctx.lineTo(6.5*s,0); ctx.stroke();                                    // neck
   ctx.fillStyle='#1d1d1d'; ctx.beginPath(); ctx.arc(7*s,0,1.5*s,0,7); ctx.fill(); ctx.fillStyle='#fffaf0'; ctx.fillRect(6.4*s,-1.2*s,1*s,2.4*s);           // head + chinstrap
   ctx.fillStyle='#e0a040'; ctx.beginPath(); ctx.moveTo(8.3*s,-0.5*s); ctx.lineTo(9.8*s,0); ctx.lineTo(8.3*s,0.5*s); ctx.fill();                            // beak
+  if(thK()==='winter'){ ctx.fillStyle='#b84a3a'; ctx.fillRect(3.6*s,-1.3*s,1.6*s,2.6*s); ctx.fillRect(3.2*s,1.2*s,1*s,2.4*s); }                              // scarf
+  else if(thK()==='disco'){ for(let i=0;i<4;i++){ ctx.fillStyle=(i+Math.floor(T*4))%2?'#e8c547':'#fffaf0'; ctx.beginPath(); ctx.arc(4.4*s,(-1.2+i*0.8)*s,0.55*s,0,7); ctx.fill(); } }   // disco collar
   ctx.restore();
   ctx.font='11px "Permanent Marker",cursive'; ctx.textAlign='center'; const tw=ctx.measureText('Goose').width+8, ty=y+5*s+4;
   ctx.fillStyle='rgba(239,230,204,.9)'; ctx.fillRect(x-tw/2,ty,tw,14); ctx.fillStyle='#1d1d1d'; ctx.fillText('Goose',x,ty+11);
@@ -2033,24 +2144,33 @@ function tdDrawGoose(v,g){
 }
 function tdDrawSpec(v,sp){
   const c=specPos(sp,T), x=v.sx(c.x), y=v.sy(c.y), s=Math.max(2.2,v.ppm/4), L=SPEC_LEN, ux=(sp.P1.x-sp.P0.x)/L, uy=(sp.P1.y-sp.P0.y)/L;
-  const col = sp.k==='granny' ? ['#b56b8a','#cfcfcf'] : sp.k==='phone' ? ['#8fa7c4','#4a3020'] : sp.k==='loc' ? ['#6a7fd0','#b4413a'] : null;
+  const th=thK(), TC={urban:{granny:['#3f5a8a','#1d2a4a'], phone:['#c8402f','#c8402f']}, disco:{granny:['#c9c9e0','#ff9fd8'], phone:['#f4f0e6','#2a1a10']}, winter:{granny:['#4f6f8f','#b84a3a'], phone:['#a83a2a','#7a5a3a']}};
+  const col = sp.k==='loc' ? (th==='winter'?['#3a6a9a','#b4413a']:['#6a7fd0','#b4413a']) : TC[th] && TC[th][sp.k] ? TC[th][sp.k] : sp.k==='granny' ? ['#b56b8a','#cfcfcf'] : sp.k==='phone' ? ['#8fa7c4','#4a3020'] : null;
   const fig=(px,py,body,hair)=>{ ctx.fillStyle='rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px+2*s,py+3*s,5*s,6*s,0,0,7); ctx.fill();
     ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.2; ctx.fillStyle=body; ctx.beginPath(); ctx.ellipse(px,py,4*s,6*s,Math.atan2(uy,ux)+Math.PI/2,0,7); ctx.fill(); ctx.stroke();
     ctx.fillStyle=hair; ctx.beginPath(); ctx.arc(px,py,3*s,0,7); ctx.fill(); ctx.stroke(); };
-  if(sp.k==='yoga'){ const cols=['#d65a8a','#5aa88a','#e0a040'];
+  if(sp.k==='yoga'){ const cols= th==='urban'?['#5a7a9a','#c8402f','#e0a040'] : th==='disco'?['#ff4fc0','#35e0ff','#b6ff3b'] : th==='winter'?['#b84a3a','#3a6a9a','#5a8a4a'] : ['#d65a8a','#5aa88a','#e0a040'];
+    if(th==='winter'){ const o=((sp.n-1)/2+0.9), px=v.sx(c.x+ux*o), py=v.sy(c.y+uy*o), pose=yogaPose(sp,T), k=pose==='tree'?1.3:pose==='dog'?0.7:1;   // the snowman
+      ctx.fillStyle='#f4f7f9'; ctx.strokeStyle='#9fb0bd'; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(px,py,4.5*s*k,0,7); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(px,py,2.6*s*k,0,7); ctx.fill(); ctx.stroke(); ctx.fillStyle='#e07a2a'; ctx.fillRect(px,py-0.5*s,2*s,1*s); }
     for(let i=0;i<sp.n;i++){ const o=(i-(sp.n-1)/2)*0.9, px=v.sx(c.x+ux*o), py=v.sy(c.y+uy*o);
-      ctx.save(); ctx.translate(px,py); ctx.rotate(Math.atan2(uy,ux)); ctx.fillStyle='#7a5ab0'; ctx.fillRect(-3*s,-8*s,6*s,16*s); ctx.restore(); fig(px,py,cols[i%3],'#3a2b2b'); } }
+      ctx.save(); ctx.translate(px,py); ctx.rotate(Math.atan2(uy,ux));
+      if(th==='urban'){ ctx.fillStyle='#8a5a32'; ctx.fillRect(-2*s,-7*s,4*s,14*s); } else if(th==='disco'){ ctx.fillStyle=NEON[(i*2+Math.floor(T*2.2))%5]; ctx.globalAlpha=0.6; ctx.fillRect(-5*s,-5*s,10*s,10*s); ctx.globalAlpha=1; }
+      else if(th!=='winter'){ ctx.fillStyle='#7a5ab0'; ctx.fillRect(-3*s,-8*s,6*s,16*s); }
+      ctx.restore(); fig(px,py,cols[i%3],th==='winter'?cols[i%3]:'#3a2b2b'); } }
   else { fig(x,y,col[0],col[1]); const d=grannyDir(sp,T), fx=ux*d, fy=uy*d;
-    if(sp.k==='granny'){ ctx.strokeStyle='#5e3a1c'; ctx.lineWidth=Math.max(1.5,s*0.7); ctx.beginPath(); ctx.moveTo(x+fx*3*s-fy*4*s, y+fy*3*s+fx*4*s); ctx.lineTo(x+fx*7*s-fy*5*s, y+fy*7*s+fx*5*s); ctx.stroke(); }  // cane
+    if(sp.k==='granny' && th==='urban'){ ctx.fillStyle='#fffaf0'; ctx.fillRect(x+fx*4*s-fy*3*s-1.5*s, y+fy*4*s+fx*3*s-1.5*s, 3*s, 3*s); }   // ticket book
+    else if(sp.k==='granny' && th==='disco'){ ctx.fillStyle='#1d1d1d'; [-1,1].forEach(k=>{ ctx.beginPath(); ctx.arc(x+fx*k*4*s-fy*2*s, y+fy*k*4*s+fx*2*s, 1.2*s, 0, 7); ctx.fill(); }); }   // skates
+    else if(sp.k==='granny' && th==='winter'){ ctx.strokeStyle='#7a5a3a'; ctx.lineWidth=Math.max(1.5,s*0.6); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x+fx*8*s-fy*3*s, y+fy*8*s+fx*3*s); ctx.stroke(); ctx.fillStyle='#8f9aa3'; ctx.fillRect(x+fx*8*s-fy*3*s-2*s, y+fy*8*s+fx*3*s-2*s, 4*s, 4*s); }   // shovel
+    else if(sp.k==='phone' && th==='urban'){ ctx.fillStyle='#3aa0a0'; ctx.fillRect(x-fx*4*s-2.5*s, y-fy*4*s-2.5*s, 5*s, 5*s); }   // food bag on his back
+    else if(sp.k==='phone' && th==='disco'){ if(!specMoving(sp,T)){ ctx.strokeStyle='#f4f0e6'; ctx.lineWidth=Math.max(1.5,s*0.8); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+fx*7*s+fy*4*s, y+fy*7*s-fx*4*s); ctx.stroke(); } }   // pointing at the sky
+    else if(sp.k==='phone' && th==='winter'){ ctx.strokeStyle='#5e3a1c'; ctx.lineWidth=Math.max(1,s*0.4); ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+fx*10*s-fy*6*s, y+fy*10*s+fx*6*s); ctx.stroke(); }   // fishing rod
+    else if(sp.k==='granny'){ ctx.strokeStyle='#5e3a1c'; ctx.lineWidth=Math.max(1.5,s*0.7); ctx.beginPath(); ctx.moveTo(x+fx*3*s-fy*4*s, y+fy*3*s+fx*4*s); ctx.lineTo(x+fx*7*s-fy*5*s, y+fy*7*s+fx*5*s); ctx.stroke(); }  // cane
     else if(sp.k==='loc'){ ctx.fillStyle='#6fbf4a'; ctx.beginPath(); ctx.arc(x-fy*2*s,y+fx*2*s,1.6*s,0,7); ctx.fill(); ctx.fillStyle='#e8c547'; ctx.beginPath(); ctx.arc(x+fy*2*s-fx*1.5*s,y-fx*2*s-fy*1.5*s,1.4*s,0,7); ctx.fill(); ctx.fillStyle='#2a1a10'; ctx.beginPath(); ctx.arc(x+fx*2.6*s,y+fy*2.6*s,1.4*s,0,7); ctx.fill(); }  // tie-dye jersey, red cap, beard
     else { ctx.fillStyle='#1d1d1d'; ctx.fillRect(x-fy*3.5*s-1.5*s, y+fx*3.5*s-1.5*s, 3*s, 3*s); } }                                                                              // phone at the ear
   // name tag so people learn who's who
-  ctx.font='11px "Permanent Marker",cursive'; ctx.textAlign='center'; const tag={granny:'Granny',phone:'Chad',yoga:'The Namastays',loc:'Locrashtro'}[sp.k], tw=ctx.measureText(tag).width+8, ty=y+(sp.k==='yoga'?12:8)*s+4;
+  ctx.font='11px "Permanent Marker",cursive'; ctx.textAlign='center'; const tag=castName(sp.k), tw=ctx.measureText(tag).width+8, ty=y+(sp.k==='yoga'?12:8)*s+4;
   ctx.fillStyle='rgba(239,230,204,.9)'; ctx.fillRect(x-tw/2,ty,tw,14); ctx.fillStyle='#1d1d1d'; ctx.fillText(tag,x,ty+11);
-  const text = sp.k==='granny' ? (grannyOof>0 ? "Watch it, you low life!" : (T+sp.ph)%9<3.5 ? MUTTERS[Math.floor((T+sp.ph)/9)%MUTTERS.length] : null)
-    : sp.k==='phone' ? (grannyOof>0 ? "Hang on, something hit me." : !specMoving(sp,T) ? PHONE_LINES[Math.floor((T+sp.ph)/7)%PHONE_LINES.length] : null)
-    : sp.k==='loc' ? (grannyOof>0 ? "STEP BACK!" : (T+sp.ph)%9<3 ? ["Don't film me.","I'm just walking here.","Who's marshalling this?"][Math.floor((T+sp.ph)/9)%3] : null)
-    : (grannyOof>0 ? "Excuse me. We're centering." : (T+sp.ph)%10<3 ? ["Breathe in...","...and out.","Namaste."][Math.floor((T+sp.ph)/10)%3] : null);
+  const text = specText(sp.k, sp.ph, specMoving(sp,T));
   if(text && x>0 && x<W && y>40 && y<H) bubble(x, y-14*s-30, text);
 }
 function tdDrawDisc(v,q){
@@ -2212,6 +2332,14 @@ function drawLoc(x,y,s,beaten){ ctx.save(); ctx.translate(x,y); ctx.scale(s,s); 
   ctx.fillStyle='#1d1d1d'; ctx.fillRect(8,-111,2,2);
   ctx.fillStyle='#b4413a'; ctx.beginPath(); ctx.moveTo(-14,-114); ctx.quadraticCurveTo(-13,-130,1,-130); ctx.quadraticCurveTo(14,-129,14,-114); ctx.fill();   // faded red cap
   ctx.beginPath(); ctx.moveTo(8,-117); ctx.quadraticCurveTo(20,-121,25,-113); ctx.quadraticCurveTo(18,-115,8,-113); ctx.fill();
+  const th=thK();
+  if(th==='winter'){ // parka and snow pants over the tie-dye
+    ctx.strokeStyle='#2b3a4a'; ctx.lineWidth=7; ctx.beginPath(); ctx.moveTo(-3,-50); ctx.lineTo(-8,0); ctx.moveTo(3,-50); ctx.lineTo(8,0); ctx.stroke();
+    ctx.fillStyle='#3a6a9a'; ctx.fillRect(-15,-100,30,48); ctx.strokeStyle='#2b4f75'; ctx.lineWidth=1.5; ctx.beginPath(); for(let k=0;k<4;k++){ ctx.moveTo(-15,-88+k*11); ctx.lineTo(15,-88+k*11); } ctx.stroke();
+    ctx.fillStyle='#e9e4da'; ctx.fillRect(-15,-102,30,5); }   // fur trim
+  else if(th==='disco'){ // gold chain, medallion and shades
+    ctx.strokeStyle='#e8c547'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(-6,-97); ctx.quadraticCurveTo(2,-80,10,-97); ctx.stroke(); ctx.fillStyle='#e8c547'; ctx.beginPath(); ctx.arc(2,-84,4,0,7); ctx.fill();
+    ctx.fillStyle='#1d1d1d'; ctx.fillRect(2,-113,13,4); }
   ctx.restore(); }
 addEventListener('pointerdown', e=>{ if(state!=='fight') return; if(e.target.closest && e.target.closest('#menuBtn,#mute,.corner')) return; e.preventDefault(); e.stopPropagation(); fightTap(); }, true);
 addEventListener('keydown', e=>{ if(state==='fight' && (e.key===' '||e.key==='Enter')){ e.preventDefault(); e.stopPropagation(); fightTap(); } }, true);
