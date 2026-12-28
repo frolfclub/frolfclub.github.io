@@ -98,6 +98,10 @@
   #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:auto; top:44px; right:auto; left:6px; }  /* putting view: top-left in the sky, clear of the basket and the power meter */
   @media (max-width:640px) { #modeBtn.inputt { top:118px; } } #modeBtn.hide { display:none; }
   #card .big.winter { background:linear-gradient(#e9f0f4,#c9d6de); color:#24394a; grid-column:1/-1; flex-basis:100%; }
+  #card .big.th-winter { background:linear-gradient(#e9f0f4,#c9d6de); color:#24394a; }
+  #card .big.th-urban { background:linear-gradient(#c9c4b8,#9d978b); color:#2a2622; }
+  #card .big.th-disco { background:linear-gradient(#3a1f6a,#1c0f3a); color:#ffd6f5; text-shadow:0 0 6px #ff4fc0; }
+  #card .big.th-disco small { color:#bfe9ff; }
   .bagb.stolen { opacity:.45; filter:grayscale(1); cursor:not-allowed; }
   .card table td.u { background:#dfe9c8; } .card table td.o { background:#f1d3c2; } .card table td.uu { background:#9fc475; } .card table td.oo { background:#de9878; }
   #toast { position:fixed; left:50%; top:52px; z-index:30; transform:translate(-50%,-30px) rotate(-1.5deg); opacity:0; visibility:hidden; transition:transform .35s, opacity .35s, visibility 0s .35s; background:var(--grain), #f3ead2; border:2px solid var(--ink); box-shadow:3px 4px 0 rgba(0,0,0,.35); padding:6px 14px 7px; text-align:center; pointer-events:none; max-width:86vw; }
@@ -217,6 +221,8 @@ function spitSnd(k=1){ const a=A(); if(!a) return; const t=a.currentTime; k=Math
   nz(a,t,0.06,0.3*k,'highpass',2500); for(let i=0;i<10*k;i++) metal(a,t+Math.random()*0.18,2500+Math.random()*3000,0.08,0.05,[1,2.4]);
   metal(a,t,440,0.4,0.1); }
 // bounces: pole = hollow "tonk", band = dull clank, cage/other = mid clang
+// a quiet, short car alarm (a few whoops) when a disc hits a parked car
+function carAlarm(){ const a=A(); if(!a) return; const t=a.currentTime; for(let i=0;i<4;i++){ tone('square', i%2?720:960, t+0.15+i*0.16, 0.13, 0.018, a); } }
 function clank(kind){ const a=A(); if(!a) return; const t=a.currentTime;
   if(kind==='pole' && smp(pickS('pole1','pole2'),0.7,jit())) return;
   if(kind==='band' && smp('band',0.8,jit())) return;
@@ -292,6 +298,10 @@ const Q = {
   kickB:["Tree'd. Spat right back at you.","Leaf it to you to find the one tree.","That tree has eaten 4,819 discs."],
   kickD:["Tree'd. Straight down like a sad leaf.","The branches took a toll."],
   bush:["Into the bushes. Mind the poison ivy.","Shrubbery! (Ni!)","Lost in the hedge. Found it. Barely."],
+  car:["Hit a car. Nobody saw. Keep walking.","Car alarm! That's an urban birdie.","Dinged a Civic. Leave a note? Nah."],
+  dump:["DUMPSTER. Your disc smells like that now.","Clang! Straight off the dumpster.","Off the dumpster. Very on brand."],
+  lamp:["Light pole. PING.","Off the street light. Rude."],
+  stack:["BONG. Off the shipping container.","The container wins. It always wins."],
   pine:["Pine'd! Needles everywhere.","The pine said no. Smells nice though."],
   trunk:["Straight into the trunk. Bark-tastic.","*THWACK* The tree is fine, thanks for asking."],
   relief:["Unplayable lie. Take relief, nobody's checking.","Relief taken. The rules official is a squirrel."],
@@ -414,7 +424,7 @@ const gnd = x => groundAt(terr,x);
 function newGame(m){
   gen++; mode=m; squirrel=null; particles=[]; night=false;
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
-  genV2 = m!=='daily' || todayKey()>='2026-12-17'; genWinter = m==='winter'; course = tdMakeCourse(seed); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; woods=null; woodsUsed=false; stolen=null; setupHole();
+  genV2 = m!=='daily' || todayKey()>='2026-12-17'; course = tdMakeCourse(seed, m==='random' ? 'mix' : m==='daily' ? dailyTheme() : m); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; woods=null; woodsUsed=false; stolen=null; setupHole();
 }
 function setupHole(){ tdSetupHole(); setZoom(1); setWhole(false); RS.treeHole=0; hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
   // last hole's result: style for birdies and better; Pablo sulks after a bogey
@@ -423,7 +433,7 @@ function setupHole(){ tdSetupHole(); setZoom(1); setWhole(false); RS.treeHole=0;
   if(sulking) later(()=>{ playerLine={text:pick(["...","Don't talk to me.","That bogey was the wind.","I'm fine. Totally fine."]), until:T+3.5}; quip("Pablo is sulking. Tiny wobble this hole.",2000); },900);
   else if(tdHole.spec) later(()=>{ if(tdHole.spec) grumble(tdHole.spec.k); },1600);
   if(tdHole.goose && !gooseUsed) later(()=>{ playerLine={text:"Goose is watching my feet. Clean releases only.", until:T+3.8}; }, tdHole.spec?5000:2200);
-  state='aim'; tdSnapCam(); updateHud(); quip(`Hole ${hole} · Par ${tdHole.par} · ${Math.round(tdHole.len)} m${tdHole.tight?' · tight OB':''}`, 2000);
+  state='aim'; tdSnapCam(); updateHud(); quip(`${mode==='random'||(mode==='daily'&&hole===1)?THEME_NAME[tdHole.theme]+' · ':''}Hole ${hole} · Par ${tdHole.par} · ${Math.round(tdHole.len)} m${tdHole.tight?' · tight OB':''}`, 2000);
   if(tdHole.tight && !tdHole.spec) later(()=>{ playerLine={text:"Tight OB on this one. Keep it on the grass.", until:T+3.5}; },2200); }
 function resetDisc(){ disc = { x:lieX, y:gnd(lieX)+TEE_Y, vx:0, vy:0, spin:0, trail:[], phase:'aim', treed:false, mandoMiss:false, grannyHit:false }; }
 function updateHud(){
@@ -434,7 +444,7 @@ function updateHud(){
   $('mulBtn').classList.toggle('hide', !(charKey==='champ' && !mulUsed && mulSnap && scene==='td' && state==='aim'));
   $('modeBtn').classList.toggle('hide', !mOK); $('modeBtn').classList.toggle('inputt', scene==='putt');
   $('modeBtn').innerHTML = scene==='putt' ? 'Throw it instead<small>top-down view, meter</small>' : 'Putt it<small>switch to putting view</small>';
-  $('hHole').textContent = (mode==='daily'?'★ ':mode==='winter'?'❄ ':'')+`Hole ${hole}/${HOLES} · Par ${tdHole?tdHole.par:3}`;
+  $('hHole').textContent = (mode==='daily'?'★ ':'')+(tdHole?THEME_ICON[tdHole.theme]||'':'')+`Hole ${hole}/${HOLES} · Par ${tdHole?tdHole.par:3}`;
   if(scene==='td'){
     $('hDist').textContent = `${Math.round(tdDistPin(lie))} m to pin${tdInRough(lie)?' · rough':''} · Throw ${th}`;
     const wm=Math.hypot(tdWind.x,tdWind.y);
@@ -507,7 +517,7 @@ const FX = {
   mando: o => { disc.missedHoop=o; buzz(); quip(pick(Q.mando)); quipped=true; },
   granny: () => { playerLine={text:pick(["Sorry! You were in the way though.","My bad! ...Kind of your bad too.","FORE! (Too late.)"]), until:T+3}; const k=granny&&granny.k; oof(k==='phone'?0.6:k==='yoga'?1.25:1); grannyOof=1.2; quip("You hit a spectator. +1 and re-putt."); quipped=true; },
   tree: (o,k) => { leaves(o); treeSnd(); quipped=false; rsTree();
-    say(o.t==='bush'?Q.bush : o.t==='pine'?Q.pine : k==='F'?Q.kickF : k==='B'?Q.kickB : Q.kickD); },
+    say(o.t==='bush'?(o.look&&Q[o.look]||Q.bush) : o.t==='pine'?Q.pine : k==='F'?Q.kickF : k==='B'?Q.kickB : Q.kickD); },
   trunk: () => { clank('trunk'); say(Q.trunk); },
   land: d => { thud(); dust(d.x); },
   bounce: (d,kind) => { clank(kind); if(kind==='band' && !d.band){ d.band=true; addStyle(50); updateHud(); } quip(pick(Q[kind])); quipped=true; },
@@ -616,7 +626,7 @@ function rsHole(madeFrom, putt){ const i=scores.length-1, v=scores[i], par=cours
   if(i>=2 && [0,1,2].every(k=>scores[i-k]<course[i-k].par)) ach('chain3');
   if(!putt && madeFrom>=40) ach('downtown'); if(putt && madeFrom>=15) ach('sniper'); }
 // rating: ~970 = even par on an average course (John: was too generous); 20 points a stroke (9 holes). Tougher courses (more water, trees, length) expect more.
-function courseExp(c){ const sum=f=>c.reduce((s,h)=>s+f(h),0); return sum(h=>h.par)+3+0.4*(sum(h=>h.ponds.filter(q=>!q.lobe).length)-4.4)+(sum(h=>h.trees.length*(h.winter?0.55:1))-636)/60+(c[0]&&c[0].winter?2:0)+(sum(h=>h.len)-993)/60; }
+function courseExp(c){ const sum=f=>c.reduce((s,h)=>s+f(h),0); return sum(h=>h.par)+3+0.4*(sum(h=>h.ponds.filter(q=>!q.lobe).length)-4.4)+(sum(h=>h.trees.length*(h.winter?0.55:h.urban?0.8:1))-636)/60+sum(h=>h.winter?2/9:h.urban?3/9:0)+(sum(h=>h.len)-993)/60; }
 const roundRating = (tot,c) => Math.round(910+20*(courseExp(c)-tot));
 const ratingTier = r => r>=1050?'Frolf Messiah': r>=1010?'Touring Am': r>=970?'Chain Banger': r>=930?'League Night Hero': r>=880?'Weekend Warrior': r>=820?'Parking Lot Pro':'Bag Carrier Emeritus';
 // end of round bookkeeping: lifetime, last 10, streak, badges. Returns what the card needs.
@@ -696,7 +706,7 @@ function endGame(){
   state='over'; scene='td'; setZoom(1); updateHud();
   const pars=course.map(h=>h.par), tot=scores.reduce((s,v)=>s+v,0), ptot=pars.reduce((a,b)=>a+b,0), rel=tot-ptot;
   const rating = roundRating(tot, course), title = ratingTier(rating);
-  const key = mode==='daily' ? 'frolf_arc_daily_'+todayKey() : mode==='winter' ? 'frolf_arc_best_winter' : 'frolf_arc_best_random';
+  const key = mode==='daily' ? 'frolf_arc_daily_'+todayKey() : 'frolf_arc_best_'+mode;
   let best=+LS.get(key,0)||null, newBest=false; if(!best || tot<best){ LS.set(key,tot); newBest=true; best=tot; }
   const relS = rel===0?'even':(rel>0?'+'+rel:rel);
   const fin = rsFinish(tot, ptot, rating);
@@ -761,9 +771,9 @@ function showMenu(){
     <button class="glowbtn" id="boardT" style="width:100%;text-align:center;margin:0 0 6px"><b>🏆 Today's leaderboard</b></button>
     <div class="chars" id="chars">${Object.keys(CHARS).map(k=>`<button class="disc${k===charKey?' on':''}" data-ch="${k}"><i></i><span><b>${CHARS[k].name}</b><small>${CHARS[k].stat}</small><small>+ ${CHARS[k].plus}</small><small>− ${CHARS[k].minus}</small></span></button>`).join('')}</div>
     <div class="modes">
-      <button class="big" id="mR">Random 9<small>new course every time</small></button>
-      <button class="big alt" id="mD">Today's Course<small>same course for everyone today${curStreak()?' · 🔥'+curStreak():''}</small></button>
-      <button class="big alt winter" id="mW">❄ Winter Woods<small>curvy fairways through snowy pines</small></button>
+      <button class="big" id="mR">Random 9<small>new holes every time, all the courses mixed</small></button>
+      <button class="big alt" id="mD">Today's Course<small>${THEME_NAME[dailyTheme()]} · same for everyone today${curStreak()?' · 🔥'+curStreak():''}</small></button>
+      <button class="big alt winter" id="mP">Pick a course<small>Park · Winter Woods · Urban · Disco Night</small></button>
     </div>
     <p class="rot">📱 Turn your phone sideways. Fairways are wide, phones are not.</p>`;
   showOverlay();
@@ -773,8 +783,16 @@ function showMenu(){
   $('statsT').onclick = () => showStats(showMenu); $('boardT').onclick = () => showBoard(showMenu);
   $('mR').onclick = () => start('random');
   $('mD').onclick = () => start('daily');
-  $('mW').onclick = () => start('winter');
+  $('mP').onclick = () => showPick(showMenu);
 }
+const PICKS=[['park','🌳 Park','the original: oaks, ponds and the Namastays'],['winter','❄ Winter Woods','curvy fairways through snowy pines'],
+  ['urban','🏭 Urban Industrial','concrete skips, the street is OB, dumpsters everywhere'],['disco','🪩 Disco Night','glow round, dance-floor greens, spotlights in your eyes']];
+function showPick(back){
+  $('card').innerHTML = `<h1>Pick a course<small>a new 9 every time</small></h1>
+    <div class="modes picks">${PICKS.map(([k,n,d])=>`<button class="big alt th-${k}" data-th="${k}">${n}<small>${d}</small></button>`).join('')}</div>
+    <div class="row"><button class="big alt" id="pkBack">Back</button></div>`;
+  document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>start(b.dataset.th));
+  $('pkBack').onclick=back; }
 function pauseMenu(){
   if(state==='idle' || state==='over') return showMenu();
   if(state==='paused') return resume();
@@ -856,6 +874,7 @@ function draw(dt){
   const g=ctx.createLinearGradient(0,0,0,v.groundY);
   if(night){ g.addColorStop(0,'#070b1c'); g.addColorStop(0.7,'#141d3a'); g.addColorStop(1,'#26304f'); }
   else if(tdHole && tdHole.winter){ g.addColorStop(0,'#a9b9c6'); g.addColorStop(0.7,'#dfe5ea'); g.addColorStop(1,'#eef1f3'); }
+  else if(tdHole && tdHole.urban){ g.addColorStop(0,'#8f9296'); g.addColorStop(0.7,'#d6c7a6'); g.addColorStop(1,'#e6b47a'); }
   else { g.addColorStop(0,'#9cc3c0'); g.addColorStop(0.7,'#e9dcae'); g.addColorStop(1,'#f0c98a'); }
   ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
   if(night){
@@ -863,18 +882,27 @@ function draw(dt){
     ctx.fillStyle='#f4ead0'; ctx.beginPath(); ctx.arc(W*0.8,H*0.2,Math.min(W,H)*0.06,0,7); ctx.fill();
     ctx.fillStyle='#141d3a'; ctx.beginPath(); ctx.arc(W*0.8+Math.min(W,H)*0.025,H*0.2-Math.min(W,H)*0.012,Math.min(W,H)*0.055,0,7); ctx.fill();
   } else {
-    ctx.fillStyle=tdHole&&tdHole.winter?'rgba(255,250,235,.7)':'rgba(240,140,60,.55)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.22,Math.min(W,H)*0.09,0,7); ctx.fill();
+    ctx.fillStyle=tdHole&&tdHole.winter?'rgba(255,250,235,.7)':tdHole&&tdHole.urban?'rgba(255,190,120,.45)':'rgba(240,140,60,.55)'; ctx.beginPath(); ctx.arc(W*0.8,H*0.22,Math.min(W,H)*0.09,0,7); ctx.fill();
   }
   clouds.forEach(c=>{ if(state!=='paused') c.x += (wind*0.00025 + 0.00002)*dt*60; if(c.x>1.25)c.x=-0.25; if(c.x<-0.25)c.x=1.25;
     ctx.fillStyle= night ? 'rgba(60,70,100,.5)' : 'rgba(255,250,235,.85)'; const x=c.x*W, y=c.y*H, s=c.s*34; ctx.beginPath(); ctx.arc(x,y,s,0,7); ctx.arc(x+s,y+5,s*0.8,0,7); ctx.arc(x-s,y+8,s*0.7,0,7); ctx.fill(); });
-  const wiS=!!(tdHole&&tdHole.winter), par=-cam.left*cam.ppm*0.15, horizon=v.sy(0); ctx.fillStyle= night ? '#111a26' : wiS ? '#5d7468' : '#4a6a3a';
-  for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50), base=Math.min(v.sy(gnd(cam.left+(x-30)/cam.ppm)), v.sy(gnd(cam.left+(x+30)/cam.ppm)), v.sy(gnd(cam.left+x/cam.ppm))); ctx.beginPath(); ctx.moveTo(x-30,base+40); ctx.lineTo(x,base-h-30); ctx.lineTo(x+30,base+40); ctx.fill();
+  const wiS=!!(tdHole&&tdHole.winter), urS=!!(tdHole&&tdHole.urban), dsS=!!(tdHole&&tdHole.disco), par=-cam.left*cam.ppm*0.15, horizon=v.sy(0); ctx.fillStyle= night ? '#111a26' : wiS ? '#5d7468' : '#4a6a3a';
+  if(dsS){ ctx.save(); ctx.globalCompositeOperation='lighter'; [[0.15,'255,80,200',0.7],[0.85,'80,230,255',-0.6],[0.5,'182,255,59',0.4]].forEach(([fx,c,ph],i)=>{ const a=-Math.PI/2+0.55*Math.sin(T*0.5+ph*4), x=W*fx, y=horizon+20, L=H*1.3;
+      const gr=ctx.createLinearGradient(x,y,x+Math.cos(a)*L,y+Math.sin(a)*L); gr.addColorStop(0,`rgba(${c},.3)`); gr.addColorStop(1,`rgba(${c},0)`); ctx.fillStyle=gr;
+      ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(a-0.07)*L,y+Math.sin(a-0.07)*L); ctx.lineTo(x+Math.cos(a+0.07)*L,y+Math.sin(a+0.07)*L); ctx.closePath(); ctx.fill(); }); ctx.restore(); ctx.fillStyle='#111a26'; }
+  if(urS){ // warehouses and smokestacks
+    for(let i=-2;i<12;i++){ const x=((i*W/8+par)%(W*1.5)+W*1.5)%(W*1.5)-W*0.25, w=50+((i*37)%40), h=40+((i*53)%90), base=horizon+30;
+      ctx.fillStyle=i%3?'#6a6c70':'#5c5e63'; ctx.fillRect(x-w/2,base-h,w,h+60);
+      ctx.fillStyle='rgba(240,210,140,.5)'; for(let k=0;k<3;k++) if((i+k)%2) ctx.fillRect(x-w/2+8+k*14,base-h+12,7,6);
+      if(i%4===1){ ctx.fillStyle='#55575c'; ctx.fillRect(x+w/2-12,base-h-60,9,60); ctx.fillStyle='rgba(210,205,195,.5)'; for(let k=0;k<4;k++){ const sy2=base-h-66-k*16-((T*12)%16), sx2=x+w/2-8+k*6+Math.sin(T+k)*3; ctx.beginPath(); ctx.arc(sx2,sy2,6+k*2.5,0,7); ctx.fill(); } } } }
+  else for(let i=-2;i<14;i++){ const x=((i*W/10+par)%(W*1.4)+W*1.4)%(W*1.4)-W*0.2, h=60+((i*53)%50), base=Math.min(v.sy(gnd(cam.left+(x-30)/cam.ppm)), v.sy(gnd(cam.left+(x+30)/cam.ppm)), v.sy(gnd(cam.left+x/cam.ppm))); ctx.beginPath(); ctx.moveTo(x-30,base+40); ctx.lineTo(x,base-h-30); ctx.lineTo(x+30,base+40); ctx.fill();
     if(wiS){ const f=0.28, ty=base-h-30, by=ty+(h+70)*f, hw=30*f; ctx.fillStyle='#f2f5f7'; ctx.beginPath(); ctx.moveTo(x,ty); ctx.lineTo(x+hw,by); ctx.lineTo(x+hw*0.3,by-4); ctx.lineTo(x-hw*0.4,by+1); ctx.lineTo(x-hw,by); ctx.closePath(); ctx.fill(); ctx.fillStyle='#5d7468'; } }
   // terrain
-  ctx.fillStyle = night ? '#24331f' : wiS ? '#f2f5f7' : '#6f8f3a'; ctx.beginPath(); ctx.moveTo(0,H);
+  ctx.fillStyle = dsS ? '#1d1638' : night ? '#24331f' : wiS ? '#f2f5f7' : urS ? '#aaa59a' : '#6f8f3a'; ctx.beginPath(); ctx.moveTo(0,H);
   for(let px=0; px<=W+6; px+=6){ ctx.lineTo(px, v.sy(gnd(cam.left+px/cam.ppm))); } ctx.lineTo(W,H); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = night ? '#1c2a18' : wiS ? '#c6d2da' : '#5d7c30';
+  ctx.fillStyle = dsS ? '#2c2254' : night ? '#1c2a18' : wiS ? '#c6d2da' : urS ? '#857f73' : '#5d7c30';
   for(let px=((-cam.left*cam.ppm)%14+14)%14; px<W; px+=14){ ctx.fillRect(px, v.sy(gnd(cam.left+px/cam.ppm)), 2, 5+((px*7)%4)); }
+  if(dsS){ const beat=Math.floor(T*2.2); for(let x=-7;x<7;x+=1){ const h=((Math.floor(x)+20)*7+beat*5)%6; if(h===5) continue; ctx.fillStyle=NEON[h]; ctx.globalAlpha=0.8; const t=Math.max(4,0.12*v.ppm), xa=v.sx(x)+1, xb=v.sx(x+1)-1, ya=v.sy(gnd(x)), yb=v.sy(gnd(x+1)); ctx.beginPath(); ctx.moveTo(xa,ya-1); ctx.lineTo(xb,yb-1); ctx.lineTo(xb,yb+t); ctx.lineTo(xa,ya+t); ctx.closePath(); ctx.fill(); } ctx.globalAlpha=1; }
   if(terr.kind==='deck'){ // wooden platform under the basket, with a ladder
     const k=terr.hills.find(q=>q.box), top=v.sy(terr.g0), x0=v.sx(-k.w-0.05), x1=v.sx(k.w+0.05), base=v.sy(gnd(-k.w-0.2));
     ctx.fillStyle = night ? '#3b2c1e' : '#7a5a3a'; ctx.fillRect(x0, top, x1-x0, Math.max(4,base-top+4));
@@ -910,8 +938,15 @@ function draw(dt){
   particles = particles.filter(p=>{ p.life-=dt; p.vy+=12*dt; p.x+=p.vx*dt*38; p.y+=p.vy*dt*38; ctx.fillStyle=p.c; ctx.fillRect(p.x,p.y,p.s,p.s); return p.life>0; });
   drawPlayerLine(v.sx(lieX), v.sy(gnd(lieX))-1.9*v.ppm-34);
   if(night) drawGlowPass(v, discHidden);
+  if(tdHole && tdHole.disco) drawMirrorBall(v);
   if(flashT>0) flashT-=dt;
 }
+function drawMirrorBall(v){ const x=v.sx(0), y=v.sy(terr.bz+3.1), r=Math.max(8,0.26*v.ppm);
+  ctx.strokeStyle='rgba(220,220,230,.6)'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,y-r); ctx.stroke();
+  ctx.fillStyle='#c9ced8'; ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill(); ctx.save(); ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.clip(); const fs=Math.max(2,r/3.5);
+  for(let i=-4;i<=4;i++) for(let j=-4;j<=4;j++){ const k=((i+j*2+Math.floor(T*6))%4+4)%4; ctx.fillStyle=k===0?'#ffffff':k===1?'#8d94a3':'#b7bdc9'; ctx.fillRect(x+i*fs,y+j*fs,fs-1,fs-1); } ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation='lighter'; for(let i=0;i<18;i++){ const a=i*0.35+T*0.6, d=(0.2+((i*41)%80)/100)*Math.min(W,H)*0.7;
+    ctx.fillStyle=`rgba(${['255,255,255','255,120,220','120,240,255'][i%3]},.55)`; ctx.fillRect(x+Math.cos(a)*d*1.6, y+Math.sin(a)*d*0.6, 3, 3); } ctx.restore(); }
 // night: dim the whole scene, then light up the things that glow
 function drawGlowPass(v, discHidden){
   ctx.save();
@@ -946,8 +981,8 @@ function drawPond(v,o){
     ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=1.5; ctx.beginPath(); [x0-14,x0-6,x1+5,x1+13].forEach((cx,i)=>{ ctx.moveTo(cx,y-1); ctx.lineTo(cx+(i%2?4:-4),y+3); }); ctx.stroke();
     if(Math.abs(o.x-lieX) < 30){ ctx.fillStyle='#24394a'; ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('THIN ICE',(x0+x1)/2,y+d*2.2+14); }
     return; }
-  ctx.fillStyle= night ? '#2a4a63' : '#5f8fa0'; ctx.beginPath(); ctx.moveTo(x0-4,y); ctx.quadraticCurveTo((x0+x1)/2,y+d*2.2,x1+4,y); ctx.closePath(); ctx.fill();
-  ctx.fillStyle= night ? '#1f3a50' : '#4b7788'; ctx.fillRect(x0-4,y-1,x1-x0+8,3);
+  const urP=tdHole&&tdHole.urban; ctx.fillStyle= night ? '#2a4a63' : urP ? '#55624c' : '#5f8fa0'; ctx.beginPath(); ctx.moveTo(x0-4,y); ctx.quadraticCurveTo((x0+x1)/2,y+d*2.2,x1+4,y); ctx.closePath(); ctx.fill();
+  ctx.fillStyle= night ? '#1f3a50' : urP ? '#9a958a' : '#4b7788'; ctx.fillRect(x0-4,y-1,x1-x0+8,3);
   ctx.strokeStyle='rgba(255,255,255,.5)'; ctx.lineWidth=1.5;
   for(let i=0;i<3;i++){ const xx=x0+(x1-x0)*((i+0.5)/3)+Math.sin(T*1.5+i)*4; ctx.beginPath(); ctx.moveTo(xx-6,y+4+i%2*3); ctx.lineTo(xx+6,y+4+i%2*3); ctx.stroke(); }
   ctx.strokeStyle='#4a6a3a'; ctx.lineWidth=2; [x0-6,x0-2,x1+3,x1+7].forEach((rx,i)=>{ ctx.beginPath(); ctx.moveTo(rx,y); ctx.lineTo(rx+(i%2?2:-2),y-10-(i*3)%8); ctx.stroke(); });
@@ -989,6 +1024,15 @@ function drawPine(v,o){
 }
 function drawBush(v,o){
   const x=v.sx(o.x), p=v.ppm, gy=v.sy(o.gy||0), w=o.w*p, h=o.h*p;
+  if(o.look){ const L=o.look;
+    if(L==='car'){ ctx.fillStyle=CAR_COL[Math.abs(Math.round(o.x*7))%CAR_COL.length]; ctx.beginPath(); ctx.moveTo(x-w,gy-0.3*p); ctx.lineTo(x-w,gy-0.85*p); ctx.lineTo(x-w*0.55,gy-0.9*p); ctx.lineTo(x-w*0.35,gy-h); ctx.lineTo(x+w*0.4,gy-h); ctx.lineTo(x+w*0.6,gy-0.9*p); ctx.lineTo(x+w,gy-0.85*p); ctx.lineTo(x+w,gy-0.3*p); ctx.closePath(); ctx.fill();
+      ctx.fillStyle='rgba(40,55,70,.8)'; ctx.fillRect(x-w*0.3,gy-h+0.08*p,w*0.62,0.42*p); ctx.fillStyle='#1d1d1d'; [-0.6,0.6].forEach(k=>{ ctx.beginPath(); ctx.arc(x+k*w,gy-0.3*p,0.32*p,0,7); ctx.fill(); }); }
+    else if(L==='dump'){ ctx.fillStyle='#2f5d3a'; ctx.beginPath(); ctx.moveTo(x-w,gy); ctx.lineTo(x-w*1.08,gy-h); ctx.lineTo(x+w*1.08,gy-h); ctx.lineTo(x+w,gy); ctx.closePath(); ctx.fill(); ctx.fillStyle='#1d3a24'; ctx.fillRect(x-w*1.12,gy-h-0.1*p,w*2.24,0.12*p);
+      ctx.fillStyle='rgba(240,236,225,.75)'; ctx.font=`${Math.max(8,Math.round(0.22*p))}px "Special Elite",monospace`; ctx.textAlign='center'; ctx.fillText('NO DUMPING',x,gy-h*0.45); }
+    else if(L==='stack'){ const lv=h>3.5*p?2:1; for(let k=0;k<lv;k++){ ctx.fillStyle=BOX_COL[(Math.abs(Math.round(o.x*3))+k)%BOX_COL.length]; const y1=gy-h*(k+1)/lv; ctx.fillRect(x-w,y1,w*2,h/lv-1);
+      ctx.strokeStyle='rgba(0,0,0,.3)'; ctx.lineWidth=1; ctx.beginPath(); for(let i=1;i<10;i++){ ctx.moveTo(x-w+w*0.2*i,y1); ctx.lineTo(x-w+w*0.2*i,y1+h/lv-1); } ctx.stroke(); } }
+    else { ctx.fillStyle='#3a3a3d'; ctx.fillRect(x-0.06*p,gy-h,0.12*p,h); ctx.fillRect(x-0.06*p,gy-h,0.9*p,0.08*p); ctx.fillStyle='#e8d9a0'; ctx.fillRect(x+0.6*p,gy-h+0.05*p,0.35*p,0.1*p); }
+    return; }
   ctx.fillStyle=tdHole && tdHole.winter ? '#e6edf1' : '#3a6a30';
   [[0,0.45,1],[-0.5,0.3,0.6],[0.5,0.32,0.62],[-0.2,0.7,0.55],[0.25,0.68,0.55]].forEach(b=>{ ctx.beginPath(); ctx.ellipse(x+b[0]*w, gy-b[1]*h, w*b[2]*0.75, h*b[2]*0.6, 0, 0, 7); ctx.fill(); });
   ctx.fillStyle='#c0392b'; [[-0.3,0.5],[0.2,0.7],[0.45,0.35]].forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*w, gy-b[1]*h, Math.max(2,0.03*p), 0, 7); ctx.fill(); });
@@ -1217,10 +1261,17 @@ const SHOT_H={ normal:{label:'Normal', note:'regular height', peak:1, dist:1, wi
 let meter=null, fl=null, tdDrag=false, tdLine=null, tdPv=null, tdSplashFx=null;
 const tcam={cx:60,cy:0,ppm:4,my:200};
 let genWinter=false;   // Winter Woods (John): curvy fairways cut through dense snowy pines, frozen ponds, deep snow
-const modeName = m => m==='daily' ? "Today's Course" : m==='winter' ? 'Winter Woods' : 'Random 9';
+// themed courses (John 2026-12-28): Today's Course rotates through them, Random 9 mixes them hole by hole
+let genTheme='park';
+const THEMES=['park','winter','urban','disco'];
+const THEME_NAME={park:'Park', winter:'Winter Woods', urban:'Urban Industrial', disco:'Disco Night'};
+const THEME_ICON={park:'', winter:'❄ ', urban:'🏭 ', disco:'🪩 '};
+const ROT_FROM='2026-12-29';   // Today's Course starts rotating themes this day (so a day's leaderboard course never changes mid-day)
+function dailyTheme(k=todayKey()){ if(k<ROT_FROM) return 'park'; const d=Math.round((Date.parse(k)-Date.parse(ROT_FROM))/864e5); return THEMES[((d%4)+4)%4]; }
+const modeName = m => m==='daily' ? "Today's Course" : m==='random' ? 'Random 9' : THEME_NAME[m]||'Random 9';
 let genV2=true;   // course generation v2: tighter OB, bigger lobed ponds (Today's Course uses it from 2026-12-17)
 let tdZoom=1, tdPinch=null, tdAimBefore=null; const tdPtrs=new Map();
-let tdWhole=false, tdPan={x:0,y:0}, tdAim0=null, tdPanDrag=null;
+let tdWhole=false, tdPan={x:0,y:0}, tdAim0=null, tdPanDrag=null, tdBlindSaid=false;
 const tdPanReset = () => { tdPan={x:0,y:0}; tdAim0={...aim}; };
 function setWhole(on){ tdWhole=on; tdPan={x:0,y:0}; const c=$('viewChip'); if(c){ c.textContent=on?'Follow me':'Whole hole'; } }
 function setZoom(z){ tdZoom=Math.max(0.5,Math.min(3.5,z)); if(Math.abs(tdZoom-1)<0.04) tdZoom=1; $('zoomChip').classList.toggle('hide', tdZoom===1 || scene!=='td'); }
@@ -1242,6 +1293,7 @@ function inEllipse(q,p,pad=0){ const c=Math.cos(q.rot), s=Math.sin(q.rot), dx=p.
 const tdInPond = p => tdHole.ponds.some(q=>inEllipse(q.core||q,p));   // frozen ponds: only the thin ice in the middle
 const tdOnIce = p => tdHole.winter && tdHole.ponds.some(q=>q.ice && inEllipse(q,p));
 const tdDeepSnow = p => tdHole.winter && tdInRough(p) && !tdOnIce(p);
+const tdConcrete = p => tdHole.urban && !tdInRough(p);   // Urban: the fairway is concrete, discs skip and roll a long way
 const tdDistPin = p => dist2(p,tdHole.bk);
 const tdInRough = p => dist2(p,{x:0,y:0})>3 && nearest(tdHole.li,p).d > tdHole.fw/2;
 const tdIsOB = p => nearest(tdHole.li,p).d > tdHole.OB;
@@ -1268,7 +1320,7 @@ function tdMakeHole(r, h, par, specs){
   let bend={x:len0*(0.5+r()*0.12), y:dog}, bk={x:len0, y:dog*(0.3+r()*0.9)+(r()*2-1)*6};
   let lp=[{x:0,y:0},bend,bk]; if(genWinter){ lp=tdWinterLine(r,par); bend=lp[1]; bk=lp[lp.length-1]; }
   const li=lineInfo(lp);
-  const fw=genWinter ? 11+r()*4 : Math.max(12, 24-h*0.9+(r()*2-1)*3), OB=fw/2+(genWinter?15:genV2?13:22)+r()*6;
+  const UR=genTheme==='urban', fw=genWinter ? 11+r()*4 : UR ? 14+r()*6 : Math.max(12, 24-h*0.9+(r()*2-1)*3), OB=fw/2+(genWinter?15:UR?11:genV2?13:22)+r()*6;
   const trees=[], ponds=[], tee={x:0,y:0};
   const norm=(c,lat)=>({x:c.x-c.uy*lat, y:c.y+c.ux*lat});
   // pond first, so the trees stay out of it
@@ -1281,23 +1333,41 @@ function tdMakeHole(r, h, par, specs){
     break; } }
   // frozen ponds: the disc skids across the ice; only the thin ice in the middle is a penalty
   if(genWinter) ponds.forEach(q=>{ q.ice=true; q.core={x:q.x, y:q.y, rx:q.rx*0.42, ry:q.ry*0.42, rot:q.rot}; });
+  if(UR) ponds.forEach(q=>{ q.duck=false; if(!q.lobe) q.cart=r()<0.6; });   // drainage ponds: no ducks, sometimes a shopping cart
+  // Urban: parking lots along the fairway, cars nose-in in two rows
+  const lots=[];
+  if(UR){ for(let i=0,n=1+(r()<0.55?1:0);i<12 && lots.length<n;i++){ const c=pointAt(li,li.len*(0.18+r()*0.6)), side=r()<0.5?-1:1, L=16+r()*12, lat=side*(fw/2+7.2);
+    const ctr=norm(c,lat), lot={x:ctr.x, y:ctr.y, ux:c.ux, uy:c.uy, L, Wd:13, side};
+    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>({x:lot.x+lot.ux*a*L/2-lot.uy*b*6.5, y:lot.y+lot.uy*a*L/2+lot.ux*b*6.5}));
+    if(corners.some(q=>dist2(q,tee)<10 || dist2(q,bk)<12 || nearest(li,q).d<fw/2+0.5) || ponds.some(q=>corners.some(k=>inEllipse(q,k,2)) || inEllipse(q,lot,8)) || lots.some(o=>dist2(o,lot)<(o.L+L)/2+4)) continue;
+    lots.push(lot); } }
   const clear=(p,R)=> trees.every(t=>dist2(t,p) > (t.R+R)*0.6) && !ponds.some(q=>inEllipse(q,p,R*0.5+1));
   const mk=(p,k)=>{ const t = k==='oak' ? {k, R:2.4+r()*2.2, lo:2.0+r()*1.4, hi:7+r()*4}
     : k==='pine' ? {k, R:1.5+r()*1.1, lo:0.7+r()*1.3, hi:9+r()*6} : {k:'bush', R:0.9+r()*1.0, lo:0, hi:1.1+r()*0.5};
     t.x=p.x; t.y=p.y; t.v=r(); if(!clear(p,t.R)) return null; trees.push(t); return t; };
-  const kind=()=>{ const q=r(); return genWinter ? (q<0.14?'oak':q<0.86?'pine':'bush') : q<0.45?'oak':q<0.78?'pine':'bush'; };
+  const kind=()=>{ const q=r(); return genWinter ? (q<0.14?'oak':q<0.86?'pine':'bush') : UR ? (q<0.3?'oak':q<0.52?'dump':q<0.66?'stack':'bush') : q<0.45?'oak':q<0.78?'pine':'bush'; };
+  // urban stuff is solid: discs bounce off it, nothing gets through the gaps
+  const mkU=(p,k)=>{ const t = k==='car' ? {k, R:1.35, lo:0, hi:1.45} : k==='dump' ? {k, R:1.25+r()*0.2, lo:0, hi:1.8} : k==='lamp' ? {k, R:0.3, lo:0, hi:8+r()*2}
+      : {k:'stack', R:2.5+r()*0.5, lo:0, hi:r()<0.4?5.2:2.6};
+    t.solid=true; t.x=p.x; t.y=p.y; t.v=r(); t.rot=p.rot!==undefined?p.rot:Math.floor(r()*4)*Math.PI/2+(r()-0.5)*0.3; if(!clear(p,t.R)) return null; trees.push(t); return t; };
+  if(UR){ lots.forEach(lot=>{ const n=Math.floor(lot.L/2.7);
+      for(const row of [-3.4,3.4]) for(let j=0;j<n;j++){ if(r()>0.6) continue; const a=-lot.L/2+1.35+j*2.7;
+        mkU({x:lot.x+lot.ux*a-lot.uy*row, y:lot.y+lot.uy*a+lot.ux*row, rot:Math.atan2(lot.uy,lot.ux)+Math.PI/2+(r()-0.5)*0.12}, 'car'); } });
+    // street lights down one edge of the fairway
+    const ls=r()<0.5?-1:1; for(let d=14; d<li.len-10; d+=26+r()*8){ const c=pointAt(li,d), q=norm(c,ls*(fw/2+1.6)); if(dist2(q,bk)>8) mkU({...q, rot:Math.atan2(c.uy,c.ux)+(ls>0?Math.PI/2:-Math.PI/2)},'lamp'); } }
   // the woods along both sides (Winter Woods: packed tight right up to the fairway, inside the bends too)
-  const nEdge=genWinter ? 170+Math.floor(r()*50) : 60+Math.floor(r()*40);
+  const nEdge=genWinter ? 170+Math.floor(r()*50) : UR ? 40+Math.floor(r()*25) : 60+Math.floor(r()*40);
   for(let i=0;i<nEdge;i++){ const c=pointAt(li,r()*(li.len+16)-8), side=r()<0.5?-1:1, p=norm(c,side*(fw/2+(genWinter?0.4:1)+r()*(OB-fw/2+3)*(genWinter&&r()<0.55?0.45:1)));
     if(genWinter && nearest(li,p).d < fw/2+0.4) continue;
-    if(dist2(p,tee)<8 || dist2(p,bk)<8) continue; mk(p,kind()); }
+    if(dist2(p,tee)<8 || dist2(p,bk)<8) continue; if(UR && lots.some(o=>Math.abs((p.x-o.x)*o.ux+(p.y-o.y)*o.uy)<o.L/2+1 && Math.abs(-(p.x-o.x)*o.uy+(p.y-o.y)*o.ux)<7.5)) continue;
+    const k=kind(); if(UR && (k==='dump'||k==='stack')) mkU(p,k); else mk(p,k); }
   // a few guardians in the fairway
   const g=genWinter ? (r()<0.6?1:0) : 1+(r()<0.6?1:0)+(h>=5?1:0), guards=[];
   for(let i=0;i<25 && guards.length<g;i++){ const c=pointAt(li,28+r()*Math.max(5,li.len-42)), p=norm(c,(r()*2-1)*fw*0.42);
-    if(dist2(p,bk)<9 || guards.some(q=>dist2(q,p)<18)) continue; const t=mk(p, r()<0.5?'oak':r()<0.7?'pine':'bush'); if(t) guards.push(t); }
+    if(dist2(p,bk)<9 || guards.some(q=>dist2(q,p)<18)) continue; const t=UR ? (r()<0.45?mkU(p,'lamp'):r()<0.5?mkU(p,'dump'):mk(p,'oak')) : mk(p, r()<0.5?'oak':r()<0.7?'pine':'bush'); if(t) guards.push(t); }
   // something near the green, so putts aren't all wide open
   const ng=(r()<0.6?1:0)+(h>=6?1:0);
-  for(let i=0,n=0;i<20 && n<ng;i++){ const a=r()*Math.PI*2, d=6+r()*12, p={x:bk.x+Math.cos(a)*d, y:bk.y+Math.sin(a)*d}; if(mk(p,kind())) n++; }
+  for(let i=0,n=0;i<20 && n<ng;i++){ const a=r()*Math.PI*2, d=6+r()*12, p={x:bk.x+Math.cos(a)*d, y:bk.y+Math.sin(a)*d}, k=kind(); if(UR && (k==='dump'||k==='stack') ? mkU(p,k) : mk(p,k)) n++; }
   // rolling ground, kept off the basket
   const hills=[];
   for(let i=0,n=2+Math.floor(r()*3);i<12 && hills.length<n;i++){ const c=pointAt(li,12+r()*(li.len-20)), w=7+r()*10, p={...norm(c,(r()*2-1)*fw*0.7), a:(r()<0.62?1:-1)*(0.7+r()*1.3), w};
@@ -1327,16 +1397,24 @@ function tdMakeHole(r, h, par, specs){
   const tufts=[]; for(let i=0;i<260;i++){ const c=pointAt(li,r()*(li.len+30)-15); tufts.push({...norm(c,(r()*2-1)*(OB+18)), k:r()}); }
   // Goose: sometimes on the course. Land within 20 m and he calls a foot fault on your next throw.
   const goose = h===8;   // Goose is always on hole 8 (a nod to the second-to-last hole at Worlds)
-  return { par, li, len:li.len, tee, bend, bk, fw, OB, trees, ponds, hills, winter:genWinter, kind:kindB, lift, g0, bz, spec, goose, wind:{x:Math.cos(wa)*wm, y:Math.sin(wa)*wm}, tufts };
+  // Disco Night: two spotlights sweep the course; when one is on you, the aim line washes out
+  const spots=[]; if(genTheme==='disco'){ [0.3,0.72].forEach((f,i)=>{ const c=pointAt(li,li.len*f), sd=i?1:-1; spots.push({...norm(c,sd*(OB+6)), base:Math.atan2(-sd*c.ux,sd*c.uy), sw:0.55+r()*0.25, sp:0.35+r()*0.2, ph:r()*7, col:i?'255,80,200':'80,230,255'}); }); }
+  return { par, li, len:li.len, tee, bend, bk, fw, OB, trees, ponds, hills, winter:genWinter, theme:genTheme, urban:UR, disco:genTheme==='disco', lots, spots, kind:kindB, lift, g0, bz, spec, goose, wind:{x:Math.cos(wa)*wm, y:Math.sin(wa)*wm}, tufts };
 }
-function tdMakeCourse(sd){
+function tdMakeCourse(sd, th='park'){
   const r=mulberry32(sd), holes=[], p4=new Set();
+  // which theme each hole gets (own random stream, so a plain park course comes out exactly as before)
+  let ths=Array(HOLES).fill(th);
+  if(th==='mix'){ const tr=mulberry32(sd^0x9e3779b9); ths=[...THEMES,...THEMES,THEMES[Math.floor(tr()*4)]];
+    for(let i=ths.length-1;i>0;i--){ const j=Math.floor(tr()*(i+1)); [ths[i],ths[j]]=[ths[j],ths[i]]; } }
   while(p4.size<3) p4.add(2+Math.floor(r()*8));
   const tightH = 2+Math.floor(r()*6);   // one hole a round with the parking lot right along the fairway (John)
   const cap={granny:2, phone:2, yoga:2}, used={granny:0, phone:0, yoga:0};
   for(let h=1;h<=HOLES;h++){ const specs=Object.keys(cap).filter(k=>used[k]<cap[k]);
+    genTheme=ths[h-1]; genWinter=genTheme==='winter';
     const hd=tdMakeHole(r,h,p4.has(h)?4:3,specs); if(hd.spec) used[hd.spec.k]++;
     if(h===tightH){ hd.tight=true; hd.OB=hd.fw/2+4.5; } holes.push(hd); }
+  genTheme='park'; genWinter=false;
   return holes;
 }
 function scoreName(n,par){ if(n===1) return 'ACE'; const r=n-par; return ({'-3':'Albatross','-2':'Eagle','-1':'Birdie','0':'Par','1':'Bogey','2':'Double bogey','3':'Triple bogey'})[r] || ('+'+r); }
@@ -1355,7 +1433,7 @@ function drawPlayerLine(x,y){ if(playerLine && T<playerLine.until && state!=='pa
 function tdSetupHole(){
   tdHole=course[hole-1]; scene='td'; strokes=0; tdWind={...tdHole.wind}; lie={x:0,y:0}; prevLie2={...lie};
   fl=null; meter=null; particles=[]; tdSplashFx=null; granny=null; squirrel=null; obs=[]; coins=[]; terr={hills:[],bz:0};
-  bagKey=tdAutoDisc(); aim=tdDefaultAim(); tdPanReset(); shotH='normal'; ang=0; tdRenderBag(); playerLine=null;
+  bagKey=tdAutoDisc(); aim=tdDefaultAim(); tdPanReset(); tdBlindSaid=false; shotH='normal'; ang=0; tdRenderBag(); playerLine=null;
 }
 function tdAutoDisc(){ const d=tdDistPin(lie)/(tdInRough(lie)?0.88:1); const k=d>98?'driver': d>66?'mid':'putter';
   return k!==stolen ? k : k==='driver' ? 'mid' : d>82 ? 'driver' : 'putter'; }
@@ -1407,6 +1485,8 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
     else if(hit.kind==='spec'){ res.outcome='spec'; fall(last.x-cx*(0.6+r2), last.y-cy*(0.6+r2), 0, 0.5, 0.4); }
     else if(hit.kind==='bush'){ fall(last.x+cx*0.3, last.y+cy*0.3, 0, 0.4); }
     else if(hit.kind==='trunk'){ fall(last.x-cx*(1+r2*3), last.y-cy*(1+r2*3), 0, 0.6, 0.5); }
+    else if(hit.kind==='metal'){ const t=hit.tree, d=Math.max(t.R+0.6, dist2(t,last)+0.4+r2*2.5), ux=(last.x-t.x)/(dist2(t,last)||1), uy=(last.y-t.y)/(dist2(t,last)||1);   // bounce off: lands outside it
+      const bx=-cx*0.7+ux*0.6, by=-cy*0.7+uy*0.6, bl=Math.hypot(bx,by)||1; fall(t.x+bx/bl*d, t.y+by/bl*d, 0, 0.6, 0.6); }
     else if(charKey==='champ' && !ironUsed && hit.kind==='tree'){ ev[0].v='IL'; const d=rot(Math.PI+(r2-0.5)*0.9); fall(last.x+d.x*(11+r2*8), last.y+d.y*(11+r2*8), 0, 1.0, 3); }  // Iron Leaf: a real doozy
     else { // canopy: dead drop, spat back, or a lucky kick
       if(r1<0.45){ ev[0].v='D'; fall(last.x+cx*r2*1.5, last.y+cy*r2*1.5, 0, 0.7); }
@@ -1418,15 +1498,15 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
     ev.push({t:landT, k:'land'});
     // skip and slide along the ground
     const a=pts[pts.length-1], b=pts[pts.length-2]||a, dl=Math.hypot(a.x-b.x,a.y-b.y)||1, sx=hit?0:(a.x-b.x)/dl, sy=hit?0:(a.y-b.y)/dl;
-    const sk=hit||tdDeepSnow(a)?0:(1.2+3.5*p)*(disc===BAG.putter?0.7:1)*(tdOnIce(a)?2.2:1);   // deep snow: lands dead; ice: skids
+    const sk=hit||tdDeepSnow(a)?0:(1.2+3.5*p)*(disc===BAG.putter?0.7:1)*(tdOnIce(a)?2.2:tdConcrete(a)?1.8:1);   // deep snow: lands dead; ice: skids; concrete: skips
     // skid, then roll: slopes speed it up, slow it down or send it sideways (rough grabs harder)
     let vx=sx*Math.sqrt(2*ROLL_MU*sk), vy=sy*Math.sqrt(2*ROLL_MU*sk), qx=a.x, qy=a.y, tt=landT, moved=0; const DT=0.05;
-    for(let k=0;k<(tdDeepSnow(a)?0:160);k++){ const g=tdSlope(qx,qy), qq={x:qx,y:qy}, mu=tdOnIce(qq)?0.18:tdDeepSnow(qq)?ROLL_MU_ROUGH*2.5:tdInRough(qq)?ROLL_MU_ROUGH:ROLL_MU, sp=Math.hypot(vx,vy);
+    for(let k=0;k<(tdDeepSnow(a)?0:160);k++){ const g=tdSlope(qx,qy), qq={x:qx,y:qy}, mu=tdOnIce(qq)?0.18:tdDeepSnow(qq)?ROLL_MU_ROUGH*2.5:tdInRough(qq)?ROLL_MU_ROUGH:tdConcrete(qq)?0.5:ROLL_MU, sp=Math.hypot(vx,vy);
       let ax=-ROLL_G*g.x, ay=-ROLL_G*g.y;
       if(sp<0.12){ if(Math.hypot(ax,ay)<=mu*1.15) break; vx+=ax*DT; vy+=ay*DT; }
       else { ax-=mu*vx/sp; ay-=mu*vy/sp; const nvx=vx+ax*DT, nvy=vy+ay*DT; if(nvx*vx+nvy*vy<=0 && Math.hypot(-ROLL_G*g.x,-ROLL_G*g.y)<=mu){ vx=0; vy=0; break; } vx=nvx; vy=nvy; }
       qx+=vx*DT; qy+=vy*DT; tt+=DT; moved+=Math.hypot(vx,vy)*DT; const q={x:qx, y:qy, h:0, t:tt};
-      if(hd.trees.some(t=>t.k!=='bush' && dist2(t,q)<0.45)) break; pts.push(q); if(tdInPond(q) || tdIsOB(q)) break;
+      if(hd.trees.some(t=>t.k!=='bush' && dist2(t,q)<(t.solid?t.R:0.45))) break; pts.push(q); if(tdInPond(q) || tdIsOB(q)) break;
       if(tdSpecHit(q,T0+q.t)){ res.outcome='spec'; ev.push({t:q.t, k:'spec'}); break; } }
     const rl=dist2(pts[pts.length-1], a);
     if(rl > sk+3 || (sk===0 && rl>2.5)) res.rolled=rl;
@@ -1450,6 +1530,7 @@ function tdCollide(q,under,t,rnd,leak){
   if(db<0.45){ const rel=q.h-hd.bz; if(rel>0.55 && rel<1.45) return {kind:'chains'}; if(rel>=-0.05 && rel<=0.55) return {kind:'pole'}; }
   if(tdSpecHit(q,t)) return {kind:'spec'};
   for(const tr of hd.trees){ const d=dist2(tr,q);
+    if(tr.solid){ if(d<tr.R && q.h<=tr.hi && !under.includes(tr)) return {kind:'metal', tree:tr}; continue; }
     if(d<tr.R && q.h>=tr.lo && q.h<=tr.hi && !under.includes(tr)){
       // leaky edges: the outer 35% of a canopy has gaps, ~60% of discs slip through (rolled once per tree per throw)
       if(d>tr.R*0.65 && tr.k!=='bush'){ if(!leak.has(tr)) leak.set(tr, rnd()<0.6); if(leak.get(tr)) continue; }
@@ -1505,6 +1586,7 @@ function tdEvent(ev){
   else if(ev.k==='tree'){ treeSnd(); tdLeaves(ev.tree); quipped=false; say(ev.v==='F'?Q.kickF:ev.v==='B'?Q.kickB:Q.kickD); }
   else if(ev.k==='bush'){ treeSnd(); tdLeaves(ev.tree); say(Q.bush); }
   else if(ev.k==='trunk'){ clank('trunk'); say(Q.trunk); }
+  else if(ev.k==='metal'){ const k=ev.tree.k; clank(k==='lamp'?'pole':'trunk'); if(k==='car') carAlarm(); say(Q[k]||Q.dump); }
   else if(ev.k==='chains'){ chains(1.4); flashT=0.4; }
   else if(ev.k==='spit'){ ach('spit'); spitSnd(1.3); flashT=0.4; say(Q.spit); }
   else if(ev.k==='pole'){ clank('pole'); say(Q.pole); }
@@ -1518,9 +1600,11 @@ function tdResolve(){
     quip(`${strokes===1?'ACE! ':'CHAINS from '+Math.round(dist2(prevLie2,tdHole.bk))+' m! '}${scoreName(strokes,par)}.`,2600); updateHud(); later(nextHole,big?(strokes===1?4400:3600):2400); return; }
   if(r.outcome==='water') ach('splash'); if(r.outcome==='ob') ach('ob'); if(r.outcome==='spec') ach('fore');
   if(r.outcome==='spec'){ playerLine={text:pick(["Sorry! You were in the way though.","My bad! ...Kind of your bad too.","FORE! (Too late.)"]), until:T+3}; strokes++; quip("You hit a spectator. +1 and rethrow.",1800); quipped=true; later(()=>{ lie={...prevLie2}; tdAfterLie(); },1300); return; }
-  if((r.outcome==='water' || r.outcome==='ob') && !locUsed){ if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; } else buzz(); state='wait'; quip(r.outcome==='water'?(tdHole.winter?'CRACK. Thin ice. Hang on, someone wants a word...':'SPLASH. Hang on, someone wants a word...'):'OB. Hang on, someone wants a word...',1200); quipped=true; later(()=>startFight(r, r.outcome),1100); return; }
+  if((r.outcome==='water' || r.outcome==='ob') && !locUsed){ if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; } else buzz(); state='wait'; quip(r.outcome==='water'?(tdHole.winter?'CRACK. Thin ice. Hang on, someone wants a word...':tdHole.disco?'SPLASH. Pool party! Hang on, someone wants a word...':'SPLASH. Hang on, someone wants a word...'):'OB. Hang on, someone wants a word...',1200); quipped=true; later(()=>startFight(r, r.outcome),1100); return; }
   if(r.outcome==='water'){ splashSnd(); tdSplashFx={x:r.end.x,y:r.end.y,t:0}; strokes++;
-    quip(pick(tdHole.winter ? ["CRACK. Thin ice. +1, drop where it went in.","Through the ice. See you in April. +1.","Thin ice! That's a stroke and a frozen sock."] : ["SPLASH. +1, drop where it went in.","Water hazard! Your disc is now a boat. +1.","Sploosh. That's a stroke and a wet sock."])); quipped=true;
+    quip(pick(tdHole.winter ? ["CRACK. Thin ice. +1, drop where it went in.","Through the ice. See you in April. +1.","Thin ice! That's a stroke and a frozen sock."]
+      : tdHole.urban ? ["Into the drainage pond. +1. Don't touch the water.","Retention pond! It's retaining your disc. +1.","Sploosh. That water glows a little. +1."]
+      : tdHole.disco ? ["SPLASH. Pool party! +1.","Into the lagoon. The flamingo's got it. +1.","Wet disc, wet stroke. +1."] : ["SPLASH. +1, drop where it went in.","Water hazard! Your disc is now a boat. +1.","Sploosh. That's a stroke and a wet sock."])); quipped=true;
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
   if(r.outcome==='ob'){ buzz(); strokes++; quip(pick(["OB. +1, play it from where it went out.","Out of bounds. The parking lot thanks you. +1.","Past the rope. +1."])); quipped=true;
     later(()=>{ lie=r.drop; tdAfterLie(); },1300); return; }
@@ -1528,10 +1612,11 @@ function tdResolve(){
     const wet=tdHole.ponds.some(q=>inEllipse(q.core||q,r.end,2)); state='wait'; buzz(); quip(wet?'Marshal: "That\'s in the water." Uh oh...':'Marshal: "That\'s out." Uh oh...',1200); quipped=true;
     later(()=>startFight({drop:{x:r.end.x,y:r.end.y}}, wet?'closewet':'close'),1100); return; }
   if(!quipped && tdHole.winter && tdDeepSnow(r.end) && Math.random()<0.4){ quip(pick(["Plop. Buried in the snow.","Deep snow. It's not going anywhere.","Snow angel. For your disc."]),1400); quipped=true; }
+  if(!quipped && tdHole.urban && r.rolled>8 && Math.random()<0.5){ quip(pick(["Skip skip skip. Concrete!","It's still rolling. Concrete, baby.","Skipped like a stone off the pavement."]),1500); quipped=true; }
   if(!quipped && tdHole.winter && tdOnIce(r.end)){ quip(pick(["Skating! It's on the ice.","Ice skid. Nice and slippery.","On the ice. Careful, it's thin in the middle."]),1500); quipped=true; }
   if(r.rolled && !quipped){ quip(pick(["And it's rolling... downhill. Of course.","Gravity has opinions about that one.","Rolled "+Math.round(r.rolled)+" m. The hill giveth and the hill taketh."]),1500); quipped=true; }
   // the woods guys (John): a throw that ends deep in the trees off the fairway, holes 2-8, once per round, about 1 in 3 times
-  if(!woodsUsed && hole>=2 && hole<=8 && r.outcome==='lie' && dist2(prevLie2,r.end)>=25 && tdDistPin(r.end)>C2+5 && nearest(tdHole.li,r.end).d > tdHole.fw/2+4
+  if(!woodsUsed && hole>=2 && hole<=8 && !tdHole.urban && !tdHole.disco && r.outcome==='lie' && dist2(prevLie2,r.end)>=25 && tdDistPin(r.end)>C2+5 && nearest(tdHole.li,r.end).d > tdHole.fw/2+4
      && tdHole.trees.filter(t=>t.k!=='bush' && dist2(t,r.end)<9).length>=2 && Math.random()<0.35){
     state='wait'; quipped=true; quip("Deep in the woods. Someone's out here...",1300); later(()=>startWoods({x:r.end.x,y:r.end.y}),1100); return; }
   // Dude only (John): about 1 in 10 big drives gets a dig at John's buddy Ryan
@@ -1546,7 +1631,7 @@ function tdAfterLie(){
   if(strokes>=cap){ ach('mercy'); state='wait'; quip(`Mercy rule. We'll call it a ${cap}.`); scores.push(cap); updateHud(); later(nextHole,1400); return; }
   const d=tdDistPin(lie);
   if(d<=C2 && !stayTD){ state='wait'; updateHud(); const gb=gooseBye(); if(performance.now()>quipLock-800 && !gb) quip(d<=C1?"Parked! Putter time.":"Circle 2. Putter time.",1300); later(enterPutt,gb?2800:1000); return; }
-  bagKey=tdAutoDisc(); aim=tdDefaultAim(); tdPanReset(); shotH='normal'; ang=0; state='aim'; tdRenderBag(); updateHud();
+  bagKey=tdAutoDisc(); aim=tdDefaultAim(); tdPanReset(); tdBlindSaid=false; shotH='normal'; ang=0; state='aim'; tdRenderBag(); updateHud();
 }
 
 // ----- switching to and from the side-view putting -----
@@ -1558,12 +1643,12 @@ function enterPutt(){ mulSnap=null; $('zoomChip').classList.add('hide');
   hd.hills.forEach(k=>{ const q=proj(k);
     if(k.box){ if(q.perp<k.w) hills.push({c:q.a, a:k.a, w:Math.sqrt(k.w*k.w-q.perp*q.perp), box:true}); }
     else { const amp=k.a*Math.exp(-(q.perp*q.perp)/(k.w*k.w)); if(Math.abs(amp)>0.03) hills.push({c:q.a, a:amp, w:k.w}); } });
-  terr={hills, kind:hd.kind, lift:hd.lift}; terr.g0=groundAt(terr,0); terr.bz=terr.g0+hd.lift;
+  night=!!hd.disco; terr={hills, kind:hd.kind, lift:hd.lift}; terr.g0=groundAt(terr,0); terr.bz=terr.g0+hd.lift;
   obs=[];
   hd.trees.forEach(t=>{ const q=proj(t); if(q.a<-d-1.5 || q.a>8 || q.perp>=t.R*0.92) return; const half=Math.sqrt(t.R*t.R-q.perp*q.perp);
     if(t.k==='oak'){ const cr=Math.max(0.6,Math.min(half,(t.hi-t.lo)/2,2.2)); obs.push({t:'oak', x:q.a, cr, cy:t.lo+cr, trunk:q.perp<0.35}); }
     else if(t.k==='pine') obs.push({t:'pine', x:q.a, gap:t.lo, top:Math.min(t.hi,t.lo+6), w:Math.max(0.5,half)});
-    else obs.push({t:'bush', x:q.a, w:Math.max(0.4,half), h:t.hi}); });
+    else obs.push({t:'bush', x:q.a, w:Math.max(0.4,half), h:t.hi, look:t.solid?t.k:null}); });
   let x0=null;
   for(let a=-d-2; a<=6.05; a+=0.1){ const wet=tdInPond({x:bk.x+ux*a, y:bk.y+uy*a});
     if(wet && x0===null) x0=a; if((!wet || a>6) && x0!==null){ const q=hd.ponds.find(q=>inEllipse(q,{x:bk.x+ux*(x0+a)/2,y:bk.y+uy*(x0+a)/2})); obs.push({t:'pond', x0, x1:a, x:(x0+a)/2, duck:q?q.duck:false}); x0=null; } }
@@ -1687,15 +1772,20 @@ function tdDraw(dt){
   tdBg.last=bgKey;
   // ponds
   // edges first, then water, so overlapping lobes read as one pond
-  [hd.winter?['#9fb7c6',3]:['#4b7788',3], hd.winter?['#cfe3ee',0]:['#5f8fa0',0]].forEach(([col,pad])=>{ ctx.fillStyle=col; hd.ponds.forEach(q=>{ ctx.beginPath(); ctx.ellipse(sx(q.x),sy(q.y),q.rx*p+pad,q.ry*p+pad,q.rot,0,7); ctx.fill(); }); });
+  (hd.winter?[['#9fb7c6',3],['#cfe3ee',0]] : hd.urban?[['#9a958a',3],['#55624c',0]] : hd.disco?[['#35e0ff',3],['#0f3d5c',0]] : [['#4b7788',3],['#5f8fa0',0]]).forEach(([col,pad])=>{ ctx.fillStyle=col; hd.ponds.forEach(q=>{ ctx.beginPath(); ctx.ellipse(sx(q.x),sy(q.y),q.rx*p+pad,q.ry*p+pad,q.rot,0,7); ctx.fill(); }); });
   if(hd.winter){ hd.ponds.forEach(q=>{ const c=q.core; ctx.fillStyle='#6f98ae'; ctx.beginPath(); ctx.ellipse(sx(c.x),sy(c.y),c.rx*p,c.ry*p,c.rot,0,7); ctx.fill();
       ctx.save(); ctx.translate(sx(c.x),sy(c.y)); ctx.rotate(c.rot); ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=1.2; ctx.beginPath();
       for(let i=0;i<6;i++){ const a=i*1.05+q.rx, r1=0.2, r2=1.6+(i%3)*0.35; ctx.moveTo(Math.cos(a)*c.rx*p*r1,Math.sin(a)*c.ry*p*r1); ctx.lineTo(Math.cos(a+0.2)*c.rx*p*r2*0.7,Math.sin(a+0.2)*c.ry*p*r2*0.7); ctx.lineTo(Math.cos(a)*c.rx*p*r2,Math.sin(a)*c.ry*p*r2); } ctx.stroke(); ctx.restore();
       if(!q.lobe && q.rx*p>40){ ctx.fillStyle='rgba(36,57,74,.8)'; ctx.font='11px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText('THIN ICE',sx(c.x),sy(c.y)+4); } }); }
   hd.ponds.forEach(q=>{ if(q.lobe || hd.winter) return; ctx.save(); ctx.translate(sx(q.x),sy(q.y)); ctx.rotate(q.rot);
     ctx.strokeStyle='rgba(255,255,255,.45)'; ctx.lineWidth=1.5; for(let i=0;i<3;i++){ const xx=(i-1)*q.rx*p*0.45+Math.sin(T*1.3+i)*4, yy=(i%2?0.3:-0.2)*q.ry*p; ctx.beginPath(); ctx.moveTo(xx-6,yy); ctx.lineTo(xx+6,yy); ctx.stroke(); }
-    if(q.duck){ const a=T*0.25, dx=Math.cos(a)*q.rx*p*0.5, dy=Math.sin(a)*q.ry*p*0.5; ctx.fillStyle='#f4ead0'; ctx.beginPath(); ctx.ellipse(dx,dy,5,3.5,a+Math.PI/2,0,7); ctx.fill(); ctx.fillStyle='#3a6a30'; ctx.beginPath(); ctx.arc(dx+Math.cos(a+Math.PI/2)*4,dy+Math.sin(a+Math.PI/2)*4,2.3,0,7); ctx.fill(); }
+    if(q.cart){ const cw=Math.max(6,1.0*p), ch=Math.max(4,0.6*p); ctx.rotate(0.5); ctx.strokeStyle='#b9bcc0'; ctx.lineWidth=1.2; ctx.strokeRect(-cw/2,-ch/2,cw,ch);
+      ctx.beginPath(); for(let i=1;i<4;i++){ ctx.moveTo(-cw/2+cw*i/4,-ch/2); ctx.lineTo(-cw/2+cw*i/4,ch/2); } ctx.moveTo(cw/2,-ch/2); ctx.lineTo(cw/2+cw*0.25,-ch/2-ch*0.3); ctx.stroke(); }
+    if(q.duck && hd.disco){ const a=T*0.25, dx=Math.cos(a)*q.rx*p*0.5, dy=Math.sin(a)*q.ry*p*0.5, rr=Math.max(5,0.9*p);   // pool floatie flamingo
+      ctx.strokeStyle='#ff7fcf'; ctx.lineWidth=Math.max(3,0.35*p); ctx.beginPath(); ctx.arc(dx,dy,rr,0,7); ctx.stroke(); ctx.fillStyle='#ff7fcf'; ctx.beginPath(); ctx.arc(dx+rr,dy-rr*0.6,Math.max(2,0.25*p),0,7); ctx.fill(); }
+    else if(q.duck){ const a=T*0.25, dx=Math.cos(a)*q.rx*p*0.5, dy=Math.sin(a)*q.ry*p*0.5; ctx.fillStyle='#f4ead0'; ctx.beginPath(); ctx.ellipse(dx,dy,5,3.5,a+Math.PI/2,0,7); ctx.fill(); ctx.fillStyle='#3a6a30'; ctx.beginPath(); ctx.arc(dx+Math.cos(a+Math.PI/2)*4,dy+Math.sin(a+Math.PI/2)*4,2.3,0,7); ctx.fill(); }
     ctx.restore(); });
+  if(hd.disco) tdDrawDanceFloor(v);
   // tee pad
   const s0=hd.li.segs[0]; ctx.save(); ctx.translate(sx(0),sy(0)); ctx.rotate(Math.atan2(s0.uy,s0.ux));
   ctx.fillStyle='#a9a49a'; ctx.strokeStyle='#6d685e'; ctx.lineWidth=1.5; const tw=Math.max(18,4*p), th=Math.max(9,2*p); ctx.fillRect(-tw*0.75,-th/2,tw,th); ctx.strokeRect(-tw*0.75,-th/2,tw,th);
@@ -1709,12 +1799,13 @@ function tdDraw(dt){
   if(hd.kind==='mound'){ const g=ctx.createRadialGradient(bx,by,0,bx,by,Math.max(10,3*p)); g.addColorStop(0,'rgba(240,240,190,.35)'); g.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(bx,by,Math.max(10,3*p),0,7); ctx.fill(); }
   // aim line + preview of a perfect throw at this power
   if(tdPv && state!=='idle'){
-    const wiA=hd.winter, P=tdPv.pts; ctx.fillStyle=wiA?'#c2452d':'rgba(255,250,235,.8)';   // winter: orange-red so it shows on snow (John)
-    for(let i=2;i<P.length;i+=4){ ctx.beginPath(); ctx.arc(sx(P[i].x),sy(P[i].y),wiA?2.3:1.8,0,7); ctx.fill(); }
-    const e=tdPv.end; ctx.strokeStyle=wiA?'#c2452d':'rgba(255,250,235,.9)'; ctx.lineWidth=wiA?2.5:2; ctx.beginPath(); ctx.arc(sx(e.x),sy(e.y),6,0,7); ctx.stroke();
-    ctx.font='11px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillStyle=wiA?'#24394a':'#fffaf0'; ctx.fillText(`${Math.round(meter&&meter.ph===2?meter.p*100:100)}% · ${Math.round(dist2(lie,e))} m`, sx(e.x)+9, sy(e.y)+4);
-    ctx.setLineDash([4,6]); ctx.strokeStyle='rgba(29,29,29,.5)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(sx(lie.x),sy(lie.y)); ctx.lineTo(sx(aim.x),sy(aim.y)); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle='#8a3a12'; ctx.lineWidth=2.5; const ax=sx(aim.x), ay=sy(aim.y); ctx.beginPath(); ctx.moveTo(ax-6,ay-6); ctx.lineTo(ax+6,ay+6); ctx.moveTo(ax+6,ay-6); ctx.lineTo(ax-6,ay+6); ctx.stroke();
+    const wiA=hd.winter||hd.urban, dsA=hd.disco, P=tdPv.pts, blind=tdBlinded(), pc=wiA?'#c2452d':dsA?'#6ff6ff':'rgba(255,250,235,.8)';   // winter/urban: orange-red so it shows on snow and concrete (John)
+    if(blind){ ctx.globalAlpha=0.1; if(!tdBlindSaid && state==='aim'){ tdBlindSaid=true; playerLine={text:pick(["Spotlight! I can't see a thing.","Ah! My eyes! Hang on.","Who's running the lights?!"]), until:T+2.5}; } }
+    ctx.fillStyle=pc; for(let i=2;i<P.length;i+=4){ ctx.beginPath(); ctx.arc(sx(P[i].x),sy(P[i].y),wiA||dsA?2.3:1.8,0,7); ctx.fill(); }
+    const e=tdPv.end; ctx.strokeStyle=wiA?'#c2452d':dsA?'#6ff6ff':'rgba(255,250,235,.9)'; ctx.lineWidth=wiA||dsA?2.5:2; ctx.beginPath(); ctx.arc(sx(e.x),sy(e.y),6,0,7); ctx.stroke();
+    ctx.font='11px "Special Elite",monospace'; ctx.textAlign='left'; ctx.fillStyle=hd.winter?'#24394a':hd.urban?'#1d1d1d':'#fffaf0'; ctx.fillText(`${Math.round(meter&&meter.ph===2?meter.p*100:100)}% · ${Math.round(dist2(lie,e))} m`, sx(e.x)+9, sy(e.y)+4);
+    ctx.setLineDash([4,6]); ctx.strokeStyle=dsA?'rgba(230,250,255,.5)':'rgba(29,29,29,.5)'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(sx(lie.x),sy(lie.y)); ctx.lineTo(sx(aim.x),sy(aim.y)); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha=1; ctx.strokeStyle=dsA?'#ffe14d':'#8a3a12'; ctx.lineWidth=2.5; const ax=sx(aim.x), ay=sy(aim.y); ctx.beginPath(); ctx.moveTo(ax-6,ay-6); ctx.lineTo(ax+6,ay+6); ctx.moveTo(ax+6,ay-6); ctx.lineTo(ax-6,ay+6); ctx.stroke();
   }
   // flight: disc below a canopy is drawn before the trees, above it after
   const dp=fl&&fl.pos, under=dp && hd.trees.some(t=>dist2(t,dp)<t.R && dp.h<t.lo);
@@ -1722,10 +1813,11 @@ function tdDraw(dt){
   tdDrawBasket(v);
   tdDrawPlayer(v);
   hd.trees.forEach(t=>{ const x=sx(t.x), y=sy(t.y), r=t.R*p; if(x<-r-20||x>W+r+20||y<-r-20||y>H+r+20) return;
-    ctx.fillStyle=hd.winter?'rgba(70,95,125,.25)':'rgba(20,30,10,.28)'; ctx.beginPath(); ctx.ellipse(x+r*0.25,y+r*0.3,r,r*0.9,0,0,7); ctx.fill(); });
+    if(t.k==='lamp') return; ctx.fillStyle=hd.winter?'rgba(70,95,125,.25)':hd.disco?'rgba(0,0,0,.45)':'rgba(20,30,10,.28)'; ctx.beginPath(); ctx.ellipse(x+r*0.25,y+r*0.3,r,r*0.9,0,0,7); ctx.fill(); });
   hd.trees.forEach(t=>tdDrawTree(v,t));
   if(hd.goose && state!=='over') tdDrawGoose(v,{x:(fl?fl.res.pts[0]:lie).x-2.2, y:(fl?fl.res.pts[0]:lie).y+3.2, ph:0});
   if(hd.spec) tdDrawSpec(v,hd.spec);   // drawn over the trees so they're never hidden under a canopy
+  if(hd.disco && hd.spots) tdDrawSpots(v);
   if(dp && !under) tdDrawDisc(v,dp);
   if(!fl && (state==='aim'||state==='meter'||state==='wait')){ const c=BAG[bagKey].color, x=sx(lie.x)+Math.max(5,0.5*p), y=sy(lie.y)+Math.max(4,0.3*p);
     ctx.fillStyle=c; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(x,y,4,2.6,0,0,7); ctx.fill(); ctx.stroke(); }
@@ -1742,6 +1834,7 @@ function drawSnowfall(dt){ ctx.fillStyle='rgba(255,255,255,.85)';
     ctx.beginPath(); ctx.arc(f.x*W, f.y*H, f.s, 0, 7); ctx.fill(); }); }
 const tdBg={c:document.createElement('canvas'), key:'', last:''};
 function tdDrawGround(hd,v,path){ const p=v.ppm, sx=v.sx, sy=v.sy;
+  if(hd.urban || hd.disco) return tdDrawGroundTheme(hd,v,path);
   const wi=hd.winter;
   ctx.fillStyle=wi?'#aebcc7':'#4e5a34'; ctx.fillRect(0,0,W,H);
   path((hd.OB*2+0.5)*p+3,wi?'#b0413e':'#efe6cc'); path(hd.OB*2*p,wi?'#c6d2db':'#5d7a34'); if(wi) path(hd.fw*p+5,'#8ea3b2'); path(hd.fw*p,wi?'#fbfcfd':'#86a24a');
@@ -1763,6 +1856,52 @@ function tdDrawGround(hd,v,path){ const p=v.ppm, sx=v.sx, sy=v.sy;
     ctx.lineWidth=1; ctx.strokeStyle= up ? 'rgba(60,80,30,.35)' : 'rgba(20,40,15,.4)';
     for(let lv=0.5; lv<A; lv+=0.5){ const rr=k.w*Math.sqrt(Math.log(A/lv))*p; if(rr<3) continue; ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.stroke(); } });
 }
+const NEON=['#ff4fc0','#35e0ff','#b6ff3b','#ffe14d','#a970ff'];
+function tdDrawGroundTheme(hd,v,path){ const p=v.ppm, sx=v.sx, sy=v.sy, U=hd.urban;
+  const band=(w,c,dash)=>{ ctx.strokeStyle=c; ctx.lineWidth=w; ctx.lineJoin='round'; ctx.lineCap='butt'; ctx.setLineDash(dash); ctx.beginPath(); hd.li.pts.forEach((q,i)=>i?ctx.lineTo(sx(q.x),sy(q.y)):ctx.moveTo(sx(q.x),sy(q.y))); ctx.stroke(); ctx.setLineDash([]); };
+  if(U){ // the street past OB (double yellow down the middle), a sidewalk, a painted curb, the gravel lots, a concrete fairway with joints
+    ctx.fillStyle='#4b4a4d'; ctx.fillRect(0,0,W,H);
+    path((hd.OB*2+12.6)*p,'#d9b23a'); path((hd.OB*2+12.2)*p,'#4b4a4d'); path((hd.OB*2+11.8)*p,'#d9b23a'); path((hd.OB*2+11.4)*p,'#4b4a4d');
+    path((hd.OB*2+3)*p,'#a19c92'); band((hd.OB*2+3)*p,'rgba(70,66,60,.35)',[Math.max(1,0.05*p),1.5*p]);
+    path((hd.OB*2+0.5)*p+3,'#e0c03a'); path(hd.OB*2*p,'#867e72');
+    path(hd.fw*p+4,'#6f6a60'); path(hd.fw*p,'#c4bfb3');
+    band(hd.fw*p,'rgba(95,90,80,.5)',[Math.max(1,0.07*p),4.5*p]); path(Math.max(1,0.06*p),'rgba(95,90,80,.45)');
+    hd.lots.forEach(o=>{ ctx.save(); ctx.translate(sx(o.x),sy(o.y)); ctx.rotate(Math.atan2(o.uy,o.ux)); ctx.fillStyle='#3f3e41'; ctx.fillRect(-o.L/2*p,-6.5*p,o.L*p,13*p);
+      ctx.strokeStyle='rgba(235,235,225,.75)'; ctx.lineWidth=Math.max(1,0.1*p); ctx.beginPath(); const n=Math.floor(o.L/2.7);
+      for(const row of [-3.4,3.4]) for(let j=0;j<=n;j++){ const a=(-o.L/2+j*2.7)*p; ctx.moveTo(a,(row-2.3)*p); ctx.lineTo(a,(row+2.3)*p); }
+      ctx.stroke(); ctx.restore(); });
+    ctx.strokeStyle='rgba(50,46,40,.45)'; ctx.lineWidth=1; ctx.beginPath();
+    hd.tufts.forEach(t=>{ const x=sx(t.x), y=sy(t.y); if(x<-5||x>W+5||y<-5||y>H+5) return; if(t.k<0.5){ ctx.moveTo(x-4,y); ctx.lineTo(x-1,y-2); ctx.lineTo(x+1,y+1); ctx.lineTo(x+4,y-1); } }); ctx.stroke();
+    ctx.fillStyle='rgba(30,28,25,.18)'; hd.tufts.forEach(t=>{ if(t.k<0.93) return; const x=sx(t.x), y=sy(t.y); if(x<-20||x>W+20||y<-20||y>H+20) return; ctx.beginPath(); ctx.ellipse(x,y,Math.max(3,0.8*p),Math.max(2,0.5*p),t.k*9,0,7); ctx.fill(); });
+  } else { // Disco Night: neon rope, dark ground, a glowing lane
+    ctx.fillStyle='#0b0818'; ctx.fillRect(0,0,W,H);
+    path((hd.OB*2+0.5)*p+12,'rgba(255,63,180,.16)'); path((hd.OB*2+0.5)*p+4,'#ff3fb4'); path(hd.OB*2*p,'#130f2a');
+    path(hd.fw*p+16,'rgba(53,224,255,.12)'); path(hd.fw*p+7,'rgba(53,224,255,.35)'); path(hd.fw*p+2,'#35e0ff'); path(hd.fw*p,'#221a44');
+    ctx.globalAlpha=0.3; path(hd.fw*0.4*p,'#33276a'); ctx.globalAlpha=1;
+    hd.tufts.forEach(t=>{ const x=sx(t.x), y=sy(t.y); if(x<-5||x>W+5||y<-5||y>H+5) return; ctx.fillStyle=NEON[Math.floor(t.k*5)]; ctx.globalAlpha=0.45; ctx.fillRect(x,y,2,2); }); ctx.globalAlpha=1;
+  }
+  ctx.font='12px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillStyle=U?'rgba(240,236,225,.85)':'#ff7fcf';
+  [0.25,0.75].forEach(f=>{ const c=pointAt(hd.li,hd.len*f); [-1,1].forEach(sd=>{ const q={x:c.x-c.uy*sd*(hd.OB+(U?4.5:3)), y:c.y+c.ux*sd*(hd.OB+(U?4.5:3))}; ctx.fillText(U?'OB · STREET':'OB',sx(q.x),sy(q.y)+4); }); });
+  if(!hd.hillLayer) hd.hillLayer=tdHillLayer(hd);
+  const HL=hd.hillLayer; if(HL){ ctx.globalAlpha=U?0.5:0.3; ctx.drawImage(HL.c, sx(HL.x0), sy(HL.y0), (HL.x1-HL.x0)*p, (HL.y1-HL.y0)*p); ctx.globalAlpha=1; }
+  hd.hills.forEach(k=>{ if(k.box) return; const x=sx(k.x), y=sy(k.y), A=Math.abs(k.a); if(x<-k.w*2*p || x>W+k.w*2*p || y<-k.w*2*p || y>H+k.w*2*p) return;
+    ctx.lineWidth=1; ctx.strokeStyle=U?'rgba(60,55,45,.2)':'rgba(170,130,255,.14)';
+    for(let lv=0.5; lv<A; lv+=0.5){ const rr=k.w*Math.sqrt(Math.log(A/lv))*p; if(rr<3) continue; ctx.beginPath(); ctx.arc(x,y,rr,0,7); ctx.stroke(); } });
+}
+// Disco Night spotlights: where each beam points right now, and whether one is on the player
+const tdSpotA = sp => sp.base + sp.sw*Math.sin(T*sp.sp+sp.ph);
+function tdBlinded(){ const hd=tdHole; if(!hd || !hd.disco || !hd.spots) return false; const q=fl?fl.res.pts[0]:lie;
+  return hd.spots.some(sp=>{ let d=Math.atan2(q.y-sp.y,q.x-sp.x)-tdSpotA(sp); d=Math.atan2(Math.sin(d),Math.cos(d)); return Math.abs(d)<0.075+2/Math.max(10,dist2(sp,q)); }); }
+function tdDrawSpots(v){ const hd=tdHole; ctx.save(); ctx.globalCompositeOperation='lighter';
+  hd.spots.forEach(sp=>{ const a=tdSpotA(sp), x=v.sx(sp.x), y=v.sy(sp.y), L=160*v.ppm, hw=0.075;
+    const g=ctx.createRadialGradient(x,y,0,x,y,L); g.addColorStop(0,`rgba(${sp.col},.38)`); g.addColorStop(0.5,`rgba(${sp.col},.14)`); g.addColorStop(1,`rgba(${sp.col},0)`);
+    ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(a-hw)*L,y+Math.sin(a-hw)*L); ctx.lineTo(x+Math.cos(a+hw)*L,y+Math.sin(a+hw)*L); ctx.closePath(); ctx.fill();
+    ctx.fillStyle=`rgba(${sp.col},.9)`; ctx.beginPath(); ctx.arc(x,y,Math.max(4,0.6*v.ppm),0,7); ctx.fill(); });
+  ctx.restore(); }
+function tdDrawDanceFloor(v){ const hd=tdHole, sg=hd.li.segs[hd.li.segs.length-1], p=v.ppm, n=7, ts=1.8, beat=Math.floor(T*2.2);
+  ctx.save(); ctx.translate(v.sx(hd.bk.x),v.sy(hd.bk.y)); ctx.rotate(Math.atan2(sg.uy,sg.ux));
+  for(let i=0;i<n;i++) for(let j=0;j<n;j++){ const h=(i*7+j*13+beat*5)%6; ctx.fillStyle=h===5?'rgba(20,16,40,.6)':NEON[h]; ctx.globalAlpha=h===5?1:0.5; ctx.fillRect((i-n/2)*ts*p,(j-n/2)*ts*p,ts*p-1,ts*p-1); }
+  ctx.globalAlpha=1; ctx.restore(); }
 function tdHillLayer(hd){
   const hs=hd.hills.filter(k=>!k.box); if(!hs.length) return null;
   const R=3, x0=Math.min(...hs.map(k=>k.x-k.w*1.8)), x1=Math.max(...hs.map(k=>k.x+k.w*1.8)), y0=Math.min(...hs.map(k=>k.y-k.w*1.8)), y1=Math.max(...hs.map(k=>k.y+k.w*1.8));
@@ -1777,8 +1916,36 @@ function tdHillLayer(hd){
     g2.fillStyle=sh; g2.beginPath(); g2.arc(x,y,r,0,7); g2.fill(); });
   return {c,x0,x1,y0,y1};
 }
+const CAR_COL=['#b8402f','#2f5d8a','#d8d4c8','#2b2b2b','#6d7a3a','#c9a13a','#8a8f96'], BOX_COL=['#a8432f','#2f5f8a','#4f7a3a','#c97a2a'];
+function tdDrawUrban(v,t,x,y){ const p=v.ppm; ctx.save(); ctx.translate(x,y); ctx.rotate(t.rot||0);
+  if(t.k==='car'){ const L=4.2*p, w=1.85*p; ctx.fillStyle=CAR_COL[Math.floor(t.v*CAR_COL.length)]; ctx.fillRect(-L/2,-w/2,L,w); ctx.strokeStyle='rgba(0,0,0,.45)'; ctx.lineWidth=1; ctx.strokeRect(-L/2,-w/2,L,w);
+    ctx.fillStyle='rgba(30,40,55,.8)'; ctx.fillRect(-L*0.05,-w*0.4,L*0.16,w*0.8); ctx.fillRect(L*0.26,-w*0.38,L*0.1,w*0.76);
+    ctx.fillStyle='rgba(255,255,255,.18)'; ctx.fillRect(L*0.11,-w*0.4,L*0.15,w*0.8); }
+  else if(t.k==='dump'){ const L=2.1*p, w=1.4*p; ctx.fillStyle='#2f5d3a'; ctx.fillRect(-L/2,-w/2,L,w); ctx.strokeStyle='#1d3a24'; ctx.lineWidth=Math.max(1,0.08*p); ctx.strokeRect(-L/2,-w/2,L,w);
+    ctx.beginPath(); ctx.moveTo(0,-w/2); ctx.lineTo(0,w/2); ctx.stroke(); if(p>14){ ctx.fillStyle='rgba(240,236,225,.7)'; ctx.font=`${Math.round(0.3*p)}px "Special Elite",monospace`; ctx.textAlign='center'; ctx.fillText('NO DUMPING',0,w*0.15); } }
+  else if(t.k==='stack'){ const L=t.R*1.9*p, w=t.R*0.9*p, two=t.hi>3; ctx.fillStyle=BOX_COL[Math.floor(t.v*BOX_COL.length)]; ctx.fillRect(-L/2,-w/2,L,w);
+    ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=1; ctx.beginPath(); for(let i=1;i<14;i++){ const a=-L/2+L*i/14; ctx.moveTo(a,-w/2); ctx.lineTo(a,w/2); } ctx.stroke(); ctx.strokeRect(-L/2,-w/2,L,w);
+    if(two){ ctx.fillStyle=BOX_COL[(Math.floor(t.v*BOX_COL.length)+1)%BOX_COL.length]; ctx.fillRect(-L/2+0.25*p,-w/2-0.25*p,L-0.5*p,w*0.92); ctx.strokeRect(-L/2+0.25*p,-w/2-0.25*p,L-0.5*p,w*0.92); } }
+  else if(t.k==='lamp'){ const arm=1.4*p; ctx.fillStyle='rgba(255,225,140,.13)'; ctx.beginPath(); ctx.arc(arm,0,3.2*p,0,7); ctx.fill();
+    ctx.strokeStyle='#3a3a3d'; ctx.lineWidth=Math.max(1.5,0.12*p); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(arm,0); ctx.stroke();
+    ctx.fillStyle='#2a2a2c'; ctx.beginPath(); ctx.arc(0,0,Math.max(2,0.22*p),0,7); ctx.fill(); ctx.fillStyle='#e8d9a0'; ctx.fillRect(arm-0.3*p,-0.18*p,0.6*p,0.36*p); }
+  ctx.restore(); }
 function tdDrawTree(v,t){
   const x=v.sx(t.x), y=v.sy(t.y), r=Math.max(3,t.R*v.ppm); if(x<-r-5||x>W+r+5||y<-r-5||y>H+r+5) return;
+  if(t.solid) return tdDrawUrban(v,t,x,y);
+  if(tdHole.disco){ // dark trees with glow-stick outlines and twinkly lights
+    const nc=NEON[Math.floor(t.v*5)]; ctx.fillStyle='#191433'; ctx.beginPath();
+    if(t.k==='pine'){ for(let i=0;i<16;i++){ const a=i*Math.PI/8+t.v, rr=(i%2?0.62:1)*r; ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr); } ctx.closePath(); }
+    else ctx.arc(x,y,r,0,7);
+    ctx.fill(); ctx.strokeStyle=nc; ctx.globalAlpha=0.85; ctx.lineWidth=1.5; ctx.stroke();
+    for(let i=0;i<6;i++){ const a=i*1.05+t.v*9; ctx.globalAlpha=0.35+0.6*Math.max(0,Math.sin(T*3+i*1.7+t.v*20)); ctx.fillStyle=NEON[(i+Math.floor(t.v*5))%5]; ctx.beginPath(); ctx.arc(x+Math.cos(a)*r*0.6,y+Math.sin(a)*r*0.6,Math.max(1.2,r*0.07),0,7); ctx.fill(); }
+    ctx.globalAlpha=1; return; }
+  if(tdHole.urban && (t.k==='oak'||t.k==='bush')){ // scraggly street trees in grates, weedy hedges
+    if(t.k==='oak'){ const gs=Math.max(4,1.6*v.ppm); ctx.fillStyle='#3a3530'; ctx.fillRect(x-gs/2,y-gs/2,gs,gs);
+      ctx.fillStyle='#4c5a34'; [[0,0,0.9],[-.4,.2,.55],[.4,.1,.6],[-.1,-.4,.55]].forEach(b=>{ ctx.beginPath(); ctx.arc(x+b[0]*r,y+b[1]*r,b[2]*r*0.85,0,7); ctx.fill(); });
+      ctx.fillStyle='#5d6b40'; ctx.beginPath(); ctx.arc(x-r*0.15,y-r*0.15,r*0.45,0,7); ctx.fill(); }
+    else { ctx.fillStyle='#5a6638'; ctx.beginPath(); for(let i=0;i<10;i++){ const a=i*0.628+t.v*3, rr=r*(i%2?0.7:1); ctx.lineTo(x+Math.cos(a)*rr,y+Math.sin(a)*rr); } ctx.closePath(); ctx.fill(); }
+    return; }
   if(tdHole.winter){
     if(t.k==='oak'){ // bare winter tree: branches from above, snow on them
       ctx.strokeStyle='#4a3626'; ctx.lineCap='round';
@@ -1813,10 +1980,17 @@ function tdDrawTree(v,t){
 }
 function tdDrawBasket(v){
   const hd=tdHole, x=v.sx(hd.bk.x), y=v.sy(hd.bk.y), r=Math.max(6,0.33*v.ppm), shake=flashT>0?Math.sin(performance.now()/20)*flashT*5:0;
+  if(hd.disco){ ctx.save(); ctx.globalCompositeOperation='lighter';   // mirror ball flecks drifting around the green
+    for(let i=0;i<16;i++){ const a=i*0.39+T*0.5, d=(2.5+((i*37)%70)/10)*v.ppm; ctx.fillStyle=`rgba(${['255,255,255','255,120,220','120,240,255'][i%3]},.7)`; ctx.fillRect(x+Math.cos(a)*d,y+Math.sin(a)*d,Math.max(2,0.18*v.ppm),Math.max(2,0.18*v.ppm)); }
+    ctx.restore(); }
   ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x+r*0.5,y+r*0.6,r,r*0.8,0,0,7); ctx.fill();
   ctx.fillStyle='#8f938f'; ctx.beginPath(); ctx.arc(x+shake,y,r,0,7); ctx.fill();
   ctx.strokeStyle='#e8c547'; ctx.lineWidth=Math.max(2,r*0.28); ctx.beginPath(); ctx.arc(x+shake,y,r*0.85,0,7); ctx.stroke();
   ctx.fillStyle='#bfc3c0'; ctx.beginPath(); ctx.arc(x+shake,y,r*0.35,0,7); ctx.fill();
+  if(hd.disco){ const mr=r*0.75, my=y-r*0.2; ctx.fillStyle='#d9dde4'; ctx.beginPath(); ctx.arc(x+shake,my,mr,0,7); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(x+shake,my,mr,0,7); ctx.clip(); const fs=Math.max(2,mr/3);
+    for(let i=-4;i<=4;i++) for(let j=-4;j<=4;j++){ const k=((i+j+Math.floor(T*6))%3+3)%3, k2=((i*j+Math.floor(T*4))%5+5)%5; if(k===0){ ctx.fillStyle='rgba(255,255,255,.95)'; ctx.fillRect(x+shake+i*fs,my+j*fs,fs-1,fs-1); } else if(k2===0){ ctx.fillStyle='rgba(120,130,150,.8)'; ctx.fillRect(x+shake+i*fs,my+j*fs,fs-1,fs-1); } }
+    ctx.restore(); }
   ctx.fillStyle='#efe6cc'; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1; ctx.fillRect(x+r+2,y-r-12,14,11); ctx.strokeRect(x+r+2,y-r-12,14,11);
   ctx.fillStyle='#1d1d1d'; ctx.font='9px "Permanent Marker",cursive'; ctx.textAlign='center'; ctx.fillText(hole,x+r+9,y-r-3);
 }
@@ -1881,7 +2055,7 @@ function tdDrawSpec(v,sp){
 }
 function tdDrawDisc(v,q){
   const c=BAG[fl.disc].color, x=v.sx(q.x), y=v.sy(q.y), hz=v.hz(q.h), r=Math.max(3.5,0.22*v.ppm)*(1+q.h/14);
-  ctx.fillStyle=tdHole.winter?'rgba(194,69,45,.6)':'rgba(255,250,235,.55)'; fl.trail.forEach((t,i)=>{ if(i%3) return; ctx.beginPath(); ctx.arc(v.sx(t.x),v.sy(t.y)-v.hz(t.h),1.6,0,7); ctx.fill(); });
+  ctx.fillStyle=tdHole.winter||tdHole.urban?'rgba(194,69,45,.6)':tdHole.disco?hexA(BAG[bagKey].color,.85):'rgba(255,250,235,.55)'; fl.trail.forEach((t,i)=>{ if(i%3) return; ctx.beginPath(); ctx.arc(v.sx(t.x),v.sy(t.y)-v.hz(t.h),1.6,0,7); ctx.fill(); });
   ctx.fillStyle='rgba(0,0,0,.3)'; ctx.beginPath(); ctx.ellipse(x,y,r,r*0.7,0,0,7); ctx.fill();
   ctx.fillStyle=c; ctx.strokeStyle='#1d1d1d'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.ellipse(x,y-hz,r,r*0.85,0,0,7); ctx.fill(); ctx.stroke();
   ctx.fillStyle='rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(x-r*0.3,y-hz-r*0.25,r*0.35,r*0.2,0,0,7); ctx.fill();
