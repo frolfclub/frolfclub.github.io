@@ -714,17 +714,20 @@ function lbMount(el, post){ const day=todayKey(), me=LS.get('frolf_arc_name','')
 function showBoard(back){ $('card').innerHTML=`<h1>Daily Throwdown<small>${todayKey()} · same course for everyone</small></h1><div id="lbBox"></div><div class="row"><button class="big alt" id="lbBack">Back</button></div>`;
   showOverlay(); lbMount($('lbBox'), null); $('lbBack').onclick=back; }
 // ================= Beer Money, Pro Shop, course trophies (John 2026-12-29: cosmetics only, never changes play; saved in this browser) =================
-const SHOP=[   // id, category, name, price, blurb
-  ['dye_stock','dye','Stock plastic',0,'Orange, blue and pink'], ['dye_neon','dye','Neon pack',40,'Easy to find in the rough'], ['dye_pastel','dye','Pastel pack',40,'Soft colors, hard hits'],
-  ['dye_black','dye','Blackout pack',90,'Murdered-out plastic'], ['dye_gold','dye','Gold pack',300,'Pure bling'],
-  ['hat_none','hat','Your usual',0,'Whatever your player wears'], ['hat_visor','hat','Sun visor',40,'For the serious putter'], ['hat_bucket','hat','Bucket hat',60,'Every league has one'],
-  ['hat_cowboy','hat','Cowboy hat',120,'Yeehaw off the tee'], ['hat_beer','hat','Beer helmet',200,'Two cans, two straws'], ['hat_crown','hat','Crown',500,'King of the course'],
-  ['chain_stock','chain','Plain chains',0,'Just chains'], ['chain_cowbell','chain','Cowbell',75,'More cowbell on every make'], ['chain_horn','chain','Air horn',150,'BWAAAMP'], ['chain_jackpot','chain','Jackpot',300,'Slot machine payout'],
-  ['cel_stock','cel','Confetti',0,'The classic'], ['cel_beer','cel','Beer shower',100,'Foam everywhere'], ['cel_disc','cel','Disc storm',150,'Raining plastic'], ['cel_money','cel','Money rain',250,'Make it rain'],
+const SHOP=[   // id, category, name, price, blurb (John 2026-12-29: more items, pricier top end; starters stay cheap; ids never change so bought items stay owned)
+  ['dye_stock','dye','Stock plastic',0,'Orange, blue and pink'], ['dye_neon','dye','Neon pack',50,'Easy to find in the rough'], ['dye_pastel','dye','Pastel pack',50,'Soft colors, hard hits'],
+  ['dye_camo','dye','Camo pack',120,'Good luck finding it'], ['dye_glow','dye','Glow pack',150,'Glow-round ready'], ['dye_black','dye','Blackout pack',200,'Murdered-out plastic'], ['dye_gold','dye','Gold pack',600,'Pure bling'],
+  ['hat_none','hat','Your usual',0,'Whatever your player wears'], ['hat_visor','hat','Sun visor',50,'For the serious putter'], ['hat_bucket','hat','Bucket hat',90,'Every league has one'],
+  ['hat_cowboy','hat','Cowboy hat',180,'Yeehaw off the tee'], ['hat_prop','hat','Propeller beanie',250,'Adds zero lift'], ['hat_beer','hat','Beer helmet',350,'Two cans, two straws'],
+  ['hat_viking','hat','Viking helmet',400,'Pillage the leaderboard'], ['hat_crown','hat','Crown',800,'King of the course'],
+  ['chain_stock','chain','Plain chains',0,'Just chains'], ['chain_cowbell','chain','Cowbell',100,'More cowbell on every make'], ['chain_kazoo','chain','Kazoo',150,'Toot toot'],
+  ['chain_horn','chain','Air horn',220,'BWAAAMP'], ['chain_choir','chain','Choir',350,'Hallelujah'], ['chain_jackpot','chain','Jackpot',500,'Slot machine payout'],
+  ['cel_stock','cel','Confetti',0,'The classic'], ['cel_beer','cel','Beer shower',150,'Foam everywhere'], ['cel_disc','cel','Disc storm',250,'Raining plastic'],
+  ['cel_hotdog','cel','Hot dog storm',300,'Ballpark franks for everyone'], ['cel_money','cel','Money rain',500,'Make it rain'], ['cel_gold','cel','Golden disc storm',700,'Solid gold plastic everywhere'],
 ];
 const SHOP_CATS=[['dye','Disc dye'],['hat','Hats'],['chain','Chain sounds'],['cel','Celebrations']];
-const DYES={ dye_stock:['#f07a2a','#4aa3d8','#e05a9a'], dye_neon:['#39ff14','#ff2bd6','#ffe600'], dye_pastel:['#f6b8c8','#9fd3f0','#c9eea0'], dye_black:['#2b2b2b','#3b3540','#24302f'], dye_gold:['#e8c547','#d9b54a','#f0d27a'] };
-const HAT_COL={ hat_visor:'#2b6a8a', hat_bucket:'#8a9a5a', hat_cowboy:'#8a5a2a', hat_beer:'#c0392b', hat_crown:'#e8c547' };
+const DYES={ dye_stock:['#f07a2a','#4aa3d8','#e05a9a'], dye_neon:['#39ff14','#ff2bd6','#ffe600'], dye_pastel:['#f6b8c8','#9fd3f0','#c9eea0'], dye_black:['#2b2b2b','#3b3540','#24302f'], dye_camo:['#5a6a3a','#7a6a4a','#3e4a2a'], dye_glow:['#b8ff6a','#7ff6ff','#f4fff0'], dye_gold:['#e8c547','#d9b54a','#f0d27a'] };
+const HAT_COL={ hat_visor:'#2b6a8a', hat_bucket:'#8a9a5a', hat_cowboy:'#8a5a2a', hat_beer:'#c0392b', hat_crown:'#e8c547', hat_prop:'#2f5bd0', hat_viking:'#8a8f96' };
 const wallet = () => { const w=jget('frolf_arc_cash',null)||{}; return { cash:w.cash||0, earned:w.earned||0, own:w.own||[], eq:w.eq||{} }; };
 function addCash(n){ const w=wallet(); w.cash+=n; w.earned+=n; jset('frolf_arc_cash',w); }
 const eqd = cat => wallet().eq[cat] || SHOP.find(x=>x[1]===cat)[0];
@@ -738,16 +741,24 @@ function drawShopHat(h){ ctx.lineWidth=1.5;
   else if(h==='hat_beer'){ ctx.fillStyle=HAT_COL[h]; ctx.beginPath(); ctx.arc(1,-117,16,Math.PI,0); ctx.fill(); ctx.fillRect(-15,-118,32,3);
     [-21,18].forEach(cx=>{ ctx.fillStyle='#d9d9d9'; ctx.fillRect(cx,-136,8,13); ctx.fillStyle='#e8c547'; ctx.fillRect(cx,-132,8,4); });
     ctx.strokeStyle='#fffaf0'; ctx.lineWidth=1.6; ctx.beginPath(); ctx.moveTo(-17,-124); ctx.quadraticCurveTo(-12,-96,6,-101); ctx.moveTo(22,-124); ctx.quadraticCurveTo(24,-100,9,-101); ctx.stroke(); }
+  else if(h==='hat_prop'){ const q=[-14,-7,0,7,14]; ctx.fillStyle=HAT_COL[h]; ctx.beginPath(); ctx.arc(1,-116,15,Math.PI,0); ctx.fill(); ctx.fillStyle='#e8c547'; ctx.beginPath(); ctx.arc(1,-116,15,Math.PI,Math.PI*1.33); ctx.lineTo(1,-116); ctx.fill(); ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.arc(1,-116,15,Math.PI*1.66,0); ctx.lineTo(1,-116); ctx.fill();
+    ctx.strokeStyle='#1d1d1d'; ctx.beginPath(); ctx.moveTo(1,-131); ctx.lineTo(1,-136); ctx.stroke(); const sp=Math.cos(T*14); ctx.fillStyle='#e05a9a'; ctx.beginPath(); ctx.ellipse(1,-137,12*Math.abs(sp)+1,2,0,0,7); ctx.fill(); }
+  else if(h==='hat_viking'){ ctx.fillStyle='#f4f1ea'; [[-13,1],[15,-1]].forEach(([hx,d])=>{ ctx.beginPath(); ctx.moveTo(hx,-120); ctx.quadraticCurveTo(hx-8*d,-128,hx-6*d,-142); ctx.quadraticCurveTo(hx+1*d,-130,hx+5*d,-124); ctx.fill(); });
+    ctx.fillStyle=HAT_COL[h]; ctx.beginPath(); ctx.arc(1,-116,15,Math.PI,0); ctx.fill(); ctx.fillStyle='#6a6f76'; ctx.fillRect(-14,-119,30,4); ctx.fillRect(-1,-131,4,12); }
   else if(h==='hat_crown'){ ctx.fillStyle=HAT_COL[h]; ctx.beginPath(); ctx.moveTo(-13,-118); ctx.lineTo(-14,-136); ctx.lineTo(-7,-127); ctx.lineTo(0,-140); ctx.lineTo(7,-127); ctx.lineTo(14,-136); ctx.lineTo(14,-118); ctx.fill();
     ctx.fillStyle='#c0392b'; ctx.beginPath(); ctx.arc(0,-123,2.2,0,7); ctx.fill(); ctx.fillStyle='#2f5bd0'; ctx.beginPath(); ctx.arc(-8,-122,1.6,0,7); ctx.arc(8,-122,1.6,0,7); ctx.fill(); } }
 function madeSnd(){ const c=eqd('chain'), a=A(); if(!a || c==='chain_stock') return; const t=a.currentTime+0.3;
   if(c==='chain_cowbell') [0,0.2,0.32].forEach(d=>{ tone('square',540,t+d,0.1,0.035,a); tone('square',800,t+d,0.1,0.025,a); });
   else if(c==='chain_horn') [0,0.4].forEach(d=>{ tone('sawtooth',233,t+d,d?0.5:0.3,0.03,a); tone('sawtooth',349,t+d,d?0.5:0.3,0.02,a); });
+  else if(c==='chain_kazoo') [392,440,392,523].forEach((f,i)=>tone('sawtooth',f,t+i*0.13,0.12,0.02,a));
+  else if(c==='chain_choir') [[262,330,392],[349,440,523]].forEach((ch,i)=>ch.forEach(f=>tone('sine',f,t+i*0.5,0.55,0.03,a)));
   else if(c==='chain_jackpot') [523,659,784,1047,784,1047,1319].forEach((f,i)=>tone('square',f,t+i*0.08,0.09,0.025,a)); }
 function celebBurst(x,y){ const c=eqd('cel');
   for(let i=0;i<90;i++){ const p={x,y,vx:(Math.random()-0.5)*9,vy:-Math.random()*9-2,life:1.6,s:4+Math.random()*4};
     if(c==='cel_beer'){ p.c=['#f2c14e','#fff6dc','#e8a33a'][i%3]; p.s+=2; p.round=true; }
     else if(c==='cel_disc'){ p.c=BAG[BAG_KEYS[i%3]].color; p.s=7+Math.random()*3; p.round=true; p.disc=true; }
+    else if(c==='cel_hotdog'){ p.c=i%2?'#c9532b':'#e8b36a'; p.s=8+Math.random()*3; p.round=true; p.disc=true; }
+    else if(c==='cel_gold'){ p.c=['#e8c547','#f0d27a','#d9b54a'][i%3]; p.s=8+Math.random()*3; p.round=true; p.disc=true; p.life=2; }
     else if(c==='cel_money'){ p.c='#8fcf6a'; p.bill=true; p.s=6+Math.random()*3; p.life=2; p.vy*=0.8; }
     else p.c=`hsl(${[10,45,95,190,330][i%5]},75%,55%)`;
     particles.push(p); } }
@@ -793,7 +804,7 @@ function showShop(back){ let armed=null;
     document.querySelectorAll('[data-sw]').forEach(el=>{ const id=el.dataset.sw;
       if(id.startsWith('dye')) el.innerHTML=(DYES[id]).map(c=>`<u style="background:${c}"></u>`).join('');
       else if(id.startsWith('hat')){ hatPreview=id; el.replaceWith(charPortrait(charKey)); hatPreview=null; }
-      else el.textContent={chain_stock:'⛓',chain_cowbell:'🔔',chain_horn:'📯',chain_jackpot:'🎰',cel_stock:'🎉',cel_beer:'🍺',cel_disc:'🥏',cel_money:'💸'}[id]; });
+      else el.textContent={chain_stock:'⛓',chain_cowbell:'🔔',chain_horn:'📯',chain_jackpot:'🎰',cel_stock:'🎉',cel_beer:'🍺',cel_disc:'🥏',cel_money:'💸',chain_kazoo:'🎺',chain_choir:'😇',cel_hotdog:'🌭',cel_gold:'🥇'}[id]; });
     document.querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>{ const id=b.dataset.it, it=SHOP.find(x=>x[0]===id), w=wallet(), own=!it[3]||w.own.includes(id);
       if(own){ w.eq[it[1]]=id; jset('frolf_arc_cash',w); armed=null; applyDye(); if(it[1]==='chain') madeSnd(); }
       else if(armed!==id){ armed=w.cash>=it[3]?id:null; if(!armed) quip(`Not enough Beer Money yet. Need $${it[3]-w.cash} more.`,1600); }
