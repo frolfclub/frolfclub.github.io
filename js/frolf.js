@@ -132,10 +132,10 @@
   ];
   let treeHits = 0;
   function addTree() {
-    const t = document.createElement("div");
-    t.className = "tree no-throw";
+    const planted = document.getElementById("the-tree"); // the home page has its own
+    const t = planted || document.createElement("div");
     t.title = "Do not trust this tree";
-    t.textContent = "🌲";
+    if (!planted) { t.className = "tree no-throw"; t.textContent = "🌲"; }
     t.addEventListener("click", () => {
       treeHits++;
       t.classList.remove("shake"); void t.offsetWidth; t.classList.add("shake");
@@ -147,7 +147,7 @@
         toast(pick(TREE_LINES));
       }
     });
-    document.body.appendChild(t);
+    if (!planted) document.body.appendChild(t);
   }
 
   // 5. Console greeting for the nerds

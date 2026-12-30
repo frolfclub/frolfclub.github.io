@@ -45,6 +45,14 @@
   const theme = document.body.dataset.theme || "80s"; // pages default to data-theme="park"; ?decade=80s|70s|90s overrides
   const content = document.getElementById("content");
 
+  // The park look is a one-page site: the home page board links to everything, so the section
+  // lists send people there. The full portal below is only for the secret decades and ?preview=1.
+  if (qp.has("preview")) sessionStorage.setItem("fc_preview", qp.get("preview") === "0" ? "" : "1");
+  const preview = !!sessionStorage.getItem("fc_preview");
+  const onePage = theme === "park" && !preview;
+  if (theme === "park" && location.pathname === "/retro/") { location.replace("/"); return; }
+  if (onePage && ["/games/", "/tools/", "/quizzes/", "/interactive/"].includes(location.pathname)) { location.replace("/"); return; }
+
   const sideList = (title, items) => `
     <div class="box"><h3>${title}</h3><div class="in"><ul>
       ${items.map(([href, label, badge]) => `<li><a href="${href}">${label}</a>${badge ? `<span class="${badge}">${badge.toUpperCase()}!</span>` : ""}</li>`).join("")}
@@ -202,7 +210,12 @@
 
   const wrap = document.createElement("div");
   wrap.id = "wrap";
-  wrap.innerHTML = banner + topnav + `<div id="cols"><div id="left">${left}</div><div id="mid"></div><div id="right">${right}</div></div>` + footer;
+  if (onePage) {
+    wrap.className = "one-page";
+    wrap.innerHTML = `<div id="signpost"><a class="back" href="/">« Back</a><a class="name" href="/">FROLFCLUB.COM</a></div>
+      <div id="cols"><div id="mid"></div></div>
+      <div id="footer">© ${new Date().getFullYear()} FrolfClub.com${C.footer ? " · " + C.footer : ""}</div>`;
+  } else wrap.innerHTML = banner + topnav + `<div id="cols"><div id="left">${left}</div><div id="mid"></div><div id="right">${right}</div></div>` + footer;
   content.parentNode.insertBefore(wrap, content);
   wrap.querySelector("#mid").appendChild(content);
 
@@ -218,9 +231,6 @@
   // Only these pages are open to visitors. Everything else is greyed out and unclickable.
   // Add ?preview=1 to any URL to unlock everything for this browser session (for reviewing).
   const LIVE = ["/", "/games/", "/games/arcade/", "/games/putt/", "/games/guess-the-course/"];
-  const qpPrev = new URLSearchParams(location.search).get("preview");
-  if (qpPrev !== null) sessionStorage.setItem("fc_preview", qpPrev === "0" ? "" : "1");
-  const preview = !!sessionStorage.getItem("fc_preview");
   if (!preview) {
     document.querySelectorAll('a[href^="/"]').forEach((a) => {
       const path = new URL(a.href, location.origin).pathname;

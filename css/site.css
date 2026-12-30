@@ -338,3 +338,15 @@ a.tile.locked .new, a.tile.locked .hot { display: none; }
   background: #1d1d1d; color: #f0f0f0; font: bold 11px "Courier New", monospace; letter-spacing: 2px; padding: 3px 8px; box-shadow: 0 2px 0 #000;
 }
 body[data-theme="park"] .soon-tape { background: var(--grain), #e8c547; color: #1d1d1d; font: 14px "Permanent Marker", cursive; letter-spacing: 1px; }
+
+/* ---------- One-page site: slim sign on top of game and tool pages (js/layout.js) ---------- */
+body[data-theme="park"]:has(> .one-page) { background: #e9dfc3; }
+html:has(.one-page) { background: #e9dfc3; }
+body[data-theme="park"] #wrap.one-page { background: #e9dfc3; box-shadow: none; }
+.one-page #content #q { background: #33502b; border-color: #5e3a1c; color: #f3ead0; }
+#signpost { display: flex; align-items: center; gap: 14px; padding: 10px 12px; background: #33502b; border-bottom: 2px solid #5e3a1c; }
+body[data-theme="park"] #signpost a { text-decoration: none; background: none; }
+body[data-theme="park"] #signpost .back { font: 16px/1 "Permanent Marker", cursive; color: #1d1d1d; background: #f3ead0; padding: 14px 14px 12px; white-space: nowrap; }
+body[data-theme="park"] #signpost .name { font: clamp(20px, 6vw, 30px)/1 "Permanent Marker", cursive; color: #f3ead0; }
+.one-page #cols { grid-template-columns: minmax(0, 1fr); padding: 14px 12px; }
+.one-page #footer { border: 0; font-size: 13px; }

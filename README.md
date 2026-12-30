@@ -1,13 +1,15 @@
 # FrolfClub.com 🥏
 
-A 2003-style portal on a 1983 disc golf course. Plain HTML/CSS/JS, no build step. Deploy the folder as-is
+A one-page notice board of disc golf games and tools. Plain HTML/CSS/JS, no build step. Deploy the folder as-is
 to GitHub Pages with the custom domain (CNAME = frolfclub.com). Paths are root-absolute (`/css/...`), so it
 must be served from a domain root (custom domain or a `username.github.io` repo).
 
 Preview locally: `python3 -m http.server` in this folder, then open http://localhost:8000
 
 ## Layout
-- `js/layout.js` wraps every page's `<div id="content">` in the banner, nav, ticker, sidebars and footer. Edit nav/ticker/ads here.
+- `index.html` + `css/home.css` + `js/home.js`: the home page. Each game or tool is one card in plain HTML; copy a card to add one.
+- `retro/` is the old portal home page, shown only in the secret decades (type 1975, 1983 or 1995; 2026 comes back).
+- `js/layout.js` wraps every other page's `<div id="content">` in a slim sign with a Back button. The full portal (banner, nav, ticker, sidebars) shows in the secret decades and with `?preview=1`.
 - `js/frolf.js` click-to-throw discs, toasts, Easter eggs. `js/quiz.js` quiz engine (define `window.QUIZ`).
 - `css/site.css` all styling. `vendor/leaflet/` map library (BSD-2) for Guess the Course.
 
