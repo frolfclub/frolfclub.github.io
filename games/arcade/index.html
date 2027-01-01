@@ -93,6 +93,9 @@
   #viewChip.hide { display:none; } body.evt #viewChip { visibility:hidden; } @media (max-width:640px) { #viewChip { top:118px; } }
   #zoomChip.hide { display:none; } @media (max-width:640px) { #zoomChip { top:118px; } }
   #mulBtn small { display:block; font:10px "Special Elite",monospace; } #mulBtn.hide { display:none; } @media (max-width:640px) { #mulBtn { top:118px; } }
+  #pwBtn { position:fixed; left:6px; top:44px; z-index:3; font:15px "Permanent Marker",cursive; color:var(--ink); background:var(--grain), #b8e07a; border:1px solid #4f7a2e; padding:6px 10px 4px; box-shadow:2px 2px 0 rgba(0,0,0,.35); cursor:pointer; text-align:left; }
+  #pwBtn small { display:block; font:10px "Special Elite",monospace; } #pwBtn.hide { display:none; } #pwBtn.on { background:var(--grain), #fff6dc; outline:2px solid var(--rust); } body.evt #pwBtn { visibility:hidden; } @media (max-width:640px) { #pwBtn { top:118px; } }
+  body.champmul #pwBtn { top:96px; } @media (max-width:640px) { body.champmul #pwBtn { top:170px; } }
   .chars { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:6px 0; } .chars .disc { display:flex; gap:6px; align-items:center; padding:4px 6px; }
   .chars canvas { flex:none; width:42px; height:60px; } .chars span { display:block; } .chars small { display:block; font-size:10.5px; color:#5b4a30; line-height:1.25; }
   #modeBtn small { display:block; font:10px "Special Elite",monospace; } #modeBtn.inputt { bottom:auto; top:44px; right:auto; left:6px; }  /* putting view: top-left in the sky, clear of the basket and the power meter */
@@ -141,6 +144,7 @@
 <button id="modeBtn" class="hide"></button>
 <button id="zoomChip" class="hide" title="Reset zoom (0)">1× ⟲</button><button id="viewChip" class="hide" title="Show the whole hole (V)">Whole hole</button>
 <button id="mulBtn" class="hide">Mulligan<small>Champ · once per round</small></button>
+<button id="pwBtn" class="hide"></button>
 <div id="bar" class="hide"><div id="bagBtns"></div><button id="throwBtn">THROW</button></div>
 <div id="overlay"><div class="card" id="card"></div></div>
 <div id="toast"></div>
@@ -431,12 +435,12 @@ const gnd = x => groundAt(terr,x);
 function newGame(m){
   gen++; mode=m; squirrel=null; particles=[]; night=false;
   seed = m==='daily' ? hashStr('frolfclub-arcade-'+todayKey()) : (Math.random()*2**32)>>>0;
-  genV2 = m!=='daily' || todayKey()>='2026-12-17'; course = tdMakeCourse(seed, m==='random' ? 'mix' : m==='daily' ? dailyTheme() : m); hole=1; scores=[]; rsReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; woods=null; woodsUsed=false; stolen=null; setupHole();
+  genV2 = m!=='daily' || todayKey()>='2026-12-17'; course = tdMakeCourse(seed, m==='random' ? 'mix' : m==='daily' ? dailyTheme() : m); hole=1; scores=[]; rsReset(); pwReset(); fullRound=true; style=0; mulUsed=false; ironUsed=false; locUsed=false; gooseUsed=false; fight=null; woods=null; woodsUsed=false; stolen=null; setupHole();
 }
 function setupHole(){ tdSetupHole(); setZoom(1); setWhole(false); RS.treeHole=0; RS.h={}; hawkShaky=false; hawkMisses=0; footFault=false; gooseTalk=null; mulSnap=null; fight=null;
   // last hole's result: style for birdies and better; Pablo sulks after a bogey
-  const ph=scores.length ? scores[scores.length-1]-course[scores.length-1].par : 0; if(scores.length){ if(ph===-1) addStyle(100); else if(ph<=-2) addStyle(250); }
-  sulking = charKey==='pablo' && scores.length>0 && ph>0;
+  const ph=scores.length ? scores[scores.length-1]-course[scores.length-1].par : 0; if(scores.length) birdieStyle(ph);
+  sulking = charKey==='pablo' && scores.length>0 && ph>0; if(sulking && penBogey){ sulking=false; penBogey=false; later(()=>quip('The new contract says no sulking. Pablo shrugs it off.',2200),600); }
   if(sulking) later(()=>{ playerLine={text:pick(["...","Don't talk to me.","That bogey was the wind.","I'm fine. Totally fine."]), until:T+3.5}; quip("Pablo is sulking. Tiny wobble this hole.",2000); },900);
   else if(tdHole.spec) later(()=>{ if(tdHole.spec) grumble(tdHole.spec.k); },1600);
   if(tdHole.goose && !gooseUsed) later(()=>{ playerLine={text:"Goose is watching my feet. Clean releases only.", until:T+3.8}; }, tdHole.spec?5000:2200);
@@ -448,7 +452,8 @@ function updateHud(){
   document.body.classList.toggle('td', scene==='td');
   $('bar').classList.toggle('hide', scene!=='td' || state==='idle' || state==='over');
   const mOK = state==='aim' && (scene==='putt' || tdDistPin(lie)<=PUTT_OPT);
-  $('mulBtn').classList.toggle('hide', !(charKey==='champ' && !mulUsed && mulSnap && scene==='td' && state==='aim'));
+  const mulOn=charKey==='champ' && !mulUsed && mulSnap && scene==='td' && state==='aim'; $('mulBtn').classList.toggle('hide', !mulOn); document.body.classList.toggle('champmul', !!mulOn);
+  pwHud();
   $('modeBtn').classList.toggle('hide', !mOK); $('modeBtn').classList.toggle('inputt', scene==='putt');
   $('modeBtn').innerHTML = scene==='putt' ? 'Throw it instead<small>top-down view, meter</small>' : 'Putt it<small>switch to putting view</small>';
   $('hHole').textContent = (mode==='daily'?'★ ':'')+(tdHole?THEME_ICON[tdHole.theme]||'':'')+`Hole ${hole}/${HOLES} · Par ${tdHole?tdHole.par:3}`;
@@ -549,7 +554,7 @@ function settle(){
     if(d.grannyHit) return grannyPenalty();
     if(d.mandoMiss) return mandoPenalty();
     // Hawk: the 2nd missed putt inside C1 on a hole = he punches the turf (no penalty), and his next putt is shaky (John)
-    if(charKey==='hawk' && Math.abs(prevLie)<=C1 && Math.abs(prevLie)>TAPIN && ++hawkMisses>=2){ hawkMisses=0; hawkShaky=true; punchT=1.4; ach('punch'); playerLine={text:"ARGH!", until:T+2}; later(()=>quip("Hawk punched the turf. Next putt: shaky.",2200),700); quipped=true; }
+    if(charKey==='hawk' && Math.abs(prevLie)<=C1 && Math.abs(prevLie)>TAPIN && ++hawkMisses>=2){ hawkMisses=0; hawkShaky=!iceShield; if(iceShield){ iceShield=false; later(()=>quip('The ice kept his hand steady. No shaky putt.',2000),2600); } punchT=1.4; ach('punch'); playerLine={text:"ARGH!", until:T+2}; later(()=>quip("Hawk punched the turf. Next putt: shaky.",2200),700); quipped=true; }
     lieX = d.x;
     if(lieX < -TAPIN-0.8 && rngPlay() < 0.12) return runSquirrel();
     if(!quipped && performance.now()>quipLock-600) quip(pick(lieX<-0.4?Q.short:Q.long));
@@ -830,7 +835,7 @@ function endGame(){
   const key = mode==='daily' ? 'frolf_arc_daily_'+todayKey() : 'frolf_arc_best_'+mode;
   let best=+LS.get(key,0)||null, newBest=false; if(!best || tot<best){ LS.set(key,tot); newBest=true; best=tot; }
   const relS = rel===0?'even':(rel>0?'+'+rel:rel);
-  if(scores.length){ const ph=scores[scores.length-1]-pars[scores.length-1]; if(ph===-1) addStyle(100); else if(ph<=-2) addStyle(250); }   // the last hole's birdie style (other holes add it at the next tee)
+  if(scores.length) birdieStyle(scores[scores.length-1]-pars[scores.length-1]);   // the last hole's birdie style (other holes add it at the next tee)
   const fin = rsFinish(tot, ptot, rating), cashLines = payRound(tot, ptot);
   const cell=(v,i)=>{ const d=v-pars[i]; return `<td class="${d<=-2||v===1?'uu':d<0?'u':d>=2?'oo':d>0?'o':''}">${v}</td>`; };
   $('card').innerHTML = `<h1>${title}<small>${mode==='daily'?"Daily Throwdown · "+todayKey():modeName(mode)}</small></h1>
@@ -879,8 +884,46 @@ const LOOKS = {
 };
 let charKey = LS.get('frolf_arc_char','dude'); if(!CHARS[charKey]) charKey='dude';
 const CH = () => CHARS[charKey];
-const charDist = () => CH().dist*(shot==='fh'?CH().fh:1);
+const charDist = () => CH().dist*(shot==='fh'?CH().fh*(iceFH && charKey==='hawk'?1.2:1):1);
+// power-ups (John 2027-01-01: some good luck too). Each character finds their own item on the course, keeps it for the round and uses it when they want.
+const PW={ dude:{ item:'Lettuce', em:'🥬', where:'in the rough', arm:true, tip:'tap for one chill throw', armed:'Chill throw ready', armTip:'slow meter · steady hands',
+    used:['Ahh. Lettuce. Very chill.','Crunchy. Calm. Centered.','Salad days, baby.'], found:['Ooh, lettuce. Saving that for later.','Free lettuce! The course loves me now.','Lettuce! Nature provides.'] },
+  pablo:{ item:'Fancy Pen', em:'🖊', where:'on the fairway', arm:false, tip:'tap to sign a new contract', active:'Contract signed', actTip:'next birdie pays triple · bogey-proof',
+    used:['Where do I sign? Oh, everywhere.','New contract. Bigger numbers.','My agent is going to love this.'], found:['A fancy pen. Contract season!','Is that... a Montblanc?','My signing pen! Finally.'] },
+  hawk: { item:'Bag of Ice', em:'🧊', where:'by the water', arm:false, tip:'tap to ice the hand', active:'Hand iced', actTip:'next forehand +20% · cancels a shaky putt',
+    used:['Ice on the knuckles. Ahh.','Hand feels brand new.','Okay. No more punching turf.'], found:['A bag of ice! Perfect for the knuckles.','Ice! My hand thanks you, pond.','Who leaves ice by a pond? Thank you.'] },
+  champ:{ item:'Lucky Gold Chain', em:'📿', where:'under a tree', arm:true, tip:'tap: next throw ignores trees', armed:'Chain on', armTip:'next throw goes through trees',
+    used:['The chain. The trees fear the chain.','Been there, done that, wore the chain.','Lucky chain on. Trees, move.'], found:['A gold chain! The trees owe me one.','Under a tree, of course. Fitting.','My lucky chain! Iron Leaf is shaking.'] } };
+let pwN=0, pwArm=false, pwPatch=null, penBirdie=false, penBogey=false, iceFH=false, iceShield=false, ghost=false;
+function pwReset(){ pwN=0; pwArm=false; penBirdie=penBogey=iceFH=iceShield=ghost=false; }
+const pwActive = () => charKey==='pablo' ? (penBirdie||penBogey) : charKey==='hawk' ? (iceFH||iceShield) : false;
+function pwHud(){ const b=$('pwBtn'), P=PW[charKey]; if(!b) return; const show=P && scene==='td' && (state==='aim'||state==='meter') && (pwN>0 || pwArm || pwActive());
+  b.classList.toggle('hide', !show); if(!show) return; b.classList.toggle('on', pwArm || pwActive());
+  b.innerHTML = pwArm ? `${P.em} ${P.armed}<small>${P.armTip}</small>` : pwActive() && !pwN ? `${P.em} ${P.active}<small>${P.actTip}</small>` : `${P.em} ${P.item} ×${pwN}<small>${P.tip}</small>`; }
+function pwTap(){ const P=PW[charKey]; if(!P || scene!=='td' || state!=='aim') return;
+  if(P.arm){ if(pwArm) pwArm=false; else if(pwN>0){ pwArm=true; playerLine={text:pick(P.used), until:T+2.4}; } }
+  else if(pwN>0){ pwN--; if(charKey==='pablo'){ penBirdie=penBogey=true; } else { iceFH=iceShield=true; if(hawkShaky){ hawkShaky=false; iceShield=false; } } playerLine={text:pick(P.used), until:T+2.4}; try{ coinSnd(); }catch(e){} }
+  updateHud(); }
+// where this character's item is hidden on this hole: same spot for everyone (seeded by the course and hole, with its own rng so the course doesn't change)
+function tdPwPatch(){ const P=PW[charKey]; if(!P) return null; const hd=tdHole, r=mulberry32((seed ^ Math.imul(hole,2654435761) ^ 0x1e77ce) >>> 0);
+  if(r()>=0.5) return null; const ok=q=>!tdInPond(q) && !tdIsOB(q) && !hd.trees.some(t=>t.solid && dist2(t,q)<t.R+1);
+  for(let k=0;k<8;k++){ let q;
+    if(charKey==='hawk'){ const ponds=hd.ponds.filter(p=>!p.lobe); if(!ponds.length) return null; const pd=ponds[Math.floor(r()*ponds.length)], a=r()*Math.PI*2, c=Math.cos(pd.rot||0), sn=Math.sin(pd.rot||0), ex=Math.cos(a)*(pd.rx+2), ey=Math.sin(a)*(pd.ry+2); q={x:pd.x+ex*c-ey*sn, y:pd.y+ex*sn+ey*c}; }
+    else if(charKey==='champ'){ const ts=hd.trees.filter(t=>!t.solid && t.k!=='bush' && nearest(hd.li,t).d<hd.OB-3 && nearest(hd.li,t).s>hd.len*0.25 && nearest(hd.li,t).s<hd.len*0.85); if(!ts.length) return null; const t=ts[Math.floor(r()*ts.length)], a=r()*Math.PI*2; q={x:t.x+Math.cos(a)*1.2, y:t.y+Math.sin(a)*1.2}; }
+    else { const c=pointAt(hd.li, hd.len*(0.35+0.4*r())), sd=r()<0.5?-1:1, room=Math.max(0, hd.OB-hd.fw/2-5), off = charKey==='pablo' ? (r()-0.5)*Math.max(2,hd.fw-4) : sd*(hd.fw/2+3+r()*Math.min(8,room)); q={x:c.x-c.uy*off, y:c.y+c.ux*off}; }
+    if(ok(q) && (charKey==='champ' || !hd.trees.some(t=>!t.solid && t.k!=='bush' && dist2(t,q)<1.5))) return {x:q.x, y:q.y, found:false}; }
+  return null; }
+function tdPwSparkle(q){ const v=tdV(); for(let i=0;i<20;i++) particles.push({x:v.sx(q.x),y:v.sy(q.y),vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6-2,life:0.8,c:['#e8c547','#b8e07a','#fffaf0'][i%3],s:3+Math.random()*3}); }
+function tdDrawPw(v){ const q=pwPatch; if(!q || q.found) return; const x=v.sx(q.x), y=v.sy(q.y), k=Math.max(1.3, v.ppm/5), pu=(T*0.8)%1;
+  ctx.strokeStyle=`rgba(255,246,200,${0.7*(1-pu)})`; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(x,y,(6+pu*12)*k,0,7); ctx.stroke();
+  ctx.save(); ctx.translate(x,y); ctx.fillStyle='rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(1,2,6*k,3.5*k,0,0,7); ctx.fill();
+  if(charKey==='dude') [['#4f7a2e',-3,0,4],['#7fb84a',3,-1,4],['#b8e07a',0,-2,3.6],['#d8f0a0',0,-2,1.8]].forEach(([c,dx,dy,r])=>{ ctx.fillStyle=c; ctx.beginPath(); ctx.arc(dx*k,dy*k,r*k,0,7); ctx.fill(); });
+  else if(charKey==='pablo'){ ctx.rotate(-0.6); ctx.fillStyle='#1d1d1d'; ctx.fillRect(-6*k,-1.3*k,10*k,2.6*k); ctx.fillStyle='#e8c547'; ctx.fillRect(1*k,-1.3*k,1.3*k,2.6*k); ctx.beginPath(); ctx.moveTo(4*k,-1.3*k); ctx.lineTo(7*k,0); ctx.lineTo(4*k,1.3*k); ctx.fill(); }
+  else if(charKey==='hawk'){ ctx.fillStyle='rgba(210,235,255,.95)'; ctx.strokeStyle='#4a7a9a'; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(0,0,5*k,4*k,0,0,7); ctx.fill(); ctx.stroke(); ctx.fillStyle='#fff'; [[-2,-1],[1.5,0.5],[0,-2]].forEach(([a,b])=>ctx.fillRect(a*k,b*k,1.8*k,1.8*k)); }
+  else { ctx.strokeStyle='#e8c547'; ctx.lineWidth=1.6*k; ctx.beginPath(); ctx.ellipse(0,0,5*k,3.5*k,0,0,7); ctx.stroke(); ctx.fillStyle='#e8c547'; ctx.beginPath(); ctx.arc(0,3.5*k,1.6*k,0,7); ctx.fill(); }
+  ctx.restore(); const tw=0.5+0.5*Math.sin(T*4); ctx.fillStyle=`rgba(255,255,220,${0.35+0.5*tw})`; ctx.beginPath(); ctx.arc(x+4*k,y-5*k,1.4*k,0,7); ctx.fill(); }
 let locUsed=false, gooseUsed=false, hawkMisses=0, punchT=0, sulking=false, hawkShaky=false, mulUsed=false, mulSnap=null, ironUsed=false, footFault=false, gooseTalk=null, fight=null, woods=null, woodsUsed=false, stolen=null;
+function birdieStyle(ph){ if(ph>-1) return; let n=ph===-1?100:250; if(penBirdie && charKey==='pablo'){ n*=3; penBirdie=false; later(()=>quip('Contract bonus! That birdie pays triple.',2000),300); } addStyle(n); }
 function addStyle(n){ style += n*(charKey==='pablo'?2:1); }
 function charPortrait(k){ const c=document.createElement('canvas'), d=2; c.width=42*d; c.height=60*d; const g=c.getContext('2d'); g.setTransform(d,0,0,d,0,0);
   const keep=ctx; ctx=g; drawGuy(k, 19, 59, 0.42, 1); ctx=keep; return c; }
@@ -952,6 +995,7 @@ function pauseMenu(){
 }
 function resume(){ if(state==='paused') state=(pausedFrom==='meter'?'aim':pausedFrom)||'aim'; pausedFrom=null; hideOverlay(); updateHud(); }
 function start(m){ ac(); hideOverlay(); pausedFrom=null; newGame(m); }
+$('pwBtn').onclick = e => { e.stopPropagation(); pwTap(); };
 $('mulBtn').onclick = e => { e.stopPropagation(); if(!(charKey==='champ' && !mulUsed && mulSnap && state==='aim')) return; mulUsed=true; ach('mull'); strokes=mulSnap.strokes; lie={...mulSnap.lie}; mulSnap=null; footFault=false; gooseTalk=null; tdAfterLie(); quip("Mulligan. Champ's been here before.",1800); };
 $('menuBtn').onclick = e => { e.stopPropagation(); ac(); pauseMenu(); };
 // ----- full screen -----
@@ -1674,6 +1718,7 @@ function drawPlayerLine(x,y){ if(playerLine && T<playerLine.until && state!=='pa
 function tdSetupHole(){
   tdHole=course[hole-1]; scene='td'; strokes=0; tdWind={...tdHole.wind}; lie={x:0,y:0}; prevLie2={...lie};
   fl=null; meter=null; particles=[]; tdSplashFx=null; granny=null; squirrel=null; obs=[]; coins=[]; terr={hills:[],bz:0};
+  pwPatch=tdPwPatch();
   bagKey=tdAutoDisc(); aim=tdDefaultAim(); tdPanReset(); tdBlindSaid=false; shotH='normal'; ang=0; tdRenderBag(); playerLine=null;
 }
 function tdAutoDisc(){ const d=tdDistPin(lie)/(tdInRough(lie)?0.88:1); const k=d>98?'driver': d>66?'mid':'putter';
@@ -1747,7 +1792,7 @@ function tdSim(from, th0, p, e, disc, collide, rnd, T0){
       if(sp<0.12){ if(Math.hypot(ax,ay)<=mu*1.15) break; vx+=ax*DT; vy+=ay*DT; }
       else { ax-=mu*vx/sp; ay-=mu*vy/sp; const nvx=vx+ax*DT, nvy=vy+ay*DT; if(nvx*vx+nvy*vy<=0 && Math.hypot(-ROLL_G*g.x,-ROLL_G*g.y)<=mu){ vx=0; vy=0; break; } vx=nvx; vy=nvy; }
       qx+=vx*DT; qy+=vy*DT; tt+=DT; moved+=Math.hypot(vx,vy)*DT; const q={x:qx, y:qy, h:0, t:tt};
-      if(hd.trees.some(t=>t.k!=='bush' && dist2(t,q)<(t.solid?t.R:0.45))) break; pts.push(q); if(tdInPond(q) || tdIsOB(q)) break;
+      if(hd.trees.some(t=>t.k!=='bush' && (t.solid || !ghost) && dist2(t,q)<(t.solid?t.R:0.45))) break; pts.push(q); if(tdInPond(q) || tdIsOB(q)) break;
       if(tdSpecHit(q,T0+q.t)){ res.outcome='spec'; ev.push({t:q.t, k:'spec'}); break; } }
     const rl=dist2(pts[pts.length-1], a);
     if(rl > sk+3 || (sk===0 && rl>2.5)) res.rolled=rl;
@@ -1771,6 +1816,7 @@ function tdCollide(q,under,t,rnd,leak){
   if(db<0.45){ const rel=q.h-hd.bz; if(rel>0.55 && rel<1.45) return {kind:'chains'}; if(rel>=-0.05 && rel<=0.55) return {kind:'pole'}; }
   if(tdSpecHit(q,t)) return {kind:'spec'};
   for(const tr of hd.trees){ const d=dist2(tr,q);
+    if(ghost && !tr.solid) continue;
     if(tr.solid){ if(d<tr.R && q.h<=tr.hi && !under.includes(tr)) return {kind:'metal', tree:tr}; continue; }
     if(d<tr.R && q.h>=tr.lo && q.h<=tr.hi && !under.includes(tr)){
       // leaky edges: the outer 35% of a canopy has gaps, ~60% of discs slip through (rolled once per tree per throw)
@@ -1792,15 +1838,17 @@ function meterTap(){ if(!meter) return;
   else if(meter.grace>0){ meter.grace=0; }   // late power tap after the needle topped out: counts as 100%, not as the accuracy tap
   else tdThrow(meter.p, meter.v*accMul()); }
 function tdMeterStep(dt){ const m=meter; if(!m) return;
-  if(m.ph===1){ m.v+=dt/1.0; if(m.v>=1){ m.v=1; m.p=1; m.ph=2; m.grace=0.35; m.over=true; tick(330); quip('Overcooked! Full power, tighter window.',1200); } }
-  else { if(m.grace>0) m.grace-=dt; m.v-=dt/0.95; if(m.v<=METER_LO){ m.v=METER_LO; tdThrow(m.p, METER_LO*accMul()); } } }
+  const slow=(pwArm && charKey==='dude')?2:1;
+  if(m.ph===1){ m.v+=dt/(1.0*slow); if(m.v>=1){ m.v=1; m.p=1; m.ph=2; m.grace=0.35; m.over=true; tick(330); quip('Overcooked! Full power, tighter window.',1200); } }
+  else { if(m.grace>0) m.grace-=dt; m.v-=dt/(0.95*slow); if(m.v<=METER_LO){ m.v=METER_LO; tdThrow(m.p, METER_LO*accMul()); } } }
 function tdThrow(p,e){ tdPan={x:0,y:0}; tdPanDrag=null;
   const over=!!(meter && meter.over); meter=null; const disc=BAG[bagKey];
+  if(pwArm){ pwArm=false; pwN=Math.max(0,pwN-1); if(charKey==='dude'){ e*=0.4; RS.h.rage=true; } if(charKey==='champ') ghost=true; }
   e*=CH().acc; if(sulking) e+=(Math.random()-0.5)*0.05;          // character accuracy; Pablo's sulk wobble
   mulSnap={lie:{...lie}, strokes};
   rngPlay=mulberry32(seed ^ (hole*7919) ^ (strokes*104729) ^ Math.round(p*1000) ^ (Math.round(e*977)*31));
   strokes++; prevLie2={...lie}; quipped=false; stayTD=false; RS.h.ice=RS.h.ice||tdOnIce(lie); RS.h.blind=tdBlinded(lie);
-  const res=tdSim(lie, aimAngle(), p, e, disc, true, rngPlay, T);
+  const res=tdSim(lie, aimAngle(), p, e, disc, true, rngPlay, T); ghost=false; if(iceFH && shot==='fh') iceFH=false;
   if(res.ev.some(v=>v.v==='IL')) ironUsed=true;
   // Goose (hole 8): the first sloppy release (Overcooked, or pulled/pushed) gets a foot-fault call, once per round
   if(tdHole.goose && !gooseUsed && (over || Math.abs(e)>0.08)){ gooseUsed=true; ach('goose'); strokes++; gooseTalk={until:T+4}; gooseHonk(); later(()=>quip('Goose: "I don\'t want to be that guy." Foot fault, +1.',2600),450); }
@@ -1856,6 +1904,8 @@ function tdResolve(){
   if(!quipped && tdHole.winter && tdDeepSnow(r.end) && Math.random()<0.4){ quip(pick(["Plop. Buried in the snow.","Deep snow. It's not going anywhere.","Snow angel. For your disc."]),1400); quipped=true; }
   if(!quipped && tdHole.urban && r.rolled>8 && Math.random()<0.5){ quip(pick(["Skip skip skip. Concrete!","It's still rolling. Concrete, baby.","Skipped like a stone off the pavement."]),1500); quipped=true; }
   if(!quipped && tdHole.winter && tdOnIce(r.end)){ quip(pick(["Skating! It's on the ice.","Ice skid. Nice and slippery.","On the ice. Careful, it's thin in the middle."]),1500); quipped=true; }
+  if(pwPatch && !pwPatch.found && r.outcome==='lie' && dist2(r.end,pwPatch)<7){ const P=PW[charKey]; pwPatch.found=true; pwN++; try{ coinSnd(); }catch(e){} tdPwSparkle(pwPatch); quip(`${P.em} Found a ${P.item} ${P.where}! (${pwN})`,1900); quipped=true;
+    later(()=>{ playerLine={text:pick(P.found), until:T+2.6}; },500); }
   // Dude only (John): a roll of more than 10 m and he snaps (once a hole)
   if(charKey==='dude' && r.outcome==='lie' && r.rolled>10 && !RS.h.rage){ RS.h.rage=true; quipped=true; state='wait'; dudeRage(); later(()=>{ lie={x:r.end.x,y:r.end.y}; tdAfterLie(); },3100); return; }
   if(r.rolled && !quipped){ quip(pick(["And it's rolling... downhill. Of course.","Gravity has opinions about that one.","Rolled "+Math.round(r.rolled)+" m. The hill giveth and the hill taketh."]),1500); quipped=true; }
@@ -2060,6 +2110,7 @@ function tdDraw(dt){
     if(t.k==='lamp') return; ctx.fillStyle=hd.winter?'rgba(70,95,125,.25)':hd.disco?'rgba(0,0,0,.45)':'rgba(20,30,10,.28)'; ctx.beginPath(); ctx.ellipse(x+r*0.25,y+r*0.3,r,r*0.9,0,0,7); ctx.fill(); });
   hd.trees.forEach(t=>tdDrawTree(v,t));
   if(hd.goose && state!=='over') tdDrawGoose(v,{x:(fl?fl.res.pts[0]:lie).x-2.2, y:(fl?fl.res.pts[0]:lie).y+3.2, ph:0});
+  tdDrawPw(v);   // power-up pickups sit on top of the canopies so they can be spotted
   if(hd.spec) tdDrawSpec(v,hd.spec);   // drawn over the trees so they're never hidden under a canopy
   if(hd.disco && hd.spots) tdDrawSpots(v);
   if(dp && !under) tdDrawDisc(v,dp);
@@ -2568,6 +2619,7 @@ window.__arc = { snd:{ ac, chains, spitSnd, clank, treeSnd, thud, releaseSnd, sp
   throwDisc:(vx,vy)=>throwDisc(vx,vy), course:()=>course, groundAt, grannyX, physStep, td:()=>({scene, lie, aim, tdHole, meter, fl, bagKey, tdWind, shot}), tdThrow:(p,e)=>tdThrow(p,e), setAim:(x,y)=>{aim={x,y};}, setLie:(x,y)=>{lie={x,y}; tdAfterLie();}, tdMakeCourse, celebrate:(n,p)=>bigCelebrate(n,p), setChar:k=>{charKey=k;},
   endGame:()=>endGame(), pl:()=>playerLine,
   demoRage:()=>{ if(state!=='aim') return false; state='wait'; dudeRage(); later(()=>{ state='aim'; },3000); return true; },
+  givePw:()=>{ pwN++; updateHud(); return true; }, pwPatch:()=>pwPatch, pw:()=>({pwN,pwArm,penBirdie,penBogey,iceFH,iceShield,ghost}),
   fightState:()=>fight&&fight.done?(fight.win?'WIN':'LOSE'):null,
   demoFight:()=>{ if(scene!=='td' || state!=='aim') return false; startFight({drop:{...lie}}, 'ob'); return true; },
   demoSquirrel:()=>{ if(scene!=='putt' || state!=='aim' || Math.abs(lieX)<3) return false; runSquirrel(); return true; },
